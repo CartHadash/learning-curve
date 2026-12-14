@@ -18,17 +18,17 @@
 
 Learning Curve is an agentic harness that teaches you anything, step by step. It finds out what you already know by testing you and plans a lesson from there. It also checks that you understood each step before moving on, and keeps a map of everything you have learned so it can bring ideas back before you forget them.
 
-It works with the AI models you already have: your Claude or ChatGPT subscription, an API key, or a model running on your own Mac. The difference is the harness around those models which is made with a specific goal to tutor.
+It works with the AI models you already have: your Claude or ChatGPT subscription, an API key, or a model running on your own Mac. The difference is the harness around them, built specifically for tutoring.
 
 ## My inspiration
 
 I'm a student myself and similarly to many other students, most of my learning outside of class happens in AI chatbots. Even though they can answer anything, they are not specifically made for learning. A long chat turns into a scroll with no sense of where you are in a topic. Every new chat doesn't take into account how you like to be taught, so you explain it over and over again. If you want to track what you have covered, you build that yourself, and often you stop using it after a week.
 
-I firstly looked for a tool that school and university students could use for any subject and that was built only for learning. I didn't find anything that fitted my ideas so I decided to build my own.
+Firstly, I looked for a tool that school and university students could use for any subject and that was built only for learning. I didn't find anything that fitted my ideas so I decided to build my own.
 
 ## Why not just a chat?
 
-<p align="center"><img src="docs/images/check.png" width="720" alt="…"></p>
+<p align="center"><img src="docs/images/check.png" width="720" alt="A check question with answer options"></p>
 
 <div align="center">
   
@@ -41,7 +41,6 @@ I firstly looked for a tool that school and university students could use for an
 | You forget the things you didn't fully grasp   | Ideas come back for review as they start to fade             |
   
 </div>
-<br clear="right">
 
 ## How a lesson works
 
@@ -54,11 +53,21 @@ flowchart LR
   E -.-> F["Review when<br>ideas fade"]
 ```
 
-Type what you want to learn and start. The tutor asks a few questions so clarify your level and then draws a plan. Some steps lead straight into each other, while others run in parallel and join where a later step needs both. The plan grows as a tree on the left of the lesson, so you always see how far you have climbed. Press the tree to open the whole plan and go to any step that is ready.
+Type what you want to learn and start. The tutor asks a few questions to clarify your level and then draws a plan. Some steps lead straight into each other, while others run in parallel and join where a later step needs both. The plan grows as a tree on the left of the lesson, so you always see how far you have climbed. Press the tree to open the whole plan and go to any step that is ready.
 
 <p align="center">
   <img src="docs/images/plan-map.png" alt="The full plan of a lesson, with every step named and the current step lit" width="760">
 </p>
+
+## Personas
+
+Everyone learns differently, so the teacher isn't one fixed character. Each lesson has a persona: who teaches you, and how the lesson is built.
+
+- **Voice:** your personal tutor style. Guided, Socratic (inspired by [Jane Street's tutoring skill](https://github.com/janestreet/agent_skills)), Exam coach, Hands-on, Feynman technique (you explain each idea to a classmate who missed the lesson) and Spot the mistake (find the error planted in a worked solution).
+- **Lesson shape:** the size of each step and how much detail. Balanced, Big picture, Step by step, Detailed, Quick and Examples first.
+- **Practice:** how answers are marked (Coach or Examiner) and the pace (Calm, Drill or Exam pace).
+
+Set your defaults in Settings › Personas and change them from any lesson's menu. You can also write your own: one Markdown file in your personas folder that describes how you want to be taught. Whatever persona you pick, the method stays the same: find your level, plan, and check every step.
 
 ## What stays with you
 
@@ -118,7 +127,7 @@ npm run build:mac   # build the macOS app into dist/
 
 ## Thanks
 
-The idea of an AI agentic tutor harness that plans and checks a lesson took an inspiration from [LearnHarness](https://github.com/amosblomqvist/learnharness). Learning Curve is written from scratch and shares no code or wording with it.
+For the idea of an AI agentic tutor harness that plans and checks a lesson, I was inspired by [LearnHarness](https://github.com/amosblomqvist/learnharness). Learning Curve is written from scratch and shares no code or wording with it.
 
 ## License
 
