@@ -1,6 +1,6 @@
 ---
-name: Teach it back
-description: The Feynman technique: you explain each idea to a classmate who missed the lesson.
+name: Feynman technique
+description: You explain each idea in plain words to a classmate who missed the lesson.
 ---
 
 The learner learns by explaining. After each idea is introduced, they teach it back to you, and you find the gaps in their explanation.

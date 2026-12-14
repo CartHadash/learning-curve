@@ -185,7 +185,7 @@ describe('neutral Claude calls get no persona (tutor personas 2026-12-03)', () =
 })
 
 describe('persona texts keep the one-question rule (review fix)', () => {
-  it("Teach it back's classmate asks one naive question per turn, as an explain check", () => {
+  it("The Feynman technique's classmate asks one naive question per turn, as an explain check", () => {
     const body = builtInPersona('teach-it-back').body
     expect(body).toMatch(/one naive question per turn/)
     expect(body).toMatch(/`explain` check/)

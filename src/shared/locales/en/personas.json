@@ -16,8 +16,8 @@
     "description": "Learn by doing: short tasks, debugging and practice over long explanations."
   },
   "teach-it-back": {
-    "name": "Teach it back",
-    "description": "The Feynman technique: you explain each idea to a classmate who missed the lesson."
+    "name": "Feynman technique",
+    "description": "You explain each idea in plain words to a classmate who missed the lesson."
   },
   "spot-the-mistake": {
     "name": "Spot the mistake",

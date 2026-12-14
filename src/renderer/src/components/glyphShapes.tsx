@@ -244,7 +244,7 @@ export const GLYPHS = {
       {dot(8, 8, 1.8)}
     </>
   ),
-  /** Teach it back: the idea turns round and comes back to you. */
+  /** Feynman technique: the idea turns round and comes back to you. */
   'persona-teach-it-back': (
     <>
       <path d="M12.6 4.4H6.7a3.3 3.3 0 0 0 0 6.6h1.9M6.9 8.8 9.1 11l-2.2 2.2" />
