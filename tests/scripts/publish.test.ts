@@ -8,6 +8,7 @@ import {
   isAllowed,
   mask,
   parseAllowList,
+  publicMessage,
   publish,
   scanText
   // @ts-expect-error: a plain .mjs script, without type declarations
@@ -110,6 +111,22 @@ describe('allow-list', () => {
 })
 
 describe('checks', () => {
+  it('lets a GitHub noreply address through, but not a real one', () => {
+    const at = '@'
+    const hits = scanText(
+      `"email": "123+someone${at}users.noreply.github.com"\nreal pat${at}github.com`,
+      []
+    )
+    expect(hits.map((h: { line: number }) => h.line)).toEqual([2])
+  })
+
+  it('leaves co-author lines off a public message', () => {
+    expect(publicMessage('Fix it\n\nWhy.\n\nCo-Authored-By: Bot <noreply@anthropic.com>\n')).toBe(
+      'Fix it\n\nWhy.'
+    )
+    expect(publicMessage('Fix it\n\nco-authored-by: A <a@b.invalid>')).toBe('Fix it')
+  })
+
   it('finds deny-list words, home paths, emails and tokens, masked', () => {
     // Joined at run time, so this file itself passes the publish checks.
     const at = '@'
@@ -163,9 +180,7 @@ describe('publish', () => {
     expect(code).toBe(0)
     expect(out).toMatch(/skip\s+\w+ Edit the plan/)
     expect(titles(pub)).toEqual([FIRST_TITLE, 'Add b', 'Remove a'])
-    expect(git(pub, 'log', '-1', '--format=%B', 'HEAD~1')).toContain(
-      'Co-Authored-By: Bot <noreply@anthropic.com>'
-    )
+    expect(git(pub, 'log', '-1', '--format=%B', 'HEAD~1').trim()).toBe('Add b\n\nWhy it matters.')
     expect(git(pub, 'log', '-1', '--format=%aI', 'HEAD~1')).toBe(date)
     expect(existsSync(join(pub, 'src/a.ts'))).toBe(false)
     expect(git(pub, 'ls-files')).not.toContain('notes/')

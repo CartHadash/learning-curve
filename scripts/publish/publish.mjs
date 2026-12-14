@@ -111,6 +111,8 @@ export const BUILT_IN_RULES = [
         return false
       if (/^(?:no-?reply)/i.test(local)) return false
       if (PLACEHOLDER_DOMAIN.test(domain)) return false
+      // A GitHub noreply address shows only a username, by design (the public commits' author).
+      if (/^users\.noreply\.github\.com$/i.test(domain)) return false
       // npm's git URLs (git+ssh://git@github.com/...) are not addresses.
       return !(local === 'git' && /^(?:github|gitlab|bitbucket)\.(?:com|org)$/.test(domain))
     }
@@ -170,6 +172,18 @@ export function scanText(text, denyList, lineNumbers = null, file = null) {
 }
 
 /** Lines of `next` that `prev` does not hold (counted as a multiset), with 1-based numbers. */
+/**
+ * A private commit's message as it goes public: co-author lines are left off, so the public
+ * contributors are only the author in `public-identity.json`.
+ */
+export function publicMessage(message) {
+  return message
+    .split('\n')
+    .filter((l) => !/^\s*co-authored-by:/i.test(l))
+    .join('\n')
+    .replace(/\s+$/, '')
+}
+
 export function addedLines(prev, next) {
   const counts = new Map()
   for (const l of prev === null ? [] : prev.split('\n')) counts.set(l, (counts.get(l) ?? 0) + 1)
@@ -405,7 +419,7 @@ export function publish({
   }
   let failed = false
   for (const sha of list) {
-    const message = git(privateDir, ['log', '-1', '--format=%B', sha]).replace(/\s+$/, '')
+    const message = publicMessage(git(privateDir, ['log', '-1', '--format=%B', sha]))
     const date = git(privateDir, ['log', '-1', '--format=%aI', sha]).trim()
     const title = message.split('\n')[0]
     const to = treeAt(privateDir, sha, rules)
