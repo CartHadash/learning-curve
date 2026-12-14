@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="build/icon.png" alt="Learning Curve icon" width="112">
+<img src="build/icon.png" alt="Learning Curve icon" width="350">
 
 # Learning Curve
 
