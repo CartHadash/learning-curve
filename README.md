@@ -16,30 +16,31 @@
 
 <br>
 
-Learning Curve is a Mac app that teaches you anything, one step at a time. It finds out what you already know, plans a short lesson from there, checks you understood each step before moving on, and keeps a map of everything you have learned so it can bring ideas back before you forget them.
+Learning Curve is an agentic harness that teaches you anything, step by step. It finds out what you already know by testing you and plans a lesson from there. It also checks that you understood each step before moving on, and keeps a map of everything you have learned so it can bring ideas back before you forget them.
 
-It works with the AI you already have: your Claude or ChatGPT subscription, an API key, or a model running on your own Mac.
+It works with the AI models you already have: your Claude or ChatGPT subscription, an API key, or a model running on your own Mac. The difference is the harness around those models which is made with a specific goal to tutor.
 
-## Why I built it
+## My inspiration
 
-I'm a student, and most of my learning outside class happened in AI chats. They answer anything, but they are not made for learning. A long chat turns into a scroll with no sense of where you are in a topic. Every new chat forgets how you like to be taught, so you explain it again. If you want to track what you have covered, you build that yourself, and after a week you stop keeping it up.
+I'm a student myself and similarly to many other students, most of my learning outside of class happens in AI chatbots. Even though they can answer anything, they are not specifically made for learning. A long chat turns into a scroll with no sense of where you are in a topic. Every new chat doesn't take into account how you like to be taught, so you explain it over and over again. If you want to track what you have covered, you build that yourself, and often you stop using it after a week.
 
-I looked for a tool that school and university students could use for any subject and that was built only for learning. I didn't find one, so I made it.
+I firstly looked for a tool that school and university students could use for any subject and that was built only for learning. I didn't find anything that fitted my ideas so I decided to build my own.
 
 ## Why not just a chat?
 
-<img src="docs/images/check.png" alt="A check question with answer options and a row for how sure you are" width="440" align="right">
+<p align="center"><img src="docs/images/check.png" width="720" alt="…"></p>
 
-| In a chat                                   | In Learning Curve                                            |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| You get a wall of text                      | Short steps, each ending with a quick check                  |
-| It guesses your level                       | It asks a few questions first to find out what you know      |
-| You lose your place in a long thread        | The plan is a tree you can see, and you can jump to any step |
-| It forgets you when the chat ends           | Everything you learn goes into your own graph of ideas       |
-| You decide when to review, and usually don't | Ideas come back for review as they start to fade             |
-
-Checks vary on purpose: multiple choice with a "how sure are you?" row, short written answers, maths, and code you can run in Python, SQL or Git.
-
+<div align="center">
+  
+| In a chat                                      | In Learning Curve                                            |
+| -------------------------------------------    | ------------------------------------------------------------ |
+| You get a wall of text                         | Short steps, each ending with a quick check                  |
+| It guesses your level                          | It asks a few questions first to find out what you know      |
+| You lose your place in a long thread           | The plan is a tree you can see, and you can jump to any step |
+| It forgets your progress when the chat ends    | Everything you learn goes into your own graph of ideas       |
+| You forget the things you didn't fully grasp   | Ideas come back for review as they start to fade             |
+  
+</div>
 <br clear="right">
 
 ## How a lesson works
@@ -53,7 +54,7 @@ flowchart LR
   E -.-> F["Review when<br>ideas fade"]
 ```
 
-Type what you want to learn and press Return. The tutor asks a few questions, then draws a plan. Some steps lead straight into each other, while others run side by side and join where a later step needs both. The plan grows as a tree on the left of the lesson, so you always see how far you have climbed. Press the tree to open the whole plan and go to any step that is ready.
+Type what you want to learn and start. The tutor asks a few questions so clarify your level and then draws a plan. Some steps lead straight into each other, while others run in parallel and join where a later step needs both. The plan grows as a tree on the left of the lesson, so you always see how far you have climbed. Press the tree to open the whole plan and go to any step that is ready.
 
 <p align="center">
   <img src="docs/images/plan-map.png" alt="The full plan of a lesson, with every step named and the current step lit" width="760">
@@ -72,6 +73,7 @@ There's more when you need it:
 - **Dictation.** Speak instead of typing. It runs on your Mac with Apple's speech engine, in English or Russian.
 - **Files.** Add notes, slides or PDFs to a lesson. Question banks are split into single questions the tutor can use.
 - **Exam papers.** Practice papers written in the style of real past papers, with deadlines and marks, for students who follow a programme such as the IB. They stay hidden until you turn them on.
+- **Math and Code editors.** Write mathematical equations and program in available languages so that the tutor can test your understanding directly (Python, SQL and Git are available so far).
 - **Visuals.** The tutor can draw diagrams and build small interactive demos inside the lesson.
 
 ## Yours, on your Mac
@@ -83,10 +85,14 @@ There's no account and no Learning Curve server. Your lessons, graph and setting
 You need a Mac with Apple silicon (M1 or later).
 
 1. Download the `.dmg` from [Releases](../../releases/latest) and drag Learning Curve to Applications.
-2. The app isn't notarised by Apple yet, so the first time macOS stops it. Open it once, then go to System Settings › Privacy & Security and press **Open Anyway**.
+2. The app isn't notarised by Apple, so the first time macOS stops it. Open it once, then go to System Settings › Privacy & Security and press **Open Anyway**.
 3. Connect an AI in the app. For Claude you also need Claude Code installed; if it's missing, the app shows the one-line command to install it.
 
 The [full guide](docs/getting-started.md) covers connecting each AI, your first lesson, keyboard shortcuts and how to remove the app.
+
+## Ideas
+
+As I'm developing this app for the general public rather than just myself, I'm open to hearing any ideas on how to improve it, not only bug reports. Leave your ideas [here](../../issues/new).
 
 ## Build it yourself
 
@@ -95,7 +101,7 @@ The [full guide](docs/getting-started.md) covers connecting each AI, your first 
 
 <br>
 
-Learning Curve is built with Electron, React and TypeScript, with SQLite for storage and Vitest for tests. Lessons run through Anthropic's Claude Agent SDK (using the Claude Code on your Mac), OpenAI's Codex SDK, or a provider's API. Each AI gets only the app's own lesson tools: no shell, no file writing and no web access.
+Learning Curve is built with Electron, React and TypeScript, with SQLite for storage and Vitest for tests. Lessons run through Anthropic's Claude Agent SDK (using the Claude Code on your Mac), OpenAI's Codex SDK, or a provider's API. Each AI gets only the app's own lesson tools: no shell, no file writing and no web access. So far Claude's models have been mostly tested.
 
 The code is split into four layers: `src/core` (plain TypeScript with the learning logic), `src/main` (the Electron process that owns the database, files and AI calls), `src/preload` (a narrow, typed bridge) and `src/renderer` (the React interface). [`docs/architecture.md`](docs/architecture.md) explains how they fit together.
 
@@ -112,7 +118,7 @@ npm run build:mac   # build the macOS app into dist/
 
 ## Thanks
 
-The idea of an AI tutor that plans and checks a lesson grew from [LearnHarness](https://github.com/amosblomqvist/learnharness). Learning Curve is written from scratch and shares no code or wording with it.
+The idea of an AI agentic tutor harness that plans and checks a lesson took an inspiration from [LearnHarness](https://github.com/amosblomqvist/learnharness). Learning Curve is written from scratch and shares no code or wording with it.
 
 ## License
 
