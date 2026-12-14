@@ -1,0 +1,474 @@
+/*
+ * First-run setup (first-run setup design 2026-12-04, §2): a calm page on the app's own ground.
+ * The mark and the name stay put at the top; the card under them is the one thing that changes,
+ * and it grows downwards, so nothing above it moves while the sign-in goes on.
+ */
+.setup-page {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--look-ground) var(--bg);
+  color: var(--text);
+}
+
+.setup-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  width: min(460px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: clamp(72px, 19vh, 190px) 0 56px;
+}
+
+.setup-id {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.setup-id .app-mark {
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+.setup-name {
+  font-family: var(--font-title);
+  font-size: calc(34px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  line-height: 1.1;
+  letter-spacing: var(--font-title-tracking);
+  text-align: center;
+}
+
+.setup-languages {
+  justify-content: center;
+  /* Room under the title, whichever title font is chosen. */
+  margin-top: 6px;
+}
+
+/* While the browser is out, the mark's idea dot breathes: the only motion on the page. */
+.setup-welcome[data-step='waiting'] .app-mark circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: setup-dot 1.4s var(--ease) infinite alternate;
+}
+
+@keyframes setup-dot {
+  to {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+.setup-card {
+  width: 100%;
+  padding: 28px 30px 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--panel);
+  text-align: center;
+}
+
+.setup-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: fade-in var(--dur-page-in) var(--ease-out);
+}
+
+.setup-action {
+  min-height: 40px;
+  padding: 0 26px;
+  font-size: 15px;
+}
+
+.setup-lead {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: balance;
+  /* A long email address breaks rather than running out of the card. */
+  overflow-wrap: anywhere;
+}
+
+.setup-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+/* A sentence before the button: a little room so the button reads as the answer to it. */
+.setup-step > .setup-note + .btn,
+.setup-stop + .setup-action,
+.setup-stop + .setup-actions {
+  margin-top: 8px;
+}
+
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+}
+
+.setup-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13.5px;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+
+.setup-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Another AI instead of the sign-in: under a rule, quieter than the step above it. */
+.setup-other {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.setup-other .setup-link {
+  text-align: center;
+}
+
+/* The chooser in the card reads as the settings list does: left-aligned, the card's full width. */
+.setup-card .ai-chooser {
+  width: 100%;
+  text-align: left;
+}
+
+/*
+ * The card is too narrow for a label beside its field: each row stacks its label over the field,
+ * which takes the full width, and the row's buttons (Save, Ollama and LM Studio…) share the line
+ * under it. Settings keeps its wide rows.
+ */
+.setup-card .ai-form .setting-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.setup-card .ai-form .setting-text {
+  flex: none;
+}
+
+.setup-card .ai-form .setting-control {
+  justify-content: flex-start;
+  margin-left: 0;
+}
+
+.setup-card .ai-form .setting-control input.ai-input {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+/* What to do if the browser misbehaves: under a rule, left-aligned, quieter than the wait. */
+.setup-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.setup-code {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.setup-code label {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.setup-code-row {
+  display: flex;
+  gap: 8px;
+}
+
+.setup-code-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.setup-code-input:focus-visible {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 1px var(--accent-line);
+}
+
+.setup-card .error-text {
+  margin: 14px 0 0;
+}
+
+.setup-skip {
+  position: fixed;
+  top: 12px;
+  right: 20px;
+  z-index: 11;
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * The conversation (§3): the same ground and mark as the welcome page, now small at the top, and
+ * one reading column. Claude speaks in the app's face, left; his words sit on the right in the
+ * reading face (the one the name is set in), so who is talking shows without bubbles.
+ */
+.setup-conversation {
+  display: flex;
+  flex-direction: column;
+  width: min(660px, calc(100% - 48px));
+  min-height: 100vh;
+  margin: 0 auto;
+}
+
+.setup-top {
+  display: flex;
+  justify-content: center;
+  padding: 46px 0 30px;
+}
+
+.setup-top .app-mark {
+  color: var(--text);
+}
+
+.setup-thread {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 28px;
+}
+
+.setup-claude {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.setup-claude p {
+  margin: 0;
+}
+
+.setup-claude p + p {
+  margin-top: 0.7em;
+}
+
+/* His words: right, in the reading face, a little larger, never cut however long. */
+.setup-said {
+  align-self: flex-end;
+  max-width: 82%;
+  margin: 4px 0;
+  font-family: var(--font-title);
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  font-size: calc(18px * var(--font-title-scale));
+  line-height: 1.45;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A question to answer: the lesson's card, slimmed to its words and the answers to tap. */
+.setup-conversation .check-card[data-tap] {
+  gap: 14px;
+  padding: 16px 18px 18px;
+  border-color: var(--line);
+  animation: fade-in var(--dur-page-in) var(--ease-out);
+}
+
+.setup-conversation .check-card[data-tap] .check-prompt {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.setup-conversation .check-card[data-tap] .chip {
+  min-height: 34px;
+  padding: 6px 15px;
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Signed out or no plan: the sentence, and the way back to the welcome page. */
+.setup-stopped {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.setup-retry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.setup-retry:empty {
+  display: none;
+}
+
+.setup-stopped .setup-lead {
+  text-wrap: pretty;
+}
+
+/* The box stays at the foot of the window while the conversation scrolls above it. */
+.setup-composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0 22px;
+  background: var(--look-ground-foot);
+  /* The conversation fades out under the box's top edge. */
+  mask-image: linear-gradient(to bottom, transparent, #000 14px);
+}
+
+.setup-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-files .source-chip {
+  padding-right: 12px;
+}
+
+.setup-files .source-name {
+  overflow-wrap: anywhere;
+}
+
+.setup-box .goal-input {
+  min-height: 40px;
+}
+
+.setup-composer .error-text {
+  margin: 0;
+}
+
+/*
+ * The finish (§4): the one card on the page. His subjects as chips that wrap rather than cut a
+ * name, each with its colour as a dot after it, as the design sketched; then the facts, and the
+ * way in. While a correction is being worked on, the card waits, dimmed.
+ */
+.setup-finish {
+  margin-top: 6px;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.setup-finish[data-stale] {
+  opacity: 0.55;
+}
+
+.setup-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--panel);
+  animation: fade-in var(--dur-page-in) var(--ease-out);
+}
+
+.setup-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-subject {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 5px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--sheet);
+  font-size: 14.5px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+
+.setup-subject > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.setup-subject-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot, var(--muted));
+}
+
+.setup-facts {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.setup-summary-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-welcome[data-step='waiting'] .app-mark circle,
+  .setup-step,
+  .setup-summary,
+  .setup-conversation .check-card[data-tap] {
+    animation: none;
+  }
+
+  .setup-finish {
+    transition: none;
+  }
+}

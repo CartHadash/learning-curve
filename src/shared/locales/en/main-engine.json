@@ -1,0 +1,171 @@
+{
+  "errors": {
+    "signed_out": "Claude Code is signed out. Open Terminal, run `claude auth login`, then press Retry.",
+    "quota": "Your Claude Pro usage limit is used up for now. Press Retry later.",
+    "busy": "Claude is overloaded right now. Wait a minute, then press Retry.",
+    "network": "Learning Curve could not reach Claude. Check your internet connection, then press Retry.",
+    "resume_failed": "The lesson could not be resumed. Press Retry to continue it from the saved transcript.",
+    "stopped": "Stopped.",
+    "other": "Something went wrong while Claude was answering. Press Retry to try again.",
+    "other_detail": "Something went wrong while Claude was answering ({{detail}}). Press Retry to try again.",
+    "key_refused": "{{providerStart}} didn't accept the key. Check it in Settings › AI model.",
+    "key_refused_generic": "The AI service didn't accept the key. Check it in Settings › AI model.",
+    "key_missing": "No API key is saved for {{provider}}. Add one in Settings › AI model.",
+    "claude_missing": "Claude Code is not installed on this Mac, so Claude cannot answer. Install it in Terminal with curl -fsSL https://claude.ai/install.sh | bash and try again, or choose another AI model in Settings › AI model.",
+    "model_missing": "No Standard model is named for {{provider}}. Name one in Settings › AI model.",
+    "address_missing": "No address is set for {{provider}}. Fill it in in Settings › AI model.",
+    "provider_quota": "{{providerStart}} says a limit was reached or the credit ran out. Wait a little or check your account there, then press Retry.",
+    "provider_busy": "{{providerStart}} is having trouble right now. Wait a minute, then press Retry.",
+    "provider_network": "Learning Curve could not reach {{provider}}. Check your internet connection, then press Retry.",
+    "local_down": "Nothing is answering at {{address}}. Is Ollama or LM Studio running?",
+    "model_not_found": "The model {{model}} wasn't found.",
+    "wrong_address": "Nothing at {{address}} answers like an OpenAI-compatible service. Check the address in Settings › AI model.",
+    "no_pictures": "This model can't read pictures; choose one that can in Settings › AI model.",
+    "provider_other": "{{providerStart}} answered with an error ({{detail}}). Press Retry to try again.",
+    "chatgpt_signed_out": "ChatGPT isn't connected. Open Settings › AI model, press Connect next to ChatGPT, then press Retry.",
+    "chatgpt_api_key": "Codex on this Mac is signed in with an API key, which Learning Curve doesn't use. Open Settings › AI model and press Connect to sign in with ChatGPT.",
+    "chatgpt_missing": "Codex couldn't be started from inside Learning Curve. Reinstall the app, then press Retry.",
+    "chatgpt_limit": "Your ChatGPT plan's limit: {{message}}",
+    "codex_forbidden": "Codex tried to use a tool Learning Curve doesn't allow, so the run was stopped.",
+    "chatgpt_no_result": "ChatGPT ended without an answer. Press Retry to try again.",
+    "chatgpt_exited": "Codex stopped with an error ({{detail}}). Press Retry to try again, and if it keeps happening, check ChatGPT in Settings › AI model.",
+    "chatgpt_tools_failed": "Learning Curve couldn't start its lesson tools for ChatGPT. Press Retry to try again, and if it keeps happening, restart the app."
+  },
+  "providers": {
+    "claude_sub": "Claude",
+    "chatgpt_sub": "ChatGPT",
+    "claude_key": "Anthropic",
+    "local": "the model on this Mac",
+    "custom": "the service"
+  },
+  "backend": {
+    "stopped": "Stopped.",
+    "no_result": "Claude ended without a result."
+  },
+  "turn": {
+    "job_lesson": "the lesson “{{title}}”",
+    "job_practice": "practice “{{title}}”",
+    "already_started": "This lesson has already started.",
+    "still_answering": "Claude is still answering.",
+    "check_gone": "That question is no longer waiting for an answer.",
+    "confidence_range": "Confidence must be between 0 and 100.",
+    "write_something": "Write something first.",
+    "not_practice": "This is not a practice session.",
+    "problem_gone": "That problem is no longer open.",
+    "problem_answered": "That problem has already been answered.",
+    "not_marked": "Claude did not mark that answer. Press Retry to ask again.",
+    "still_stopping": "Claude is still stopping. Try again in a moment.",
+    "nothing_to_retry": "There is nothing to retry.",
+    "lesson_not_found": "Lesson not found.",
+    "stopped": "You stopped this answer. Press Retry to run it again, or write a message to change course.",
+    "photos_sent_one": "(1 photo attached)",
+    "photos_sent_other": "({{count}} photos attached)",
+    "photos_unsupported": "Photos are not supported yet.",
+    "compacted": "Lesson notes compacted to save usage.",
+    "interrupted": "This answer was interrupted when Learning Curve closed. Press Retry to continue the lesson.",
+    "step_closed": "That step is not open yet.",
+    "jump_line": "Take me to “{{title}}”.",
+    "extend_line": "Let’s go further: {{direction}}",
+    "not_finished": "This lesson isn’t finished yet."
+  },
+  "side": {
+    "job": "answering a side question",
+    "lesson_not_found": "Lesson not found.",
+    "gone": "That side question no longer exists.",
+    "wait": "Wait for the answer before asking again.",
+    "signed_out": "Claude Code is signed out. Run `claude auth login` in Terminal, then ask again.",
+    "quota": "Your Claude Pro usage limit is used up for now, so ask again later.",
+    "busy": "Claude is overloaded right now. Ask again in a minute.",
+    "network": "Learning Curve could not reach Claude. Check your internet connection and ask again.",
+    "stopped": "Stopped. Ask again whenever you like.",
+    "other": "This side question could not be answered. Ask it again."
+  },
+  "sheet": {
+    "job": "a summary sheet for “{{title}}”",
+    "no_lesson": "No such lesson.",
+    "empty": "The summary sheet came back empty. Try again."
+  },
+  "compact": {
+    "job": "compacting “{{title}}”"
+  },
+  "graph": {
+    "job_extract": "adding ideas to your graph",
+    "job_cue": "writing flashcard questions",
+    "job_name": "naming the ideas in your graph",
+    "job_tidy": "tidying your graph",
+    "lesson_gone": "That lesson no longer exists.",
+    "nothing_to_tidy": "Your graph has no ideas to tidy yet.",
+    "tidy_reply": {
+      "no_json": "The tidy-up reply had no readable json.",
+      "bad_shape": "The tidy-up reply was not in the expected shape.",
+      "empty": "The tidy-up came back empty.",
+      "concept_length": "A concept in the tidy-up was too short or too long.",
+      "unknown_idea": "The tidy-up named an idea that isn’t in your graph.",
+      "idea_twice": "The tidy-up put one idea into two concepts."
+    },
+    "name_too_long": "Keep a name to 4 words and 32 characters."
+  },
+  "files": {
+    "gone": "That file is no longer in your library.",
+    "not_read": "“{{name}}” is not read yet. Try again once your library has read it."
+  },
+  "demo": {
+    "job": "making a visual",
+    "failed": "This visual couldn't be made. The lesson carries on without it."
+  },
+  "visual": {
+    "back": "Back",
+    "next": "Next",
+    "play": "Play",
+    "pause": "Pause",
+    "reset": "Reset",
+    "check": "Check",
+    "show_answer": "Show answer",
+    "again": "Predict again",
+    "grid_hint": "Click or drag across the cells, or use the arrow keys and Space.",
+    "cant_show": "This setting can't be shown. Try another one.",
+    "pick_first": "Pick your answer first.",
+    "right": "Right.",
+    "not_quite": "Not quite. Change your answer and check again.",
+    "wrong_cells": "The crossed cells don't belong.",
+    "missing_cells": "Some cells are still missing.",
+    "here_it_is": "Here is the answer.",
+    "answer_is": "The answer is:",
+    "variables": "Variables",
+    "output": "Output"
+  },
+  "papers": {
+    "job_import": "importing a past paper",
+    "job_label": "sorting questions into topics",
+    "job_mark": "marking a paper",
+    "job_write": "writing a paper",
+    "job_retype": "retyping a past question",
+    "question_gone": "That past question is no longer in the bank.",
+    "no_questions": "No questions were found in this file.",
+    "read_stopped": "Reading was stopped.",
+    "read_failed": "Claude could not finish reading this paper.",
+    "attempt_gone": "That attempt no longer exists.",
+    "already_marking": "This paper is already being marked.",
+    "marking_unfinished": "The marking was not finished. Press Retry.",
+    "paper_gone": "That paper no longer exists.",
+    "already_writing": "This paper is already being written.",
+    "writing_unfinished": "The paper was not finished. Press Retry to carry on writing it."
+  },
+  "personas": {
+    "cant_use": "That persona can't be used.",
+    "unreadable": "This file can't be read.",
+    "no_name": "This file has no name: start it with the short header (see README.md).",
+    "no_body": "This file has no instructions under its header.",
+    "too_long": "This file is over 6,000 characters; shorten it to use it."
+  },
+  "practice": {
+    "end_text": "I want to end the practice here."
+  },
+  "setup": {
+    "title": "Getting to know you",
+    "job_setup": "setting up Learning Curve with you",
+    "job_subject_draft": "drafting your subject",
+    "not_setup": "This is not a setup conversation.",
+    "exam_title": "{{subject}} exam"
+  }
+}

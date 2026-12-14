@@ -1,0 +1,28 @@
+node_modules
+dist
+dist-trial
+out
+.DS_Store
+.eslintcache
+*.log*
+
+# Learning Curve: never commit secrets or personal data
+.env
+.env.*
+*.local.json
+secrets*
+*.db
+*.db-*
+
+# Built from native/ by npm run build:native
+resources/bin/
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Third-party design skills (MIT, jakubkrehel/skills), kept local to this project
+.claude/skills/
+.superpowers/
+
+# Publish script: private lists and state, never committed
+scripts/publish/private-*

@@ -1,0 +1,160 @@
+{
+  "compose": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "body_due_today": "{{title}} due today",
+    "body_due_tomorrow": "{{title}} due tomorrow",
+    "due_soon": "Due soon",
+    "suggestions_heading": "Suggestions for today",
+    "watch_out": "Watch out for: {{list}}",
+    "mistake_first_one": "{{label}} ({{count}} time)",
+    "mistake_first_other": "{{label}} ({{count}} times)"
+  },
+  "learning": {
+    "greeting": {
+      "a": "Good morning. {{date}}.",
+      "b": "Morning. It's {{date}}.",
+      "c": "Hello. Today is {{date}}."
+    },
+    "greeting_exam": {
+      "a_one": "Good morning. {{date}}, {{count}} day to your exams.",
+      "a_other": "Good morning. {{date}}, {{count}} days to your exams.",
+      "b_one": "Morning. {{date}}, with {{count}} day to your exams.",
+      "b_other": "Morning. {{date}}, with {{count}} days to your exams."
+    },
+    "yesterday": {
+      "a": "Yesterday you learned {{list}}.",
+      "b": "New yesterday: {{list}}."
+    },
+    "earlier": {
+      "a": "{{when}} you learned {{list}}.",
+      "b": "{{when}} you picked up {{list}}."
+    },
+    "on_day": {
+      "mon": "On Monday",
+      "tue": "On Tuesday",
+      "wed": "On Wednesday",
+      "thu": "On Thursday",
+      "fri": "On Friday",
+      "sat": "On Saturday",
+      "sun": "On Sunday"
+    },
+    "on_last_day": {
+      "mon": "Last Monday",
+      "tue": "Last Tuesday",
+      "wed": "Last Wednesday",
+      "thu": "Last Thursday",
+      "fri": "Last Friday",
+      "sat": "Last Saturday",
+      "sun": "Last Sunday"
+    },
+    "and": "and",
+    "more_one": "{{list}} + {{count}} more",
+    "more_other": "{{list}} + {{count}} more",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "fading_single": {
+      "a": "One idea is fading: {{names}}.",
+      "b": "{{names}} is starting to fade."
+    },
+    "fading": {
+      "a_other": "{{count}} ideas are fading, {{names}} first.",
+      "b_other": "{{count}} ideas are starting to fade, {{names}} most of all."
+    },
+    "fading_time": {
+      "a": "A review takes about {{minutes}}.",
+      "b": "A short review takes about {{minutes}}."
+    },
+    "lesson_step": {
+      "a": "Your open lesson is {{name}}, at step {{n}} of {{total}}: {{step}}.",
+      "b": "{{name}} is waiting for you at step {{n}} of {{total}}, {{step}}."
+    },
+    "lesson_planning": {
+      "a": "Your open lesson is {{name}}, still at the planning stage.",
+      "b": "{{name}} hasn't reached its first step yet; it is still being planned."
+    },
+    "small_continue": {
+      "a": "One small thing today: take {{name}} one step further.",
+      "b": "One small thing for today: pick up {{name}} where you left off."
+    },
+    "small_review": {
+      "a": "One small thing today: a review of what is fading, which takes about {{minutes}}.",
+      "b": "One small thing for today: spend about {{minutes}} reviewing what is fading."
+    },
+    "small_next": {
+      "a": "One small thing today: start on {{name}}, the next idea in your graph.",
+      "b": "One small thing for today: a first lesson on {{name}}, which builds on what you already know."
+    },
+    "empty": {
+      "a": "Your first lesson is one question away: open Learning Curve and write what you want to learn.",
+      "b": "Nothing learned yet, so today is a good day for a first lesson: write what you'd like to understand and it starts from there."
+    },
+    "quiet": {
+      "a": "Nothing is waiting today, so it's a good day to start something new.",
+      "b": "A free day: nothing is waiting, so you could start something new."
+    }
+  },
+  "service": {
+    "time_format": "Give the time as HH:MM, like 07:30.",
+    "no_bot": "No bot linked.",
+    "no_channel": "No channel is switched on.",
+    "already_sent": "Already sent today.",
+    "nothing_sent": "Nothing could be sent."
+  },
+  "runtime": {
+    "no_notifications": "Notifications are not available.",
+    "token_unreadable": "The bot token can’t be read.",
+    "telegram_timeout": "Telegram didn’t answer in time."
+  },
+  "ipc": {
+    "schedule_refused": "macOS didn’t accept the brief’s schedule ({{error}})."
+  },
+  "telegram": {
+    "said_status": "Telegram said {{status}}.",
+    "no_copy": "Telegram has no copy of that file any more.",
+    "download_failed": "Couldn't download the file (Telegram said {{status}}).",
+    "error_token": "Telegram refused the bot token. Paste it again from @BotFather.",
+    "error_other_copy": "Another copy of Learning Curve is reading this bot. Close it, or unlink the bot there.",
+    "error_pause": "Telegram asked for a pause. It tries again by itself shortly.",
+    "error_trouble": "Telegram is having trouble. It tries again by itself shortly.",
+    "error_said": "Telegram said: {{message}}.",
+    "error_unreachable": "Couldn't reach Telegram. It tries again by itself when the connection is back.",
+    "send_start_first": "Send /start to your bot first.",
+    "chat_changed": "Another chat sent /start since this appeared, so the request changed. Check the name and try again.",
+    "linked": "Linked. Send photos of your working or PDFs here and they go to your Learning Curve inbox.",
+    "that_pdf": "That PDF",
+    "that_photo": "That photo",
+    "cant_use": "{{what}} couldn't be used ({{error}}), so I left it out.",
+    "left_out": "{{reason}}, so I left it out.",
+    "photos_one": "{{count}} photo",
+    "photos_other": "{{count}} photos",
+    "pdfs_one": "{{count}} PDF",
+    "pdfs_other": "{{count}} PDFs",
+    "both": "{{photos}} and {{pdfs}}",
+    "got_it": "Got it: {{what}} in your inbox.",
+    "bad_token": "That doesn’t look like a bot token. Copy the whole line BotFather sent, like 123456:ABC-…",
+    "token_refused": "Telegram didn’t accept that token ({{error}}).",
+    "choose_chat": "Choose the chat to link."
+  },
+  "updates": {
+    "unnamed_chat": "Unnamed chat",
+    "that_file": "That file",
+    "too_big": "{{name}} is over the 20 MB Telegram lets bots download",
+    "not_media": "{{name}} is not a photo or PDF"
+  },
+  "today": {
+    "say_whats_due": "Say what's due.",
+    "too_long": "Keep it under 200 characters.",
+    "choose_day": "Choose a day for it.",
+    "choose_later_day": "Choose today or a later day.",
+    "exam_date": "Give the exam date as a date.",
+    "unreachable": "Couldn’t reach Toddle just now. It tries again every 2 hours.",
+    "unreachable_since": "Couldn’t reach Toddle just now; showing the deadlines from {{since}}. It tries again every 2 hours.",
+    "not_calendar": "That link didn't return a calendar. Check it's the calendar subscription link.",
+    "unknown_deadline": "Unknown deadline.",
+    "unknown_subject": "That subject isn’t one of yours.",
+    "toddle_status": "Toddle answered {{status}}; the link may have changed.",
+    "paste_link": "Paste the calendar subscription link from Toddle; it starts with https:// or webcal://.",
+    "cant_open": "Couldn’t open that link ({{error}})."
+  }
+}

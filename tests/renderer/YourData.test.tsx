@@ -1,0 +1,41 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { YourData } from '../../src/renderer/src/library/YourData'
+
+afterEach(cleanup)
+
+describe('YourData', () => {
+  it('only starts fresh after the phrase is typed', async () => {
+    const invoke = vi.fn(async (channel: string) =>
+      channel === 'app:data-info'
+        ? { dir: '/Users/x/Library/Application Support/Learning Curve', bytes: 126_000_000 }
+        : undefined
+    )
+    ;(window as unknown as { lc: unknown }).lc = { invoke, on: vi.fn(() => () => undefined) }
+    render(<YourData />)
+    expect(await screen.findByText(/126 MB/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start fresh…' }))
+    const go = screen.getByRole('button', { name: 'Erase and start fresh' }) as HTMLButtonElement
+    expect(go.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(/Type start fresh/), {
+      target: { value: 'start fresh' }
+    })
+    expect(go.disabled).toBe(false)
+    fireEvent.click(go)
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('app:start-fresh', { confirm: 'start fresh' })
+    )
+  })
+
+  it('an unreadable data size shows a sentence, and Start fresh is still there', async () => {
+    const invoke = vi.fn(async (channel: string) => {
+      if (channel === 'app:data-info') throw new Error('EACCES')
+      return undefined
+    })
+    ;(window as unknown as { lc: unknown }).lc = { invoke, on: vi.fn(() => () => undefined) }
+    render(<YourData />)
+    expect(await screen.findByText(/couldn.t measure your data/i)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /start fresh/i })).toBeTruthy()
+  })
+})

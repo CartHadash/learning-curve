@@ -1,0 +1,165 @@
+/* The inbox: new photos and PDFs from watched folders. */
+
+.inbox-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.inbox-icloud {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.inbox-icloud p {
+  margin: 0;
+}
+
+.inbox-list,
+.inbox-done-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inbox-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.inbox-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.inbox-subject {
+  margin-left: auto;
+}
+
+.inbox-screen select {
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.inbox-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inbox-previews img,
+.inbox-assign-row img {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inbox-assign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.inbox-assign-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inbox-done-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inbox-screen .small {
+  font-size: 0.88rem;
+}
+
+.inbox-screen .btn-small {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+/* The new-item count on the sidebar's Inbox button. */
+.inbox-count {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  font-size: 12.5px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.watch-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.telegram-token {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.telegram-token .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.telegram-token input {
+  min-width: 320px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.inbox-note {
+  margin: 0;
+  font-style: italic;
+}

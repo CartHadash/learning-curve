@@ -1,0 +1,312 @@
+/* The card session (guide and flashcards, Task 5): one card at a time in a centred column, its
+   two faces stacked in one grid cell so the card is as tall as its longer side and nothing is cut
+   off, turned by rotating the pair. */
+
+.cards-session {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 20px 0 48px;
+}
+
+.cards-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.cards-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cards-end {
+  flex: none;
+  color: var(--text-2);
+}
+
+/* Small mono keys, as on the start screen (.home-key): the progress, the idea's name on the back,
+   "For example" and "Coming back soon". */
+.cards-key {
+  margin: 0;
+  font-family: var(--font-key);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cards-progress {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The card ---------- */
+
+.flashcard {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sheet);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  perspective: 1600px;
+}
+
+.flashcard:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.flashcard-turn {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform var(--dur-fold) var(--ease);
+}
+
+.flashcard[data-side='back'] .flashcard-turn {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 280px;
+  padding: 26px 30px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  overflow-wrap: anywhere;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: border-color var(--dur-hover) ease;
+}
+
+.flashcard:hover .flashcard-face {
+  border-color: var(--line-strong);
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+/* Front: the question, in the title serif, in the middle of the card's height. */
+.flashcard-question {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  font-family: var(--font-title);
+  font-size: calc(24px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  font-variation-settings: 'opsz' 24;
+  line-height: 1.3;
+  letter-spacing: var(--font-title-tracking);
+  color: var(--text);
+}
+
+/* Markdown keeps the size, leading and colour of the part of the card it sits in (lesson text is
+   15 px in --text-2 otherwise). */
+.flashcard .md,
+.cards-soon-label .md {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.flashcard-question .md p {
+  margin: 0;
+}
+
+/* Back: the idea's name over a full-width rule, like the heading line of an index card. */
+.flashcard-name {
+  display: block;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.flashcard-statement {
+  display: block;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.flashcard-statement .md p,
+.flashcard-example .md p {
+  margin: 0 0 0.5em;
+}
+
+.flashcard-statement .md > :last-child,
+.flashcard-example .md > :last-child {
+  margin-bottom: 0;
+}
+
+.flashcard-example {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+/* How to turn it, quietly at the foot of each face. */
+.flashcard-hint {
+  display: flex;
+  margin-top: auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.flashcard-hint kbd,
+.cards-grades kbd {
+  padding: 0 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.flashcard-hint kbd {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+
+/* ---------- Grades ---------- */
+
+.cards-grades {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  animation: fade-in var(--dur-pop-in) var(--ease-out) both;
+}
+
+.cards-grades .btn {
+  min-height: 42px;
+  gap: 10px;
+}
+
+.cards-grades .btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.cards-grades .btn kbd {
+  border-color: var(--line-strong);
+  background: var(--field);
+  color: var(--text-2);
+}
+
+.cards-grades .btn-primary kbd {
+  border-color: color-mix(in oklab, var(--accent-ink) 45%, transparent);
+  background: transparent;
+  color: var(--accent-ink);
+}
+
+.cards-save-failed {
+  margin: 0;
+}
+
+/* ---------- Empty, failed and the summary ---------- */
+
+.cards-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.cards-note p {
+  margin: 0;
+}
+
+.cards-empty {
+  max-width: 60ch;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.cards-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 22px;
+}
+
+.cards-score {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: calc(24px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  font-variation-settings: 'opsz' 24;
+  line-height: 1.3;
+}
+
+.cards-soon {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+}
+
+.cards-soon-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards-soon-row {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cards-soon-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.cards-soon-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.cards-soon-when {
+  flex: none;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard-turn {
+    transition: none;
+  }
+
+  .cards-grades {
+    animation: none;
+  }
+}

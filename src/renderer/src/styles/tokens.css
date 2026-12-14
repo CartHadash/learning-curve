@@ -1,0 +1,247 @@
+/*
+ * Learning Curve's look (new look design 2026-12-10, docs/specs/2026-12-10-new-look-design.md).
+ *
+ * The ground is a gradient between two hues. The learner picks the hues and a strength; the app
+ * fixes how light or dark every colour is, so text keeps its contrast whatever is picked. Light
+ * and dark are two sets of lightness values over the same hues, chosen by macOS (System Settings
+ * › Appearance) or by Theme in Settings.
+ *
+ * The colours and fonts between the look markers are written by `npm run look` from
+ * src/shared/look.ts, the one place the formulas live. Components use only these tokens.
+ *
+ * Type: a title font (Unbounded) for titles and small capital labels, a text font (Golos Text),
+ * and IBM Plex Mono for code, times and counts. Both languages use the same fonts.
+ *
+ * Motion (§5.2 of the 2026-12-01 design): hover ≤ 150 ms; popovers 200 in / 150 out; pages 200 in
+ * / 120 out; the sidebar 250 in / 150 out; folds 280 ms; ease-out on the way in. Reduce motion
+ * sets them all to 0.
+ */
+:root {
+  /* look:start */
+  /* Written by `npm run look` (src/shared/look.ts). Do not edit by hand. */
+  --font: 'Golos Text Variable', -apple-system, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-title: 'Unbounded Variable', -apple-system, system-ui, sans-serif;
+  --font-title-weight: 600;
+  --font-title-tracking: -0.02em;
+  --font-title-scale: 0.87;
+  --font-key: 'Unbounded Variable', -apple-system, system-ui, sans-serif;
+  --look-h1: 293;
+  --look-h2: 293;
+  --look-k: 0;
+  --look-c1: calc(0.012 + 0.06 * var(--look-k));
+  --look-c2: calc(0.016 + 0.085 * var(--look-k));
+  --g1: oklch(0.962 var(--look-c1) var(--look-h1));
+  --g2: oklch(0.928 var(--look-c2) var(--look-h2));
+  --bg: color-mix(in oklch, var(--g1), var(--g2));
+  --sidebar: oklch(0.93 calc(var(--look-c1) * 0.95) var(--look-h1));
+  --panel: oklch(0.982 calc(var(--look-c1) * 0.35) var(--look-h1));
+  --sheet: oklch(0.982 calc(var(--look-c1) * 0.35) var(--look-h1));
+  --sheet-quiet: oklch(0.972 calc(var(--look-c1) * 0.5) var(--look-h1));
+  --field: oklch(0.995 0.004 var(--look-h1));
+  --diagram-fill: oklch(0.982 calc(var(--look-c1) * 0.35) var(--look-h1));
+  --line: oklch(0.3 0.05 var(--look-h1) / 0.16);
+  --line-strong: oklch(0.3 0.05 var(--look-h1) / 0.3);
+  --text: oklch(0.26 0.06 var(--look-h1));
+  --text-2: oklch(0.38 0.05 var(--look-h1));
+  --muted: oklch(0.455 0.04 var(--look-h1));
+  --faint: oklch(0.66 0.03 var(--look-h1));
+  --accent: oklch(0.38 0.1 var(--look-h1));
+  --accent-ink: oklch(0.97 0.012 var(--look-h1));
+  --accent-soft: oklch(0.38 0.1 var(--look-h1) / 0.1);
+  --accent-line: oklch(0.38 0.1 var(--look-h1) / 0.55);
+  --ink: oklch(0.26 0.06 var(--look-h1));
+  --ink-text: oklch(0.97 0.012 var(--look-h1));
+  --success: oklch(0.435 0.13 150);
+  --success-soft: oklch(0.435 0.13 150 / 0.1);
+  --danger: oklch(0.47 0.19 27);
+  --danger-soft: oklch(0.47 0.19 27 / 0.08);
+  --warning-bg: oklch(0.93 0.06 90);
+  --warning-text: oklch(0.38 0.08 75);
+  --warning-line: oklch(0.75 0.11 85);
+  --veil: oklch(0.25 0.02 var(--look-h1) / 0.42);
+  --veil-soft: oklch(0.25 0.02 var(--look-h1) / 0.14);
+  --glass: oklch(0.982 calc(var(--look-c1) * 0.35) var(--look-h1) / 0.66);
+  --glass-side: oklch(0.93 calc(var(--look-c1) * 0.95) var(--look-h1) / 0.74);
+  --glass-edge: oklch(1 0 0 / 0.75);
+  --glass-lit: oklch(1 0 0 / 0.95);
+  --shadow-sheet: none;
+  /* prettier-ignore */
+  --shadow-float: 0 10px 30px oklch(0.3 0.05 var(--look-h1) / 0.16), 0 1px 3px oklch(0.3 0.05 var(--look-h1) / 0.1);
+  --shadow-glass: inset 0 1px 0 var(--glass-lit), var(--shadow-float);
+  /* look:end */
+  /* The ground itself: the page's gradient. The other two are whole `background` values for a
+     bar that stays put at the top or the foot of the window while the page scrolls under it: the
+     same gradient at the window's size, lined up with the window, so the bar can't be told from
+     the ground behind it. Such bars sit centred in the window.
+     --look-flat (set with the look) is 1 for the plain look: both ends become the ground's one
+     middle colour, so there is no gradient at all; 0 gives the two colours. */
+  --look-flat: 1;
+  --look-ground-1: color-mix(in oklch, var(--bg) calc(var(--look-flat) * 100%), var(--g1));
+  --look-ground-2: color-mix(in oklch, var(--bg) calc(var(--look-flat) * 100%), var(--g2));
+  --look-ground: linear-gradient(158deg in oklch, var(--look-ground-1), var(--look-ground-2));
+  --look-ground-top: var(--look-ground) center top / 100vw 100vh no-repeat;
+  --look-ground-foot: var(--look-ground) center bottom / 100vw 100vh no-repeat;
+  /* Glass (new look design, "Glass"): only for what floats above the page. Its colours are in the
+     look above; this is the blur of what lies behind it. A glass layer sets these four:
+     background: var(--glass); backdrop-filter: var(--glass-filter); border-color:
+     var(--glass-edge); box-shadow: var(--shadow-glass). */
+  --glass-filter: blur(22px) saturate(1.7);
+  /* How strong a subject's glow is at its centre on the graph (design §7). */
+  --glow-strength: 0.3;
+  /* How much of a subject's colour a graph dot keeps (the rest is ink), for contrast on paper. */
+  --dot-mix: 65%;
+
+  --radius-control: 9px;
+  --radius-option: 8px;
+  --radius-sheet: 11px;
+  --radius-box: 13px;
+
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-hover: 150ms;
+  --dur-pop-in: 200ms;
+  --dur-pop-out: 150ms;
+  --dur-page-in: 200ms;
+  --dur-page-out: 120ms;
+  --dur-side-in: 250ms;
+  --dur-side-out: 150ms;
+  --dur-fold: 280ms;
+  --dur-step: 300ms;
+  /* The wait between rows of a cascade. */
+  --dur-cascade-step: 18ms;
+  /* A streamed word arriving. */
+  --dur-word: 300ms;
+  /* A right answer's check drawing itself. */
+  --dur-check: 400ms;
+  /* A start-screen margin note fading in or out (slow, so it never pulls the eye). */
+  --dur-note-fade: 1200ms;
+  /* A finished lesson pouring into today's pile on the start screen. */
+  --dur-pour: 1100ms;
+  /* A slider's handle reaching a new place: between steps, and where the steps are fine. */
+  --dur-glide: 200ms;
+  --dur-glide-fine: 70ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease: var(--ease-out);
+  /* springs:start */
+  /* Written by `npm run springs` (scripts/motion/springs.mjs). Do not edit by hand. */
+  /* prettier-ignore */
+  --spring-press: linear(0, 0.031, 0.108, 0.213, 0.331, 0.452, 0.567, 0.673, 0.764, 0.842, 0.904, 0.954, 0.99, 1.016, 1.033, 1.043, 1.048, 1.048, 1.046, 1.041, 1.036, 1.03, 1.024, 1.019, 1.014, 1.01, 1.006, 1.004, 1.001, 1, 0.999, 0.998, 0.998, 0.998, 0.998, 0.998, 0.998, 0.998, 0.999, 0.999, 1);
+  --dur-press: 430ms;
+  /* prettier-ignore */
+  --spring-release: linear(0, 0.046, 0.162, 0.319, 0.492, 0.662, 0.815, 0.942, 1.039, 1.106, 1.146, 1.162, 1.16, 1.144, 1.12, 1.092, 1.064, 1.038, 1.016, 0.998, 0.986, 0.978, 0.974, 0.974, 0.975, 0.979, 0.983, 0.988, 0.992, 0.996, 0.999, 1.002, 1.003, 1.004, 1.004, 1.004, 1.004, 1.003, 1.002, 1.001, 1);
+  --dur-release: 640ms;
+  /* prettier-ignore */
+  --spring-pop: linear(0, 0.03, 0.108, 0.216, 0.338, 0.464, 0.586, 0.697, 0.794, 0.876, 0.942, 0.992, 1.029, 1.054, 1.069, 1.075, 1.075, 1.071, 1.064, 1.055, 1.046, 1.036, 1.028, 1.02, 1.013, 1.007, 1.003, 0.999, 0.997, 0.995, 0.995, 0.994, 0.994, 0.995, 0.995, 0.996, 0.997, 0.998, 0.998, 0.999, 1);
+  --dur-pop: 510ms;
+  /* prettier-ignore */
+  --spring-settle: linear(0, 0.021, 0.076, 0.151, 0.237, 0.328, 0.419, 0.505, 0.586, 0.658, 0.723, 0.779, 0.827, 0.867, 0.901, 0.928, 0.95, 0.968, 0.981, 0.991, 0.999, 1.004, 1.007, 1.009, 1.011, 1.011, 1.011, 1.01, 1.009, 1.008, 1.007, 1.006, 1.005, 1.005, 1.004, 1.003, 1.002, 1.002, 1.001, 1.001, 1);
+  --dur-settle: 450ms;
+  /* springs:end */
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* look-dark:start */
+    /* Written by `npm run look` (src/shared/look.ts). Do not edit by hand. */
+    --g1: oklch(0.225 calc(var(--look-c1) * 0.9) var(--look-h1));
+    --g2: oklch(0.165 var(--look-c2) var(--look-h2));
+    --bg: color-mix(in oklch, var(--g1), var(--g2));
+    --sidebar: oklch(0.185 calc(var(--look-c1) * 0.85) var(--look-h1));
+    --panel: oklch(0.26 calc(var(--look-c1) * 0.75) var(--look-h1));
+    --sheet: oklch(0.26 calc(var(--look-c1) * 0.75) var(--look-h1));
+    --sheet-quiet: oklch(0.24 calc(var(--look-c1) * 0.8) var(--look-h1));
+    --field: oklch(0.285 calc(var(--look-c1) * 0.6) var(--look-h1));
+    --diagram-fill: oklch(0.26 calc(var(--look-c1) * 0.75) var(--look-h1));
+    --line: oklch(1 0 0 / 0.13);
+    --line-strong: oklch(1 0 0 / 0.26);
+    --text: oklch(0.95 0.012 var(--look-h1));
+    --text-2: oklch(0.85 0.025 var(--look-h1));
+    --muted: oklch(0.74 0.03 var(--look-h1));
+    --faint: oklch(0.5 0.03 var(--look-h1));
+    --accent: oklch(0.9 0.05 var(--look-h1));
+    --accent-ink: oklch(0.2 0.04 var(--look-h1));
+    --accent-soft: oklch(0.9 0.05 var(--look-h1) / 0.09);
+    --accent-line: oklch(0.9 0.05 var(--look-h1) / 0.4);
+    --ink: oklch(0.93 0.015 var(--look-h1));
+    --ink-text: oklch(0.2 0.04 var(--look-h1));
+    --success: oklch(0.8 0.16 150);
+    --success-soft: oklch(0.8 0.16 150 / 0.13);
+    --danger: oklch(0.76 0.15 27);
+    --danger-soft: oklch(0.76 0.15 27 / 0.12);
+    --warning-bg: oklch(0.6 0.11 80 / 0.25);
+    --warning-text: oklch(0.86 0.1 88);
+    --warning-line: oklch(0.78 0.11 85 / 0.45);
+    --veil: oklch(0.08 0.02 var(--look-h1) / 0.62);
+    --veil-soft: oklch(0.08 0.02 var(--look-h1) / 0.5);
+    --glass: oklch(0.26 calc(var(--look-c1) * 0.75) var(--look-h1) / 0.68);
+    --glass-side: oklch(0.185 calc(var(--look-c1) * 0.85) var(--look-h1) / 0.7);
+    --glass-edge: oklch(1 0 0 / 0.18);
+    --glass-lit: oklch(1 0 0 / 0.24);
+    --shadow-sheet: none;
+    --shadow-float: 0 12px 36px oklch(0 0 0 / 0.55), 0 1px 3px oklch(0 0 0 / 0.4);
+    --shadow-glass: inset 0 1px 0 var(--glass-lit), var(--shadow-float);
+    /* look-dark:end */
+    --glow-strength: 0.26;
+    --dot-mix: 100%;
+    color-scheme: dark;
+  }
+}
+
+/* "Solid surfaces" in Settings: glass is the solid card it would otherwise blur. */
+:root[data-solid] {
+  --glass: var(--panel);
+  --glass-side: var(--sidebar);
+  --glass-filter: none;
+}
+
+/* With "Reduce transparency" on in macOS, glass is the solid card it would otherwise blur. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--panel);
+    --glass-side: var(--sidebar);
+    --glass-filter: none;
+  }
+}
+
+/* With "Reduce motion" on in macOS, changes happen at once. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-hover: 0ms;
+    --dur-pop-in: 0ms;
+    --dur-pop-out: 0ms;
+    --dur-page-in: 0ms;
+    --dur-page-out: 0ms;
+    --dur-side-in: 0ms;
+    --dur-side-out: 0ms;
+    --dur-fold: 0ms;
+    --dur-step: 0ms;
+    --dur-cascade-step: 0ms;
+    --dur-word: 0ms;
+    --dur-check: 0ms;
+    --dur-press: 0ms;
+    --dur-release: 0ms;
+    --dur-pop: 0ms;
+    --dur-settle: 0ms;
+    --dur-note-fade: 0ms;
+    --dur-pour: 0ms;
+    --dur-glide: 0ms;
+    --dur-glide-fine: 0ms;
+  }
+
+  /* Cascades and arrivals come in at once, with no wait between rows. */
+  .cascade > * {
+    animation: none !important;
+  }
+
+  /* Status signals (the working pulse, a loading shimmer) stop after one beat. */
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

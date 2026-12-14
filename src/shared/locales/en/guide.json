@@ -1,0 +1,90 @@
+{
+  "tabs_label": "Guide pages",
+  "tabs": {
+    "how": "How it works",
+    "privacy": "Your data and privacy"
+  },
+  "how": {
+    "lessons": {
+      "title": "Lessons",
+      "body": "Type what you want to learn on the start screen. Your teacher first checks what you know, then teaches a short plan one step at a time, with a question after each step. Switch to Practice for problems, and use Style to pick how you’re taught."
+    },
+    "graph": {
+      "title": "Your graph",
+      "body": "Each lesson adds the ideas it taught to your graph, linked where one leads to another. Drag the dots to move them, and use Arrange to lay out the map. Trails lists your knowledge trails lesson by lesson: press Select to practise, review or delete them."
+    },
+    "reviews": {
+      "title": "Reviews",
+      "body": "An idea comes back for review a week after you learn it. Each time you remember it, the wait doubles (up to 120 days); if you miss it, it returns in three days. The start screen shows how many ideas are fading."
+    },
+    "cards": {
+      "title": "Flashcards",
+      "body": "Each idea is also a flashcard: a question on the front, the idea on the back. Press Space to turn it, then 1, 2 or 3 for how well you knew it. Open them from the start screen when ideas fade, from Trails or from the graph. They use no AI."
+    },
+    "start": {
+      "title": "The start screen",
+      "body": "Besides the lesson box, the start screen shows where you left off, your week, ideas due for review and your next deadline. The notes around the box can be turned off in Settings › Appearance."
+    },
+    "deadlines_papers": {
+      "title": "Deadlines and Papers",
+      "body": "Deadlines lists your coursework and exams, from Toddle if you link it. Papers writes practice papers in the style of your past papers and marks your answers against the markscheme. Turn either tab on or off in Settings › General."
+    },
+    "ai": {
+      "title": "Choosing the AI",
+      "body": "Learning Curve uses your Claude subscription unless you choose otherwise. In Settings › AI model you can connect ChatGPT instead, add another service with its API key, or use a model running on this Mac."
+    },
+    "keys": {
+      "title": "Keyboard",
+      "body": "Press ? anywhere outside a text box to see every keyboard shortcut."
+    }
+  },
+  "privacy": {
+    "where": {
+      "title": "Where your data lives",
+      "body": "Everything Learning Curve keeps is in one folder on this Mac:",
+      "show": "Show in Finder",
+      "unread": "The folder’s location couldn’t be read.",
+      "outside": "Elsewhere are only the daily brief’s schedule in ~/Library/LaunchAgents, the past papers tracker in the folder you chose, and files you save yourself. There is no account and no Learning Curve server."
+    },
+    "ai": {
+      "title": "What goes to the AI",
+      "intro": "Learning Curve uses one AI at a time, now {{provider}}, and sends it only what a job needs:",
+      "uses": {
+        "lessons": "in lessons, practice and reviews: your messages, attachments, library pages your teacher looks up, your topics and style, and short notes on you, past lessons, related ideas and repeated mistakes;",
+        "after_lesson": "after a lesson: its conversation and pages shown, or the whole text of any file you add to your graph, to find the ideas taught;",
+        "graph": "for your graph: the ideas’ statements, to name and tidy them and write flashcard questions;",
+        "papers": "for papers: past papers and markschemes you import, your answers, typed or photographed, for marking, and your description of a paper it writes for you, with matching past questions;",
+        "setup": "in setup: what you tell it about your studies, and the library file you pick for each subject."
+      },
+      "cards": "Flashcards send nothing.",
+      "route": {
+        "claude_login": "It goes through Claude Code on your Claude sign-in.",
+        "claude_key": "It goes through Claude Code to Anthropic, with the API key you saved.",
+        "claude_dir": "Claude Code keeps its own copy of these conversations in {{dir}}.",
+        "codex": "It goes through OpenAI’s Codex on your ChatGPT sign-in.",
+        "codex_dir": "Codex keeps its own record in the app’s Codex folder ({{dir}}).",
+        "this_mac": "It goes to the model running on this Mac ({{host}}), so it doesn’t leave your computer.",
+        "service": "It goes straight to {{name}} at {{host}}, and nowhere else.",
+        "service_nohost": "It goes straight to {{name}}, and nowhere else."
+      },
+      "terms": "A provider’s own terms cover what it does with this.",
+      "local_elsewhere": "a model on another computer"
+    },
+    "keys": {
+      "title": "Keys and private links",
+      "body": "API keys, the Telegram bot token and the Toddle link are stored encrypted (the key is in your Keychain), and each key goes only to its own provider. Codex keeps your ChatGPT sign-in in its own file in the app’s Codex folder; Start fresh keeps it."
+    },
+    "telegram": {
+      "title": "Telegram",
+      "body": "Only if you link a bot. The app then fetches messages to your bot, saves the photos and PDFs you send it to your Inbox and replies briefly. If you choose, it also sends the daily brief there (made on this Mac, without the AI): recent and fading ideas, your open lesson and, with Deadlines on, deadlines, the plan for the day and the days left to your exams."
+    },
+    "toddle": {
+      "title": "Toddle",
+      "body": "Only if you paste your Toddle link in Settings › Deadlines. The app then downloads your calendar at start, every two hours, after your Mac wakes, on Refresh and for the brief. It sends nothing back."
+    },
+    "nothing": {
+      "title": "Nothing else",
+      "body": "The app itself has no analytics, crash reports, automatic updates or account, and usage numbers stay here unless you send the report. A library page leaves this Mac only when a lesson, your graph, a paper or setup uses it. Claude Code and Codex may send their own usage and error reports to Anthropic and OpenAI."
+    }
+  }
+}

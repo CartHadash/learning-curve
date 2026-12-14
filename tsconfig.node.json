@@ -1,0 +1,23 @@
+{
+  "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
+  "include": [
+    "electron.vite.config.*",
+    "vitest.config.mts",
+    "src/main/**/*",
+    "src/preload/**/*",
+    "src/core/**/*",
+    "tests/main/**/*",
+    "tests/core/**/*",
+    "tests/shared/**/*",
+    "tests/setup-i18n.ts",
+    "spike/**/*",
+    "scripts/**/*.ts",
+    "src/shared/**/*"
+  ],
+  "compilerOptions": {
+    "composite": true,
+    "types": [
+      "electron-vite/node"
+    ]
+  }
+}

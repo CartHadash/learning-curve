@@ -1,0 +1,287 @@
+/* The tour's example stages (first-time experience design 2026-12-05). They reuse the lesson's
+   and the graph's own classes; this file only adds what is the tour's: the "Example" label, the
+   anchors the spotlight finds, and the ring round the fading idea. */
+
+/* A small, quiet marker that this screen is an example, not his own work. */
+.tour-example-label {
+  align-self: flex-start;
+  margin: 0;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--text-2);
+  font-family: var(--font-key);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.tour-example-label-end {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Anchors laid over a part of a real component; the spotlight measures them. A host that is
+   already placed (the lesson's sticky header, the map's body) keeps its own position. */
+.tour-anchor-host {
+  position: relative;
+}
+
+.tour-anchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* The fading idea's ring: drawn on the fading stop, round the dot gone pale. */
+.tour-ring {
+  z-index: 1;
+  border: 1.5px solid var(--accent-line);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--dur-pop-out) ease,
+    transform var(--dur-pop-out) ease;
+}
+
+.tour-ring[data-ring] {
+  border-color: var(--accent);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-pop-in) ease,
+    transform var(--dur-pop-in) var(--spring-pop);
+}
+
+.tour-stage .graph-dot {
+  transition: opacity var(--dur-pop-in) ease;
+}
+
+/* Appearance › Motion off: the stage changes at once, like under reduced motion. */
+.tour-stage[data-motion='off'],
+.tour-stage[data-motion='off'] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ---------- The overlay: veil, hole and card ---------- */
+
+.tour {
+  /* The veil: the window dimmed, enough to lift the hole, not so much the sidebar is lost. */
+  --tour-veil: var(--veil);
+  /* A hairline round the hole, so its edge stays crisp in the light look and the dark one. */
+  --tour-edge: var(--glass-edge);
+  --tour-glide: var(--dur-settle) var(--spring-settle);
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+
+/* The hole: a rounded box whose huge shadow is the veil, so its corners cut cleanly. */
+.tour-hole {
+  position: fixed;
+  border-radius: calc(var(--radius-sheet) + 4px);
+  box-shadow:
+    0 0 0 1px var(--tour-edge),
+    0 0 0 200vmax var(--tour-veil);
+  pointer-events: none;
+  animation: tour-fade-in var(--dur-pop-in) var(--ease-out);
+}
+
+.tour-hole[data-empty] {
+  box-shadow: 0 0 0 200vmax var(--tour-veil);
+}
+
+.tour-card {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  overflow-wrap: break-word;
+  /* Measured before it is placed: unseen until then, but still able to take the focus. */
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The closing card holds the focus itself: its ring is a firmer edge, not the controls' outline. */
+.tour-card:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--accent-line),
+    var(--shadow-float);
+}
+
+.tour-card[data-placed] {
+  opacity: 1;
+  pointer-events: auto;
+  animation: tour-fade-in var(--dur-pop-in) var(--ease-out);
+}
+
+/* Later moves glide with the hole, on the same spring. */
+.tour[data-glide] .tour-hole {
+  transition:
+    left var(--tour-glide),
+    top var(--tour-glide),
+    width var(--tour-glide),
+    height var(--tour-glide),
+    box-shadow var(--dur-pop-in) var(--ease-out);
+}
+
+.tour[data-glide] .tour-card {
+  transition:
+    left var(--tour-glide),
+    top var(--tour-glide);
+}
+
+/* Each stop's words fade in as the card arrives. */
+.tour-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: tour-fade-in var(--dur-pop-in) var(--ease-out);
+}
+
+.tour-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-key);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.tour-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: calc(20px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  line-height: 1.25;
+}
+
+.tour-body {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.tour-rows {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tour-rows th,
+.tour-rows td {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tour-rows th {
+  width: 38%;
+  padding-right: 12px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.tour-rows td {
+  color: var(--text-2);
+}
+
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tour-skip {
+  margin-right: auto;
+}
+
+/* The closing card: a short goodbye, centred, with nothing to press. */
+.tour-card[data-closing] {
+  text-align: center;
+}
+
+@keyframes tour-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tour-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- The tour in the app ---------- */
+
+/* The overlay's host sits in the app's grid beside the sidebar and the main column. It draws no
+   box, so it never becomes a grid item: the grid has no row template, and an extra item would
+   add a row that takes half the window's height from the main column (and from the stages). */
+.tour-host {
+  display: contents;
+}
+
+/* The overlay fading away once the tour is over (Done's closing card, or Skip). */
+.tour-host[data-leaving] .tour {
+  pointer-events: none;
+  animation: tour-fade-out var(--dur-pop-out) var(--ease-out) forwards;
+}
+
+/* Moving between the start screen and an example stage crossfades. */
+.tour-screen,
+.main > .tour-stage {
+  animation: tour-fade-in var(--dur-pop-in) var(--ease-out);
+}
+
+/* Stop 1: the start screen's option pills give one small pulse. */
+.start-foot[data-pulse] .mode-switch,
+.start-foot[data-pulse] .pill-button {
+  animation: tour-pill-pulse var(--dur-pop) var(--ease-out);
+}
+
+@keyframes tour-pill-pulse {
+  40% {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+    transform: scale(1.04);
+  }
+}
+
+/* Appearance › Motion off: the hole and card jump, and nothing fades. */
+.tour[data-motion='off'],
+.tour[data-motion='off'] * {
+  animation: none !important;
+  transition: none !important;
+}

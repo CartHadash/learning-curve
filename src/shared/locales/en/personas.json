@@ -1,0 +1,70 @@
+{
+  "guided": {
+    "name": "Guided",
+    "description": "A clear, friendly tutor: plain explanations and honest feedback."
+  },
+  "socratic": {
+    "name": "Socratic",
+    "description": "Questions first: you reach each idea yourself, with “Just tell me” when you want it straight."
+  },
+  "exam-coach": {
+    "name": "Exam coach",
+    "description": "Taught for the IB exam: command terms, mark-scheme wording, and where marks get lost."
+  },
+  "hands-on": {
+    "name": "Hands-on",
+    "description": "Learn by doing: short tasks, debugging and practice over long explanations."
+  },
+  "teach-it-back": {
+    "name": "Teach it back",
+    "description": "The Feynman technique: you explain each idea to a classmate who missed the lesson."
+  },
+  "spot-the-mistake": {
+    "name": "Spot the mistake",
+    "description": "Each step shows a worked solution or code with an error planted in it, sometimes none, for you to find."
+  },
+  "balanced": {
+    "name": "Balanced",
+    "description": "One idea per step, shown once on a small case, then checked."
+  },
+  "big-picture": {
+    "name": "Big picture",
+    "description": "Why before how: each idea placed in the subject and linked to what you know."
+  },
+  "step-by-step": {
+    "name": "Step by step",
+    "description": "Small steps, nothing skipped, every line of working shown."
+  },
+  "detailed": {
+    "name": "Detailed",
+    "description": "Full depth: where results come from, their conditions and the edge cases."
+  },
+  "quick": {
+    "name": "Quick",
+    "description": "Bigger steps, fewer words, and nothing you already know."
+  },
+  "examples-first": {
+    "name": "Examples first",
+    "description": "Concrete cases before rules: see it work, then name the pattern."
+  },
+  "coach": {
+    "name": "Coach",
+    "description": "A ladder of hints when you are stuck, and each mistake explained."
+  },
+  "examiner": {
+    "name": "Examiner",
+    "description": "Strict marking like a markscheme, and no hints before you answer."
+  },
+  "calm": {
+    "name": "Calm",
+    "description": "No time pressure, and full feedback after every answer."
+  },
+  "drill": {
+    "name": "Drill",
+    "description": "Fast short questions with one-line feedback."
+  },
+  "exam-pace": {
+    "name": "Exam pace",
+    "description": "Timed like the real paper, with feedback kept for the end of the set."
+  }
+}

@@ -1,0 +1,322 @@
+{
+  "answer_input": {
+    "shape_matrix": "Matrix",
+    "shape_column": "Column vector",
+    "shape_arrow": "Vector arrow",
+    "new_line_hint": "Shift+Enter for a new line",
+    "options": "Options",
+    "your_answer": "Your answer",
+    "explain_placeholder": "Explain it in your own words",
+    "reply_placeholder": "Your reply",
+    "latex_placeholder": "Type your answer in LaTeX, e.g. 2x + 3 or \\frac{1}{2}"
+  },
+  "confidence": {
+    "label": "How sure are you? You can skip this.",
+    "not_set": "Not set",
+    "how_sure": "How sure?",
+    "clear": "Clear",
+    "sure": "sure"
+  },
+  "check": {
+    "verdict": {
+      "correct": "Correct",
+      "incorrect": "Not quite",
+      "judge": "With your teacher"
+    },
+    "kind": {
+      "question": "Question",
+      "predict_first": "Predict first",
+      "probe": "Probe",
+      "check": "Check",
+      "probe_code": "Probe · code",
+      "check_code": "Check · code",
+      "probe_trace": "Probe · trace table",
+      "check_trace": "Check · trace table",
+      "prediction": "Prediction"
+    },
+    "outcome": {
+      "set_aside": "Set aside",
+      "didnt_know": "Didn’t know",
+      "your_prediction": "Your prediction"
+    },
+    "trace_running": "Running the code and recording the real trace…",
+    "trace_too_long": "The code ran too long to trace.",
+    "trace_not_recorded": "The trace could not be recorded.",
+    "trace_not_recorded_because": "The trace could not be recorded: {{reason}}",
+    "thinking_title": "Your thinking",
+    "thinking_label": "Your thinking, if you want to add it",
+    "thinking_placeholder": "What you think, how you got there, or what you are unsure about",
+    "just_tell_title": "Claude explains this one directly, without more questions",
+    "just_tell": "Just tell me",
+    "dont_know": "I don't know",
+    "submit": "Submit answer",
+    "other": "Other",
+    "answer_set_aside": "Set aside for a message",
+    "answer_photos": "Photos of your working",
+    "your_answer": "Your answer",
+    "right_answer": "(the right answer)",
+    "your_code": "Your code",
+    "your_thinking": "Your thinking"
+  },
+  "code": {
+    "language": "Language",
+    "run_hint": "⌘↵ runs it",
+    "running": "Running…",
+    "run": "Run",
+    "run_tests": "Run tests",
+    "output_old": "Output (from before your last change)",
+    "stopped": "Stopped",
+    "tests": "Tests",
+    "output": "Output",
+    "error": "Error",
+    "nothing_printed": "(nothing printed)",
+    "tests_passed_one": "{{passed}} of {{count}} tests passed",
+    "tests_passed_other": "{{passed}} of {{count}} tests passed",
+    "editor_label": "Your code",
+    "copy": "Copy code",
+    "copied": "Copied"
+  },
+  "composer": {
+    "photos_one": "1 photo goes with your next message.",
+    "photos_other": "{{count}} photos go with your next message.",
+    "photos_wait_one": "1 photo waits until Claude finishes, then goes with your next message.",
+    "photos_wait_other": "{{count}} photos wait until Claude finishes, then go with your next message.",
+    "photos_remove": "Remove the photos",
+    "queued_one": "{{count}} message will be sent when Claude finishes.",
+    "queued_other": "{{count}} messages will be sent when Claude finishes.",
+    "label": "Message to your teacher",
+    "placeholder": "Ask something, ask for a diagram, or say what should change",
+    "stop": "Stop",
+    "send": "Send",
+    "more": "More"
+  },
+  "demo": {
+    "full_window": "Open over the whole window",
+    "building": "Being built, you can carry on meanwhile",
+    "try_again": "Try again",
+    "ready": "Your visual is ready"
+  },
+  "diagram": {
+    "failed": "This diagram couldn’t be drawn, so here is what Claude wrote for it.",
+    "label": "Diagram"
+  },
+  "top_bar": {
+    "this_lesson": "This lesson",
+    "phase": {
+      "probing": "Finding out what you know",
+      "planning": "Planning your route",
+      "teaching": "Teaching",
+      "done": "Finished"
+    },
+    "step_of": "Step {{n}} of {{total}} · {{title}}",
+    "files_title": "Files this lesson uses",
+    "context": "Context",
+    "plan_label": "The plan",
+    "with_visual": "with a visual",
+    "memory": "Claude’s memory of this lesson: {{percent}}% full",
+    "step_name": "Step {{n}}: {{title}}, {{state}}",
+    "state": {
+      "done": "done",
+      "current": "now",
+      "open": "open",
+      "later": "later"
+    }
+  },
+  "plan_progress": {
+    "words": {
+      "n0": "no",
+      "n1": "one",
+      "n2": "two",
+      "n3": "three",
+      "n4": "four",
+      "n5": "five",
+      "n6": "six",
+      "n7": "seven",
+      "n8": "eight",
+      "n9": "nine",
+      "n10": "ten"
+    },
+    "to_go_one": "{{n}} step to go",
+    "to_go_other": "{{n}} steps to go",
+    "one_done": "The one step is done",
+    "all_done_one": "All {{n}} steps done",
+    "all_done_other": "All {{n}} steps done",
+    "done_left_one": "{{n}} step done, {{left}}",
+    "done_left_other": "{{n}} steps done, {{left}}",
+    "left_one": "{{n}} to go",
+    "left_other": "{{n}} to go"
+  },
+  "view": {
+    "opening": "Opening the lesson…",
+    "recap_title": "What you now understand",
+    "summary_sheet": "Summary sheet",
+    "already_in_graph": "Its ideas are already in your graph.",
+    "adding_failed": "Adding its ideas failed.",
+    "ideas_added_one": "{{count}} new idea added to your graph.",
+    "ideas_added_other": "{{count}} new ideas added to your graph.",
+    "pages_no_text_one": "{{count}} page had no text to read.",
+    "pages_no_text_other": "{{count}} pages had no text to read.",
+    "finding_out": "Finding out what you knew",
+    "next_step": "Next step →",
+    "go_on_message": "Let's go on to the next step.",
+    "start_message": "Start the lesson.",
+    "ask_placeholder": "Ask about this step…",
+    "attach": "Attach photos or a file",
+    "persona_lost": "The persona “{{name}}” can’t be used, so this lesson is taught in {{fallback}}."
+  },
+  "continue": {
+    "title": "Continue this lesson",
+    "own": "Or go your own way…",
+    "go": "Continue"
+  },
+  "graph_note": {
+    "adding": "Adding what you learned to your graph…",
+    "failed": "Adding what you learned to your graph failed.",
+    "none": "This lesson added no new ideas to your graph.",
+    "added_one": "{{count}} new idea went into your graph.",
+    "added_other": "{{count}} new ideas went into your graph.",
+    "added_linked_one": "{{count}} new idea went into your graph, and {{linked}}.",
+    "added_linked_other": "{{count}} new ideas went into your graph, and {{linked}}.",
+    "linked_one": "{{count}} you had met before were linked to this lesson",
+    "linked_other": "{{count}} you had met before were linked to this lesson",
+    "see_them": "Open them in your graph",
+    "ideas": "Ideas from this lesson"
+  },
+  "page_cards": {
+    "part_label": "{{name}}, part {{page}}",
+    "part": "part {{page}}",
+    "page_label": "{{name}}, page {{page}}",
+    "page_short": "p. {{page}}",
+    "open_in_preview": "Open in Preview"
+  },
+  "probe": {
+    "title": "What the questions showed",
+    "your_goal": "Your goal",
+    "area": "Area",
+    "solid": "You’re solid on",
+    "shaky": "Where it gets shaky",
+    "untangle": "Worth untangling"
+  },
+  "plan_ready": {
+    "text": "Your route is ready. Have a look at it, then start when you’re ready, or write below if you want anything changed first.",
+    "open_plan": "Open the plan",
+    "start": "Start the lesson"
+  },
+  "photos": {
+    "add_another": "Add another photo",
+    "add_first": "Add a photo of your working",
+    "adding": "Adding your photo…",
+    "or_paste": "or paste or drop one here",
+    "photo_alt": "Photo {{n}} of your working",
+    "remove": "Remove photo {{n}}",
+    "only_photos": "Photos only, up to {{max}} per answer."
+  },
+  "selection_ask": {
+    "ask": "Ask about this"
+  },
+  "side_thread": {
+    "label": "Side question",
+    "close": "Close this side question",
+    "thinking": "Thinking…",
+    "input_label": "Ask about this passage",
+    "follow_up_placeholder": "Ask a follow-up",
+    "first_placeholder": "What would you like to know about this?",
+    "ask": "Ask"
+  },
+  "sources": {
+    "label": "Lesson files",
+    "unreadable": "couldn’t be read",
+    "add_to_graph_label": "Add {{name}} to your graph",
+    "add_to_graph_title": "Add this file's ideas to your graph",
+    "adding": "Adding its ideas to your graph…",
+    "failed": "That did not work. Try again later.",
+    "graph_button": "+ graph",
+    "remove": "Remove {{name}} from this lesson",
+    "attach_more": "Attach a file",
+    "attach_first": "Attach a file to this lesson"
+  },
+  "summary": {
+    "title": "Summary sheet",
+    "saved_to": "Saved to {{path}}",
+    "saving": "Saving…",
+    "save_pdf": "Save as PDF",
+    "writing": "Writing…",
+    "make_again": "Make again",
+    "intro": "A one-page sheet of this lesson: its key ideas, formulas and code, your own mistakes to watch, and a few questions to check yourself. Claude writes it from the lesson, which uses some of your plan.",
+    "writing_sheet": "Writing your sheet…",
+    "make": "Make a summary sheet"
+  },
+  "teacher_text": {
+    "show_less": "Show less",
+    "tell_more": "Tell me more"
+  },
+  "trace": {
+    "output": "Output",
+    "table_label": "Your trace table",
+    "cell_label": "Row {{row}}, {{column}}",
+    "add_row": "Add row",
+    "remove_row": "Remove last row",
+    "hint": "Leave a cell blank when the value doesn’t change.",
+    "matches": "Your table matches the real trace.",
+    "cells_differ_one": "{{count}} cell differs",
+    "cells_differ_other": "{{count}} cells differ",
+    "rows_missing_one": "{{count}} row missing",
+    "rows_missing_other": "{{count}} rows missing",
+    "extra_rows_one": "{{count}} extra row",
+    "extra_rows_other": "{{count}} extra rows",
+    "real_label": "The real trace",
+    "stopped_with": "The code stopped with {{error}}"
+  },
+  "turn": {
+    "getting_started": "Getting started…",
+    "thinking_reply": "Thinking about your reply…",
+    "went_wrong": "Something went wrong.",
+    "retry": "Retry"
+  },
+  "plot": {
+    "couldnt_draw": "This graph couldn’t be drawn.",
+    "drawing": "Drawing the graph",
+    "reset_view": "Reset view",
+    "graph_of": "Graph of {{fns}}"
+  },
+  "learner_label": "You",
+  "map": {
+    "go": "Go here",
+    "show": "Show this step",
+    "wait": "Wait for the answer to finish.",
+    "waits_for": "Opens after: {{steps}}"
+  },
+  "plan_use": {
+    "title": "Claude plan",
+    "five_hour": "5 hours",
+    "seven_day": "Week",
+    "used": "{{percent}}% used",
+    "used_resets": "{{percent}}% used, resets {{when}}",
+    "unknown": "not known yet"
+  },
+  "sitting": {
+    "min": "{{n}} min",
+    "hour_short": "{{n}} h",
+    "label": "Sitting: {{left}} left of {{set}}",
+    "over": "Sitting time is up",
+    "heading": "This sitting",
+    "slider": "Time for this sitting",
+    "make_usual": "Make it my usual"
+  },
+  "dictation": {
+    "start": "Dictate",
+    "stop": "Stop dictating",
+    "problem": {
+      "mic": "Dictation needs the microphone. Allow Learning Curve in System Settings, under Privacy & Security, Microphone.",
+      "no_model": "macOS has no speech model for this language on this Mac yet. Turn on Dictation for it in System Settings, under Keyboard.",
+      "unsupported": "macOS cannot dictate in this language.",
+      "failed": "Dictation could not start. Press the dot to try again."
+    }
+  },
+  "flag": {
+    "mark": "Mark this reply as wrong",
+    "marked": "Marked as wrong. Press to take the mark off",
+    "note_label": "What was wrong",
+    "note_placeholder": "What was wrong? Optional; Enter saves it"
+  }
+}

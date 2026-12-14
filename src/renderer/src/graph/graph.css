@@ -1,0 +1,1447 @@
+/* Your graph: the ideas list and the idea card. */
+
+.graph-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.graph-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.graph-head h1 {
+  font-size: calc(26px * var(--font-title-scale));
+  font-family: var(--font-title);
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  line-height: 1.1;
+  margin: 0 0 4px;
+}
+
+.graph-head p {
+  margin: 0;
+}
+
+.graph-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.graph-auto input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.graph-failed {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--warning-line);
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 13.5px;
+}
+
+.graph-search {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font: inherit;
+  font-size: 14px;
+}
+
+.graph-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.graph-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .graph-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.idea-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.idea-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--sheet-quiet);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.idea-item:hover {
+  border-color: var(--line-strong);
+}
+
+.idea-item[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.idea-item-text {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.idea-item-from {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.idea-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.idea-detail {
+  position: sticky;
+  top: 0;
+}
+
+.idea-pick {
+  margin: 12px 0 0;
+}
+
+.idea-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+}
+
+.idea-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.idea-card-head .idea-close {
+  margin-left: auto;
+  align-self: center;
+}
+
+/* The idea's name is the card's heading; the statement below it becomes its description. */
+.idea-name {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: calc(21px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.idea-card-head .idea-labels {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.idea-card-head .idea-labels + .idea-close {
+  margin-left: 0;
+}
+
+.graph-page .idea-card[data-named] .idea-text .md,
+.idea-card[data-named] .idea-text .md {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.idea-edit-name {
+  font-weight: 600;
+}
+
+.idea-close {
+  width: 28px;
+  height: 28px;
+  margin: -6px -8px -6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.idea-close:hover,
+.idea-close:focus-visible {
+  background: var(--line);
+  color: var(--text);
+}
+
+.idea-text .md {
+  font-size: 17px;
+  font-weight: 560;
+  color: var(--text);
+}
+
+.idea-edit {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.idea-from {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.idea-from .link-button {
+  font-size: 13.5px;
+}
+
+/* What an idea builds on and leads to, one line each (graph conciseness 2026-12-03): the names in
+   the text colour, the note muted. */
+.idea-chain {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.idea-chain-names {
+  color: var(--text);
+}
+
+.idea-chain-note {
+  color: var(--muted);
+}
+
+.chains-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.chains-table th {
+  text-align: left;
+  font-size: 14px;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.chains-table td {
+  vertical-align: top;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.chains-table td > div + div {
+  margin-top: 4px;
+}
+
+.chains-table .this-idea {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.idea-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.idea-actions .btn {
+  white-space: nowrap;
+}
+
+.idea-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+}
+
+.idea-confirm p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.btn-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--accent-ink);
+}
+
+/* A finished lesson's note about the ideas it added. */
+.graph-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--sheet-quiet);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* Claims in lists and tables read at the surrounding size, not the lesson's 20px prose. */
+.idea-item-text .md,
+.chains-table .md {
+  font-size: inherit;
+  line-height: 1.4;
+}
+
+/* Tick boxes for choosing ideas to practise. */
+.idea-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.idea-tick {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.graph-earlier {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-option);
+  background: var(--accent-soft);
+}
+
+.graph-earlier p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+/* The graph view: Graph | List tabs, the drawn graph, its controls and legend. */
+
+.graph-tabs {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+}
+
+.graph-tab {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-key);
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.graph-tab[aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.graph-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.graph-body-map {
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+}
+
+.graph-map-wrap {
+  min-width: 0;
+}
+
+.graph-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.graph-map-canvas {
+  position: relative;
+  height: min(68vh, 760px);
+  min-height: 380px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.graph-map-canvas:active {
+  cursor: grabbing;
+}
+
+.graph-map-canvas svg {
+  display: block;
+}
+
+.graph-link {
+  stroke: var(--text-2);
+  stroke-width: 1;
+  opacity: 0.16;
+  vector-effect: non-scaling-stroke;
+  transition: opacity var(--dur-pop-in) ease;
+}
+
+.graph-link[data-lit] {
+  stroke: var(--text);
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+
+.graph-link[data-dim] {
+  opacity: 0.05;
+}
+
+.graph-meet {
+  fill: var(--text-2);
+  opacity: 0.3;
+  transition: opacity var(--dur-pop-in) ease;
+}
+
+.graph-meet[data-lit] {
+  fill: var(--text);
+  opacity: 0.7;
+}
+
+.graph-meet[data-dim] {
+  opacity: 0.08;
+}
+
+.graph-arrow-head {
+  fill: var(--muted);
+}
+
+.graph-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+.graph-node[data-state='faded'] {
+  opacity: 0.22;
+}
+
+/* An idea is a pebble in its topic's colour, in one of three looks (new look, batch 6,
+   2026-12-11; the dots only, with no new sand: his call). Known well: a glass bead. Learned: a
+   dot in a thin ring. Fading: a dotted ring round a small core. GraphMap picks the look. */
+.graph-pebble {
+  /* The subject colour, darkened on light paper so the dot keeps 3:1 contrast (design §7). */
+  --pebble: color-mix(in oklab, var(--dot, var(--muted)) var(--dot-mix), var(--text));
+  transition: scale var(--dur-release) var(--spring-release);
+}
+
+/* The one under the pointer swells a little, and springs back. */
+.graph-node:hover .graph-pebble,
+.graph-node[data-state='selected'] .graph-pebble {
+  scale: 1.15;
+  transition: scale var(--dur-press) var(--spring-press);
+}
+
+.graph-dot {
+  fill: var(--pebble);
+  stroke: var(--sheet);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  /* A hollow look is still pressed anywhere inside it. */
+  pointer-events: all;
+}
+
+/* Known well: glass. The colour shows through a little, the upper left is lit, the lower rim is
+   dark, and a small glint sits where the light falls. */
+.graph-pebble[data-look='known'] .graph-dot {
+  fill: color-mix(in oklab, var(--pebble) 78%, transparent);
+  stroke: color-mix(in oklab, var(--pebble) 55%, var(--sheet));
+  stroke-width: 1;
+}
+
+.graph-bead-shade,
+.graph-bead-glint,
+.graph-ring,
+.graph-core {
+  pointer-events: none;
+}
+
+.graph-bead-lit {
+  stop-color: oklch(1 0 0);
+  stop-opacity: 0.42;
+}
+
+.graph-bead-mid {
+  stop-color: oklch(1 0 0);
+  stop-opacity: 0;
+}
+
+.graph-bead-rim {
+  stop-color: oklch(0.2 0.03 var(--look-h1));
+  stop-opacity: 0.34;
+}
+
+.graph-bead-glint {
+  fill: oklch(1 0 0 / 0.92);
+}
+
+/* Learned: a thin plain ring round the dot. */
+.graph-ring {
+  fill: none;
+  stroke: var(--pebble);
+  stroke-width: 1;
+  opacity: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Fading: clearly overdue for review (knowledge graph design 2026-12-02: only well past its
+   review day, so most of the graph stays whole). A ring of round dots in the topic's colour at
+   full strength, where it used to be a faint dot, with a small core left of what he knew. */
+.graph-dot[data-status='dim'] {
+  fill: transparent;
+  stroke: var(--pebble);
+  stroke-width: 2;
+  stroke-dasharray: 0.01 3.7;
+  stroke-linecap: round;
+}
+
+.graph-core {
+  fill: var(--pebble);
+  opacity: 0.55;
+}
+
+/* A suggested next idea: a hollow ring of dashes in its area's colour, with nothing inside it
+   yet. */
+.graph-dot[data-status='next'] {
+  fill: var(--sheet);
+  stroke: color-mix(in oklab, var(--dot, var(--muted)) var(--dot-mix), var(--text));
+  stroke-width: 1.5;
+  stroke-dasharray: 2.5 2;
+}
+
+.graph-link-next {
+  stroke-dasharray: 3 4;
+}
+
+.graph-node:hover .graph-dot,
+.graph-node[data-state='near'] .graph-dot,
+.graph-node[data-state='hit'] .graph-dot {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.graph-node[data-state='selected'] .graph-dot {
+  stroke: var(--text);
+  stroke-width: 3;
+}
+
+.graph-node:focus-visible .graph-dot {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+/* A fading idea keeps its dots while it is pointed at, chosen or focused: the outline that says
+   so is drawn solid. */
+.graph-node:is(
+    :hover,
+    :focus-visible,
+    [data-state='near'],
+    [data-state='hit'],
+    [data-state='selected']
+  )
+  .graph-dot[data-status='dim'] {
+  stroke-dasharray: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-pebble,
+  .graph-node:hover .graph-pebble,
+  .graph-node[data-state='selected'] .graph-pebble {
+    scale: none;
+    transition: none;
+  }
+}
+
+.graph-label {
+  fill: var(--text);
+  font-family: var(--font);
+  font-size: 11px;
+  transition: opacity var(--dur-pop-in) ease;
+  paint-order: stroke;
+  stroke: var(--sheet);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.graph-node[data-state='selected'] .graph-label {
+  font-weight: 600;
+}
+
+/* The key in the corner: what each look of a dot means. */
+.graph-key {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.graph-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The same looks as on the map (GraphMap's KeyDot draws the same shapes), in grey. */
+.graph-key-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+}
+
+/* Subjects as soft glows with their names (final-version design §7). */
+/* The sand behind the graph (motion design 2026-12-03): over the paper, under the glows, dots and
+   labels; the map takes the pointer and passes it on. */
+.graph-sand {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.graph-map-canvas > svg {
+  position: relative;
+}
+
+.graph-glows {
+  pointer-events: none;
+  transition: opacity var(--dur-pop-in) ease;
+}
+
+.graph-glows[data-dim] {
+  opacity: 0.6;
+}
+
+.graph-subject {
+  fill: var(--text-2);
+  font-family: var(--font-title);
+  font-size: calc(16px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  opacity: calc(0.6 * var(--area-fade, 1));
+  transition: opacity var(--dur-pop-in) ease;
+}
+
+.graph-glows[data-dim] .graph-subject {
+  opacity: calc(0.3 * var(--area-fade, 1));
+}
+
+/* ---------- Full window (2026-11-19 redesign) ----------
+   Your graph covers the whole window, sidebar included. A thin top bar starts right of the macOS
+   window buttons; the strip above it still drags the window. The map fills the rest and fits
+   itself; the selected idea floats on the right. */
+
+/* The Graph tab fills the page beside the sidebar, below the window's title bar. */
+.graph-page .graph-screen > :not(.graph-head):not(.graph-body),
+.graph-page .graph-body > p {
+  margin-left: 24px;
+  margin-right: 24px;
+}
+
+.graph-page {
+  position: absolute;
+  inset: 0;
+  padding-top: 38px;
+  display: flex;
+  flex-direction: column;
+  /* Lined up with the window, like the page's own ground behind it. */
+  background: var(--look-ground) right top / 100vw 100vh no-repeat;
+}
+
+.graph-page > .graph-screen,
+.graph-page .error-boundary {
+  flex: 1;
+  min-height: 0;
+}
+
+.graph-page .graph-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* One row while everything fits; in a narrow window what doesn't fit goes onto a second row, so
+   nothing runs past the edge. */
+.graph-page .graph-head {
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 12px;
+  min-height: 52px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+}
+
+.graph-page .graph-head > * {
+  -webkit-app-region: no-drag;
+}
+
+.graph-esc {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.graph-esc:hover {
+  background: var(--accent-soft);
+}
+
+.graph-page .graph-head h1.graph-title {
+  flex: none;
+  margin: 0;
+  line-height: 1.2;
+  font-family: var(--font-title);
+  font-size: calc(22px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+}
+
+.graph-count {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Never narrower than its longest placeholder («Поиск по вашим идеям», 141 px in the 13 px face,
+   plus padding and border), so it's never cut off: when the row can't hold that, the header takes
+   a second row instead. It grows into what is left (up to 280). */
+.graph-page .graph-search {
+  flex: 1 1 176px;
+  min-width: 176px;
+  max-width: 280px;
+  width: auto;
+  height: 30px;
+  padding: 0 10px;
+  border-color: var(--line);
+  font-size: 13px;
+}
+
+.graph-page .graph-head .btn-primary {
+  flex: none;
+  min-height: 30px;
+  font-size: 13px;
+}
+
+.graph-more {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+
+.graph-more summary {
+  list-style: none;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.graph-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.graph-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 3;
+  width: max-content;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-sheet);
+  background: var(--glass);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+.graph-more-menu .graph-auto {
+  font-size: 13.5px;
+}
+
+.graph-page .graph-failed,
+.graph-page .graph-earlier {
+  margin: 10px 16px 0;
+  font-size: 13.5px;
+}
+
+.graph-page .graph-body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+}
+
+.graph-page .graph-body-map {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+
+.graph-page .graph-map-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.graph-page .graph-map {
+  flex: 1;
+  min-height: 0;
+}
+
+.graph-page .graph-map-canvas {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* The notes under the map stack in one column at its foot, so they never overlap. */
+.graph-page .graph-notes {
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+}
+
+.graph-page .graph-note {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.graph-page .graph-body-map > .idea-detail,
+.graph-page .graph-body-map > .idea-card {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  /* As tall as the card needs, never taller than the map. */
+  max-height: calc(100% - 28px);
+  z-index: 2;
+  width: min(360px, 42%);
+  overflow-y: auto;
+  animation:
+    panel-in var(--dur-settle) var(--spring-settle),
+    fade-in var(--dur-2) var(--ease);
+}
+
+.graph-page .idea-card {
+  border-color: var(--glass-edge);
+  background: var(--glass);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+@keyframes panel-in {
+  from {
+    transform: translateX(12px);
+  }
+}
+
+/* On the map, the idea panel shows only once an idea is picked. */
+.graph-page .graph-body-map > .idea-detail:not(:has(.idea-card)) {
+  display: none;
+}
+
+.graph-page .idea-text .md {
+  font-family: var(--font-title);
+  font-size: calc(21px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.graph-page .graph-earlier {
+  padding: 8px 12px;
+}
+
+.graph-page .graph-earlier p {
+  font-size: 13.5px;
+}
+
+.graph-page .graph-earlier .btn {
+  min-height: 28px;
+  font-size: 13px;
+}
+
+/* Dots fade in as the map is first drawn. */
+.graph-node {
+  animation: dot-in var(--dur-2) var(--ease) both;
+}
+
+@keyframes dot-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Whether the idea is fading, and since or until when (final-version design §8). */
+.idea-status {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+/* The tidy-up preview (knowledge graph design 2026-12-02): a card above the graph, scrolling
+   inside itself so Apply and Cancel stay in reach. */
+.tidy-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(60vh, 560px);
+  padding: 16px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sheet);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+
+.tidy-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.tidy-summary {
+  margin: 0;
+  font-weight: 560;
+}
+
+.tidy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0 4px 0 20px;
+  overflow-y: auto;
+}
+
+.tidy-concept {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tidy-text {
+  font-weight: 560;
+  color: var(--text);
+}
+
+.idea-labels {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tidy-example {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.tidy-from {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.tidy-note {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.tidy-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.graph-page .tidy-panel {
+  margin: 10px 16px 0;
+}
+
+/* Renaming an area: a small box over its name. */
+.area-rename {
+  position: absolute;
+  z-index: 3;
+  width: 220px;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+}
+
+.graph-subject[data-rename] {
+  cursor: text;
+  pointer-events: auto;
+}
+
+.graph-subject[data-rename]:hover {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+}
+
+.idea-example {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.idea-after ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+}
+
+/* The View panel: a card under the View button, scrolling inside when the window is short. */
+.graph-view {
+  position: relative;
+  flex: none;
+}
+
+/* View and ⋯ at the header's end, kept together: in a narrow window they go onto the next row as
+   a pair, never ⋯ alone. */
+.graph-page .graph-head-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.graph-view + .graph-more {
+  margin-left: 0;
+}
+
+.graph-page .graph-head .graph-view-btn {
+  min-height: 30px;
+  font-size: 13px;
+}
+
+.view-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 5;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 130px);
+  overflow-y: auto;
+  padding: 10px 14px 14px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-sheet);
+  background: var(--glass);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  color: var(--text);
+}
+
+.view-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.view-label {
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.view-row .slider {
+  --thumb: 16px;
+}
+
+.view-seg-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.view-value {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-align: right;
+  color: var(--text-2);
+}
+
+.view-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.view-group-by {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.view-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+}
+
+.view-seg-btn {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.view-seg-btn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.view-reset {
+  margin-top: 12px;
+  width: 100%;
+}
+
+/* The Chains tab: lesson > chain > idea as one table, with a bar for the ticked ideas. */
+
+.chains-view {
+  min-width: 0;
+}
+
+.ct-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ct-tools .chains-search {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+}
+
+.ct-count {
+  font-size: 13px;
+}
+
+.ct-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.ct-table th,
+.ct-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  color: var(--text);
+  font-weight: 400;
+}
+
+.ct-table thead th {
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.ct-table .ct-tick {
+  width: 34px;
+  padding-right: 0;
+}
+
+.ct-table .ct-num,
+.ct-table .ct-col-ideas {
+  width: 72px;
+}
+
+.ct-table .ct-date,
+.ct-table .ct-col-date {
+  width: 120px;
+  white-space: nowrap;
+}
+
+.ct-sort,
+.ct-expand,
+.ct-idea-open {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ct-sort:focus-visible,
+.ct-expand:focus-visible,
+.ct-idea-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ct-sort-mark {
+  display: inline-block;
+  min-width: 1ch;
+}
+
+.ct-caret {
+  flex: none;
+  width: 1.2ch;
+  color: var(--muted);
+}
+
+.ct-table .ct-source > .ct-name {
+  font-weight: 650;
+}
+
+.ct-source {
+  background: var(--sheet-quiet);
+}
+
+.ct-chain > .ct-name {
+  padding-left: 22px;
+}
+
+.ct-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.ct-chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ct-chip {
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--sheet);
+  overflow-wrap: anywhere;
+}
+
+.ct-op {
+  color: var(--muted);
+}
+
+.ct-note {
+  margin: 4px 0 0 1.2ch;
+  font-size: 13px;
+}
+
+.ct-idea > td:last-child {
+  padding-left: 44px;
+}
+
+.ct-idea.ct-depth-2 > td:last-child {
+  padding-left: 22px;
+}
+
+.ct-idea-open {
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 2px 6px;
+  border-radius: var(--radius-control);
+}
+
+.ct-idea-open:hover {
+  background: var(--accent-soft);
+}
+
+.ct-idea-open[aria-current='true'] {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.ct-idea-name {
+  font-weight: 600;
+}
+
+.ct-idea-text {
+  color: var(--text-2);
+}
+
+.ct-idea-text .md {
+  font-size: inherit;
+  line-height: 1.4;
+}
+
+.ct-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-option);
+  background: var(--glass);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+.ct-bar-count {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.ct-bar-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* While searching, the ideas that match stand out with a full ring in the accent. */
+.ct-idea.ct-hit .ct-idea-open {
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.ct-chip.ct-hit {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* The map kept behind the Chains tab: out of sight, out of the Tab order, no pointer. */
+.graph-body[hidden],
+.graph-page .graph-body[hidden] {
+  display: none;
+}
+
+/* "Flip N cards": the lit ideas' flashcards, beside the tabs. Counted at its narrowest (its words
+   on two lines) when the row is filled; then it takes the room first, back to one line if it can,
+   and the search grows into what is left. */
+.graph-page .graph-head .graph-flip {
+  flex: 20 1 0;
+  min-width: min-content;
+  max-width: max-content;
+  min-height: 30px;
+  padding-block: 3px;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+}

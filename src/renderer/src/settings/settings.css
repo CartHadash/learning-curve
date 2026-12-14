@@ -1,0 +1,567 @@
+/* The Settings tab (Settings tab design 2026-12-04), laid out like Claude's own settings: the
+   sections on the left, the chosen one on the right as one sheet of rows. */
+/* The layout follows the room the tab has, not the window: the lesson list may be open beside it. */
+.settings-frame {
+  container: settings / inline-size;
+}
+
+/* Settings sit against the left, like Claude's, not in the lesson's centred column. */
+.content.wide:has(.settings-frame) {
+  max-width: 1080px;
+  margin: 0;
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.settings-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+.settings-nav-item:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.settings-nav-item[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.settings-icon {
+  flex-shrink: 0;
+}
+
+.settings-nav-name {
+  flex: 1;
+}
+
+.settings-nav-count {
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.settings-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.settings-pane > h1 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: calc(24px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+}
+
+/* The plain sections are one sheet of rows; Subjects, Inbox and the folders keep their own look. */
+.setting-rows {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+}
+
+.setting-rows + .setting-rows {
+  margin-top: 4px;
+}
+
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.setting-row:first-child {
+  border-top: 0;
+}
+
+.setting-text {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.setting-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.setting-desc {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.setting-control {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  max-width: 100%;
+}
+
+.setting-control input:not([type='checkbox'], [type='radio'], [type='range']) {
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  padding: 6px 9px;
+}
+
+.setting-note {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 13px;
+}
+
+/* An on/off setting: a small switch, filled with the accent when on. */
+.switch {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  cursor: pointer;
+  transition: background-color var(--dur-hover) ease;
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sheet);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.25);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::before {
+  transform: translateX(14px);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Inside the pane the folders and Telegram sit without a second frame. */
+.settings-pane .library {
+  max-width: none;
+}
+
+/* Little room: the list narrows and its names may wrap, but it stays at the side. */
+@container settings (max-width: 720px) {
+  .settings {
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .settings-nav-item {
+    gap: 8px;
+    padding: 6px 8px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+}
+
+.settings-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-line input,
+.settings-field input {
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  padding: 6px 9px;
+}
+
+.settings-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.setting-intro {
+  margin: 0;
+  max-width: 640px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.your-data {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-pane .library-intro {
+  margin: 0;
+}
+
+/* Settings › Appearance: the topics wrap under their row's words, as small tickable chips. */
+.setting-control:has(.topic-choice) {
+  flex-basis: 100%;
+}
+
+.topic-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.topic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) ease,
+    border-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+.topic-chip[data-on='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.topic-chip input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.topic-chip:has(input:disabled) {
+  cursor: default;
+}
+
+.topic-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Settings › Your data › Usage report: the file's contents as plain tables, one sheet each. */
+.usage-report {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.usage-report h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.usage-part h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The tables can be wider than the pane when it is narrow: they scroll, never squeeze. */
+.usage-sheet {
+  overflow-x: auto;
+}
+
+.usage-sheet .library-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-sheet .library-table > tbody:first-child > tr:first-child > * {
+  border-top: 0;
+}
+
+/* ---------- "Your look" (new look design 2026-12-10) ---------- */
+
+/* The gradient's chips and sliders take the row's whole width, under its name. */
+.setting-control:has(.look-gradient) {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  margin-left: 0;
+}
+
+.look-gradient {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
+.look-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A gradient as a round chip. Its swatch is light in both looks, so the mark on "Your own" is
+   always dark. */
+.look-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: oklch(0.26 0.04 var(--look-h1));
+  cursor: pointer;
+  transition: scale var(--dur-release) var(--spring-release);
+}
+
+.look-chip:active {
+  scale: 0.86;
+  transition: scale var(--dur-press) var(--spring-press);
+}
+
+.look-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.look-chip[data-selected='true'] {
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--accent);
+}
+
+.look-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.look-chip-name {
+  margin-left: 2px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.look-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 24px;
+}
+
+/* The dot's colour: the mark beside its one slider, so the change shows as it is made. */
+.look-dot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 260px);
+  align-items: center;
+  gap: 18px;
+}
+
+.look-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 2px 12px;
+  font-size: 13.5px;
+}
+
+.look-slider output {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A colour slider is a strip of the colours it picks from, not sand: the rainbow for a hue, grey
+   to vivid for the strength (set on the element). The thumb is filled with the colour picked. */
+.look-range {
+  --dot: var(--accent);
+  --track: linear-gradient(
+    to right in oklch,
+    oklch(0.76 0.14 0),
+    oklch(0.76 0.14 60),
+    oklch(0.76 0.14 120),
+    oklch(0.76 0.14 180),
+    oklch(0.76 0.14 240),
+    oklch(0.76 0.14 300),
+    oklch(0.76 0.14 360)
+  );
+
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.look-range::-webkit-slider-runnable-track {
+  height: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.look-range::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -6px;
+  border: 3px solid var(--sheet);
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 0 1px var(--text-2);
+  appearance: none;
+  transition: transform var(--dur-release) var(--spring-release);
+}
+
+.look-range:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+  transition: transform var(--dur-press) var(--spring-press);
+}
+
+.look-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Each font's name is set in that font, so the choice shows itself. */
+.look-fonts {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .look-chip:active {
+    scale: none;
+  }
+
+  .look-range:active::-webkit-slider-thumb {
+    transform: none;
+  }
+}
+
+@container settings (max-width: 640px) {
+  .look-sliders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A titled group of rows (General's "What's shown") and the Connections blocks. */
+.setting-group,
+.connection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setting-group h2,
+.connection h2 {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-key);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.setting-rows + .setting-group {
+  margin-top: 14px;
+}
+
+/* A small caption over each block of rows inside a group ("Tabs and pages", "Start screen"). */
+.setting-group h3 {
+  margin: 6px 0 -4px;
+  color: var(--muted);
+  font-family: var(--font-key);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.connections,
+.appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.appearance {
+  gap: 18px;
+}
+
+/* Settings › Your data › Tutor mistakes: the date stays on one line. */
+.slip-when {
+  white-space: nowrap;
+}

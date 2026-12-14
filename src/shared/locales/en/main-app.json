@@ -1,0 +1,167 @@
+{
+  "ipc": {
+    "missing_photo": "Missing photo.",
+    "up_to_20_files": "Choose up to 20 files.",
+    "only_sources": "Only PDFs and code or text files can be attached.",
+    "attach_title": "Attach files to this lesson",
+    "attach_button": "Attach",
+    "sources_filter": "PDFs, code and text",
+    "photos_title": "Photos of your working",
+    "photos_filter": "Photos",
+    "choose_text_size": "Choose Small, Medium or Large.",
+    "missing_lesson": "Missing lesson.",
+    "missing_file": "Missing file.",
+    "file_not_in_library": "That file is no longer in your library.",
+    "add_folder_title": "Add a folder to your library",
+    "add_folder_button": "Add to library",
+    "missing_folder": "Missing folder.",
+    "missing_chat": "Missing chat.",
+    "lesson_needs_goal": "A lesson needs a goal.",
+    "write_what_to_practise": "Write what to practise, or choose ideas from your graph.",
+    "write_what_to_understand": "Write what you want to understand first.",
+    "goal_too_long": "Keep the goal under {{max}} characters.",
+    "couldnt_open_file": "Couldn't open {{name}}.",
+    "missing_session_id": "Missing session id.",
+    "lesson_gone": "That lesson no longer exists.",
+    "missing_answer_details": "Missing answer details.",
+    "missing_message": "Missing message.",
+    "message_too_long": "Keep a message under {{max}} characters.",
+    "missing_side_question": "Missing side question.",
+    "write_question_first": "Write your question first.",
+    "select_passage_first": "Select a passage first.",
+    "side_question_too_long": "That is too long for a side question; select a shorter passage.",
+    "missing_passage_position": "Missing passage position.",
+    "missing_problem": "Missing problem.",
+    "choose_ideas": "Choose ideas from your graph.",
+    "too_many_ideas": "Choose at most 12 ideas to practise at once."
+  },
+  "graph": {
+    "missing_idea": "Missing idea.",
+    "missing_page": "Missing page.",
+    "idea_length": "Keep an idea between 8 and 280 characters.",
+    "idea_exists": "That idea is already in your graph. Delete this one instead.",
+    "tidy_unavailable": "Tidying isn’t available here.",
+    "missing_area_name": "Missing area name.",
+    "missing_source": "Missing source.",
+    "other": "Other",
+    "unsorted": "Unsorted"
+  },
+  "sheet": {
+    "no_such_lesson": "No such lesson.",
+    "make_first": "Make the sheet first.",
+    "pdf_name": "{{title}} – summary.pdf"
+  },
+  "secrets": {
+    "token_unreadable": "Your saved bot token can’t be read on this Mac. Use another bot and paste the token again.",
+    "no_keychain_token": "The Mac’s Keychain isn’t available, so the token can’t be stored safely.",
+    "no_keychain_link": "The Mac’s Keychain isn’t available, so the link can’t be stored safely."
+  },
+  "personas": {
+    "missing": "Missing persona.",
+    "folder_failed": "Couldn't open the personas folder."
+  },
+  "review": {
+    "nothing_fading": "Nothing is fading right now."
+  },
+  "uploads": {
+    "starting_fresh": "Learning Curve is starting fresh. Add the photo again once it reopens.",
+    "wrong_type": "Photos must be JPEG, PNG, WebP or HEIC (the iPhone’s own format).",
+    "too_big": "That photo is over 25 MB. Try a smaller one, or a screenshot of it.",
+    "unreadable": "That photo couldn’t be read ({{reason}}). Try another one.",
+    "not_saved": "That is not a saved photo."
+  },
+  "data": {
+    "show_failed": "Finder couldn’t open the folder."
+  },
+  "erase": {
+    "type_to_confirm": "Type “{{phrase}}” to confirm."
+  },
+  "papers": {
+    "past_paper": "Past paper",
+    "missing_paper": "Missing paper.",
+    "question_gone": "That question is no longer in your files.",
+    "describe_first": "Describe the paper first.",
+    "give_subject": "Give the subject.",
+    "give_paper": "Give the paper (for example Paper 1).",
+    "give_session": "Give the session (for example May 2023 TZ1).",
+    "time_range": "Choose a time between 5 and 240 minutes.",
+    "choose_past_paper": "Choose a past paper.",
+    "not_ready": "That paper is not ready yet.",
+    "scheme_locked": "The markscheme opens once a marking of this paper is confirmed.",
+    "choose_pdf": "Choose the paper’s PDF.",
+    "still_reading": "This paper is being read right now. Wait until it finishes.",
+    "tracker_folder_title": "Choose a folder for your past papers tracker",
+    "attempt_gone": "That attempt no longer exists.",
+    "already_handed_in": "This paper has already been handed in.",
+    "missing_attempt": "Missing attempt.",
+    "hand_in_first": "Hand the paper in first.",
+    "already_confirmed": "These marks are already confirmed.",
+    "only_draft_editable": "Only a draft marking can be changed.",
+    "missing_mark": "Missing mark.",
+    "choose_pattern": "Choose a mistake pattern from the list.",
+    "no_draft": "There is no draft marking to confirm.",
+    "confirm_first": "Confirm the marks first.",
+    "no_marks_lost": "You lost no marks on this paper.",
+    "tracker_open_failed": "The tracker couldn’t be opened: {{reason}}",
+    "nothing_to_confirm": "There is no marking to confirm yet."
+  },
+  "tracker": {
+    "choose_folder": "Choose a folder for your past papers tracker first.",
+    "folder_missing": "The tracker's folder ({{folder}}) is missing. Choose another folder for it.",
+    "cant_write": "Learning Curve can't write in {{folder}}. Choose another folder for the tracker."
+  },
+  "inbox": {
+    "choose_item": "Choose an inbox item.",
+    "unknown_status": "Unknown inbox status.",
+    "choose_paper_and_questions": "Choose a paper and a question for each photo.",
+    "item_gone": "That inbox item no longer exists.",
+    "choose_question_for_any": "Choose a question for at least one photo.",
+    "photo_not_in_item": "That photo is not in this inbox item.",
+    "choose_ready_paper": "Choose a paper that is ready to sit.",
+    "choose_question_from_paper": "Choose a question from this paper for each photo.",
+    "too_many_photos": "Each question takes at most {{max}} photos, and question {{position}} would get {{total}}. Spread them over the right questions, or leave some out."
+  },
+  "today_plan": {
+    "due_today": "due today",
+    "due_tomorrow": "due tomorrow",
+    "due_in_days_one": "due in {{count}} day",
+    "due_in_days_other": "due in {{count}} days",
+    "due_with_subject": "{{due}} · {{subject}}",
+    "deadline_goal": "Help me with \"{{title}}\"",
+    "deadline_goal_subject": "Help me with \"{{title}}\" for {{subject}}",
+    "gap_struggled": "Exam gap: you understand it, but struggled with it on a recent school paper",
+    "gap_percent": "Exam gap: you understand it, but you score {{percent}}% in papers",
+    "weak_percent": "Weak: {{percent}}%",
+    "weak_falling": "Weak: {{percent}}% and falling",
+    "weak_rising": "Weak: {{percent}}% and rising",
+    "weak_percent_flagged": "Weak: {{percent}}%, flagged weak in your notes",
+    "weak_falling_flagged": "Weak: {{percent}}% and falling, flagged weak in your notes",
+    "weak_rising_flagged": "Weak: {{percent}}% and rising, flagged weak in your notes",
+    "weak_flagged": "Weak: flagged weak in your notes",
+    "weak_needs_work": "Weak: needs work",
+    "practise_goal": "Practise {{topic}}",
+    "track": "Keep going with {{track}}"
+  },
+  "goals": {
+    "practice_one_idea": "Practice on one idea from your graph",
+    "practice_ideas_one": "Practice on {{count}} idea from your graph",
+    "practice_ideas_other": "Practice on {{count}} ideas from your graph",
+    "review_one_idea": "Review of one idea",
+    "review_ideas_one": "Review of {{count}} fading idea",
+    "review_ideas_other": "Review of {{count}} fading ideas",
+    "lost_marks": "{{subject}}: {{topics}} (marks lost in \"{{title}}\")"
+  },
+  "ai": {
+    "no_keychain": "This Mac's Keychain isn't available, so the key can't be saved.",
+    "key_empty": "Paste the key first.",
+    "key_spaces": "A key has no spaces; check what was pasted.",
+    "key_too_long": "That is too long to be a key; check what was pasted.",
+    "address_invalid": "Type a full address starting with https://.",
+    "address_insecure": "Use https:// so the key isn't sent in the open; http:// is fine only for this Mac.",
+    "address_fixed": "This provider's address can't be changed.",
+    "unknown_provider": "Choose one of the providers in the list.",
+    "bad_value": "That value is too long or not text; check what was typed.",
+    "remove_in_use": "To remove this provider, choose another one to use first.",
+    "address_foreign": "That address doesn't belong to {{provider}}, so the key won't be sent there."
+  }
+}

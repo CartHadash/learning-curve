@@ -1,0 +1,45 @@
+appId: app.learningcurve
+productName: Learning Curve
+directories:
+  buildResources: build
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!spike/*'
+  - '!docs/*'
+  - '!tests/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md,CLAUDE.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  # A log written while the app is packed (a build's own output) would grow mid-pack and shift
+  # every later file in app.asar, so the app could not start (2026-12-06).
+  - '!**/*.log'
+  # The app is built for arm64 only: leave the other platforms' codex programs out.
+  - '!node_modules/@openai/codex-darwin-x64/**'
+  - '!node_modules/@openai/codex-linux-x64/**'
+  - '!node_modules/@openai/codex-linux-arm64/**'
+  - '!node_modules/@openai/codex-win32-x64/**'
+  - '!node_modules/@openai/codex-win32-arm64/**'
+  # Claude Code is the one installed on his Mac (src/main/ai/claude-status.ts finds it): the app carries no
+  # copy, so the SDK's platform packages (the 350 MB claude program) stay out.
+  - '!node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,vitest.config.mts}'
+asarUnpack:
+  - resources/**
+  # Codex ships as a program in a platform package of @openai/codex; it must be runnable.
+  - node_modules/@openai/codex*/**
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSCameraUsageDescription: Learning Curve uses the camera only when you take a photo of your work.
+    NSMicrophoneUsageDescription: Learning Curve listens only while you dictate. The words are made on your Mac and the sound is never saved.
+  notarize: false
+  # Ad-hoc by default; scripts/build-mac.mjs signs with his local certificate when present.
+  identity: '-'
+dmg:
+  artifactName: ${name}-${version}.${ext}
+npmRebuild: false

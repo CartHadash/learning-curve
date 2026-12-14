@@ -1,0 +1,190 @@
+/* The plot card (final-version design §9). Colours come from tokens, so a theme change redraws. */
+.plot-card {
+  --curve: var(--subject, var(--accent));
+  margin: 14px 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+}
+
+.plot-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 8px;
+  font-family: var(--font-title);
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  font-size: calc(17px * var(--font-title-scale));
+  color: var(--text);
+}
+
+.plot-formula {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.plot-swatch {
+  width: 18px;
+  height: 0;
+  border-top: 2.5px solid var(--curve);
+}
+
+.plot-formula[data-curve='1'] .plot-swatch {
+  border-top-style: dashed;
+  border-color: color-mix(in oklab, var(--curve) 60%, var(--muted));
+}
+
+.plot-formula[data-curve='2'] .plot-swatch {
+  border-top-style: dotted;
+  border-color: color-mix(in oklab, var(--curve) 35%, var(--muted));
+}
+
+.plot-box {
+  position: relative;
+}
+
+.plot-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.plot-svg:active {
+  cursor: grabbing;
+}
+
+.plot-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.plot-axes line {
+  stroke: var(--faint);
+  stroke-width: 1.25;
+}
+
+.plot-labels text {
+  fill: var(--muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot-tick-x {
+  text-anchor: middle;
+}
+
+.plot-curve {
+  fill: none;
+  stroke: var(--curve);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.plot-curve[data-curve='1'] {
+  stroke: color-mix(in oklab, var(--curve) 60%, var(--muted));
+  stroke-dasharray: 7 5;
+}
+
+.plot-curve[data-curve='2'] {
+  stroke: color-mix(in oklab, var(--curve) 35%, var(--muted));
+  stroke-dasharray: 2 4;
+}
+
+.plot-point circle {
+  fill: var(--text);
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+
+.plot-point text {
+  fill: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--sheet);
+  stroke-width: 3px;
+}
+
+.plot-hover circle {
+  fill: var(--sheet);
+  stroke: var(--curve);
+  stroke-width: 2.5;
+}
+
+.plot-readout {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.plot-title {
+  align-items: center;
+}
+
+.plot-reset {
+  margin-left: auto;
+  font-family: var(--font);
+  font-size: 12.5px;
+}
+
+.plot-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 20px;
+  margin-top: 10px;
+}
+
+.plot-slider {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Filled in the curve's colour up to the handle (components/Slider.tsx). Its steps are fine, so
+   the handle keeps close to the pointer. */
+.plot-slider .slider {
+  --thumb: 18px;
+  --slider-ink: var(--curve);
+  --glide: var(--dur-glide-fine);
+}
+
+/* Something in the block couldn't be drawn: say so quietly and show what was written. */
+.plot-note {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.plot-note pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+
+/* Room held for the plot while its maths engine loads, so the text below doesn't jump. */
+.plot-loading {
+  min-height: 240px;
+}

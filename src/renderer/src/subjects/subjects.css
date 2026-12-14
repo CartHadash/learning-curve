@@ -1,0 +1,400 @@
+/* Subjects: the list of subjects, one subject's topics and folds, and topic tags. */
+
+.subjects-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  width: min(720px, 100%);
+  margin-inline: auto;
+}
+
+.subjects-actions,
+.tag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.subjects-import {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  max-width: 560px;
+}
+
+.subjects-report {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--sheet-quiet);
+}
+
+.subjects-report p {
+  margin: 4px 0;
+}
+
+/* The list: a title, one button, then a row per subject. */
+.subjects-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.subjects-head h1,
+.subject-head h1 {
+  margin: 0;
+}
+
+.subject-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.subject-rows,
+.topic-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.subject-row {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The pointer's wash reaches past the text; the lines keep to the column. */
+.subject-row::before {
+  content: '';
+  position: absolute;
+  inset: 3px -12px;
+  border-radius: var(--radius-control);
+  background: var(--sheet-quiet);
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease-out);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .subject-row:hover::before {
+    opacity: 1;
+  }
+}
+
+.subject-row:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+.subject-row > * {
+  position: relative;
+}
+
+.subject-row-n {
+  flex: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.subject-new {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto auto;
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.subject-new-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* A studied topic: its curve, its name, and one word for how well it is known. */
+.topic-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+
+.topic-row-level {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.topic-row[data-level='studied'] .topic-row-level {
+  color: var(--muted);
+}
+
+.topic-row .topic-gap {
+  grid-column: 2 / -1;
+}
+
+.topic-curve {
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.topic-curve-way {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+.topic-curve-ink {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.topic-curve-dot {
+  fill: var(--dot);
+  stroke: none;
+}
+
+.topic-row[data-level='studied'] .topic-curve-dot {
+  fill: var(--muted);
+}
+
+.boundaries-empty,
+.subject-leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.subject-leave {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subject-row::before {
+    transition: none;
+  }
+}
+
+.subject-name {
+  font-weight: 600;
+}
+
+/* The subject's colour as a small dot before its name, as in the sidebar. */
+.subject-name::before,
+.subject-title::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: 2px;
+  background: var(--subject-colour, var(--line-strong));
+}
+
+.subject-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.subject-section h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.topics-table .area-row th {
+  padding-top: 14px;
+  text-align: left;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.topic-code {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.topic-note {
+  margin: 2px 0 0;
+}
+
+.topic-actions {
+  white-space: nowrap;
+  text-align: right;
+  width: 1%;
+}
+
+/* Two buttons side by side in a row keep a gap between them. */
+.topic-actions .btn + .btn {
+  margin-left: 6px;
+}
+
+.topic-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.boundaries-table th.component {
+  text-align: left;
+  text-transform: capitalize;
+  font-weight: 500;
+}
+
+.boundary-input {
+  width: 3.5em;
+}
+
+/* Tags under a lesson's title. */
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A subject tag: a small outlined label with the subject's colour as a dot. */
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--text-2);
+}
+
+.tag-chip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tag-colour, var(--line-strong));
+}
+
+.tag-chip[data-confirmed='false'] {
+  border-style: dashed;
+}
+
+.tag-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  max-width: 560px;
+}
+
+.tag-area {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tag-area legend {
+  font-style: italic;
+  margin-bottom: 4px;
+}
+
+.tag-option {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.subjects-screen .field,
+.tag-picker .field,
+.subjects-import .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.subjects-screen input:not([type='checkbox']),
+.subjects-screen select,
+.tag-picker input:not([type='checkbox']),
+.tag-picker select {
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.subjects-screen .btn-small,
+.tag-chips .btn-small,
+.tag-picker .btn-small {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.subjects-screen .small,
+.tag-chips .small,
+.tag-picker .small {
+  font-size: 0.88rem;
+}
+
+.topic-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  font-size: 0.92rem;
+}
+
+/* The subject's colour is a pebble at the start of the line, never a stripe down the side. */
+.topic-gap::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--subject-colour, var(--muted));
+}
+
+.recurring-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.recurring-name {
+  font-weight: 600;
+}

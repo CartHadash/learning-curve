@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Learning Curve</title>
+    <!-- https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: lc-page: lc-photo:; font-src 'self' data:; frame-src lc-demo:"
+    />
+    <!--
+      The opening (new look design 2026-12-10, "Opening animation"). The window opens in the app
+      icon's colour with the glass logo in the middle, while the app loads behind it. Then the
+      colour draws into the logo's dot as the logo goes to its place at the top of the sidebar,
+      and the page is clear. The styles are here, not in a stylesheet, so the very first frame
+      has them. src/renderer/src/app/opening.ts starts the second half when the app is ready.
+    -->
+    <style>
+      #opening {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        color: var(--text, #f6f4ff);
+        /* If the app never says it is ready, the opening still goes away. */
+        animation: opening-give-up 300ms 6s forwards;
+      }
+
+      /* The icon's ground, over the whole window. */
+      .opening-ground {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(160deg, #5e59bb, #002a68);
+      }
+
+      .opening-logo {
+        position: relative;
+        width: 104px;
+        height: 104px;
+        overflow: visible;
+      }
+
+      .opening-flat {
+        opacity: 0;
+      }
+
+      /* The glass letter turns into the flat mark over the second half of the way, once the
+         colour has drawn in past it and the page's own ground is behind it. */
+      /* Leaving for the sidebar's mark: opening.ts measures where that is. Each move has keyframes
+         of its own name: a second animation under a name already running would not start afresh. */
+      #opening[data-leaving] {
+        animation: opening-end 140ms var(--opening-ms) forwards;
+      }
+
+      #opening[data-leaving] .opening-ground {
+        clip-path: circle(var(--opening-from-r) at var(--opening-from-x) var(--opening-from-y));
+        animation: opening-gather var(--opening-ms) cubic-bezier(0.55, 0, 0.15, 1) forwards;
+      }
+
+      #opening[data-leaving] .opening-logo {
+        animation: opening-travel var(--opening-ms) cubic-bezier(0.55, 0, 0.15, 1) forwards;
+      }
+
+      #opening[data-leaving] .opening-glass {
+        animation: opening-fade calc(var(--opening-ms) * 0.5) calc(var(--opening-ms) * 0.5) forwards;
+      }
+
+      #opening[data-leaving] .opening-flat {
+        animation: opening-in calc(var(--opening-ms) * 0.5) calc(var(--opening-ms) * 0.5) forwards;
+      }
+
+      /* With no mark in sight to go to (the sidebar is hidden), it clears where it stands. */
+      #opening[data-leaving='here'] {
+        animation: opening-end var(--opening-ms) forwards;
+      }
+
+      #opening[data-leaving='here'] .opening-ground,
+      #opening[data-leaving='here'] .opening-logo,
+      #opening[data-leaving='here'] .opening-glass,
+      #opening[data-leaving='here'] .opening-flat {
+        clip-path: none;
+        animation: none;
+      }
+
+      @keyframes opening-gather {
+        to {
+          clip-path: circle(var(--opening-to-r) at var(--opening-to-x) var(--opening-to-y));
+        }
+      }
+
+      @keyframes opening-travel {
+        to {
+          transform: translate(var(--opening-dx), var(--opening-dy)) scale(var(--opening-scale));
+        }
+      }
+
+      @keyframes opening-give-up {
+        to {
+          opacity: 0;
+          visibility: hidden;
+        }
+      }
+
+      @keyframes opening-end {
+        to {
+          opacity: 0;
+          visibility: hidden;
+        }
+      }
+
+      @keyframes opening-fade {
+        to {
+          opacity: 0;
+        }
+      }
+
+      @keyframes opening-in {
+        to {
+          opacity: 1;
+        }
+      }
+
+      /* Reduce Motion: no opening at all. */
+      @media (prefers-reduced-motion: reduce) {
+        #opening {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="root"></div>
+    <div id="opening" aria-hidden="true">
+      <div class="opening-ground"></div>
+      <!-- opening-logo:start -->
+      <!-- prettier-ignore -->
+      <svg class="opening-logo" viewBox="246 217 586 586" aria-hidden="true">
+        <defs>
+          <linearGradient id="opening-glass" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfb1ff"/></linearGradient>
+          <radialGradient id="opening-bead" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ece4ff"/><stop offset="0.45" stop-color="#a78bfa"/><stop offset="1" stop-color="#6f4ddb"/></radialGradient>
+          <filter id="opening-lift" x="-30%" y="-20%" width="170%" height="150%"><feDropShadow dx="8" dy="18" stdDeviation="16" flood-color="#0b0a2a" flood-opacity="0.45"/></filter>
+        </defs>
+        <g class="opening-flat">
+          <path d="M388 292 V598 Q388 728 518 728" fill="none" stroke="currentColor" stroke-width="126" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="676" cy="714" r="78" fill="#a78bfa" />
+        </g>
+        <g class="opening-glass">
+          <g filter="url(#opening-lift)">
+            <path d="M388 292 V598 Q388 728 518 728" fill="none" stroke="url(#opening-glass)" stroke-width="126" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M388 306 V598 Q388 728 510 728" fill="none" stroke="#7d68e6" stroke-opacity="0.45" stroke-width="20" stroke-linecap="round" transform="translate(30 30)"/>
+            <path d="M388 312 V598 Q388 728 500 728" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round" transform="translate(-30 -30)"/>
+          </g>
+          <ellipse cx="680" cy="785.8" rx="62.4" ry="15.6" fill="#0b0a2a" opacity="0.3"/>
+          <circle cx="676" cy="714" r="78" fill="url(#opening-bead)"/>
+          <ellipse cx="652.6" cy="684.4" rx="23.4" ry="14.8" fill="#fff" opacity="0.9" transform="rotate(-32 652.6 684.4)"/>
+          <circle cx="676" cy="714" r="75" fill="none" stroke="#fff" stroke-opacity="0.4" stroke-width="5"/>
+        </g>
+      </svg>
+      <!-- opening-logo:end -->
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

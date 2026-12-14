@@ -1,0 +1,539 @@
+/* Papers: the list, the new-paper form, past papers and a paper's page. */
+
+.papers-screen,
+.paper-view {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.papers-screen {
+  gap: 30px;
+  width: min(760px, 100%);
+  margin-inline: auto;
+}
+
+.papers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.papers-head h1 {
+  margin: 0;
+  font-size: calc(26px * var(--font-title-scale));
+  font-family: var(--font-title);
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  line-height: 1.1;
+}
+
+.papers-waiting {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-block: -10px;
+}
+
+.papers-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* One paper: its name, where it is from under it, and its last score at the right. */
+.paper-row {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 20px;
+  align-items: baseline;
+  padding: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.paper-row:first-of-type {
+  border-top-color: transparent;
+}
+
+/* The hover wash reaches a little past the text on both sides; the lines keep to the column. */
+.paper-row::before {
+  content: '';
+  position: absolute;
+  inset: 3px -12px;
+  z-index: -1;
+  border-radius: var(--radius-option);
+  background: var(--sheet-quiet);
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .paper-row:hover::before {
+    opacity: 1;
+  }
+}
+
+.paper-row:focus-visible {
+  border-radius: var(--radius-option);
+  outline: 2px solid var(--dot);
+  outline-offset: 2px;
+}
+
+.paper-row-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.paper-row-from {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.paper-row-state {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.papers-screen .fold {
+  margin-top: -14px;
+}
+
+.papers-fold-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.papers-fold-top p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.papers-fold-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tracker-line {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-row::before {
+    transition: none;
+  }
+}
+
+.paper-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+}
+
+.paper-form h2 {
+  margin: 0;
+  font-size: 17.5px;
+}
+
+.paper-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+.paper-form label,
+.paper-form .wide {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.paper-form .wide {
+  grid-column: 1 / -1;
+}
+
+.paper-form input:not([type='checkbox']):not([type='radio']),
+.paper-form textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.paper-form .check-label,
+.paper-mix label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.paper-mix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.paper-mix legend {
+  margin-bottom: 6px;
+}
+
+.paper-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* The new-paper form (fix round 2026-12-13): one calm column on the page itself, no sheet. */
+.paper-form.paper-new {
+  gap: 18px;
+  width: min(520px, 100%);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.paper-new h2 {
+  font-family: var(--font-title);
+  font-size: calc(19px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+}
+
+.paper-new-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 16px;
+}
+
+.paper-new .fold {
+  margin-top: 0;
+}
+
+.paper-new .paper-mix {
+  flex-direction: column;
+}
+
+.paper-new-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.file-row {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 12px !important;
+}
+
+.paper-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.paper-topics {
+  margin: 0;
+}
+
+/* Sitting a paper. */
+.attempt-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.attempt-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.attempt-clock.low {
+  color: var(--danger);
+}
+
+.attempt-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.attempt-dot {
+  min-width: 34px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--sheet);
+  font: inherit;
+  cursor: pointer;
+}
+
+.attempt-dot[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.attempt-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attempt-prompt {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+
+.attempt-label,
+.attempt-marks {
+  font-weight: 600;
+}
+
+.attempt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.minutes-taken {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.minutes-taken input {
+  width: 90px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font: inherit;
+}
+
+/* Reviewing the marking. */
+.marking-review {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.marks-table tr[data-lost] td {
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+
+.marks-cell input {
+  width: 3.4em;
+  padding: 3px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--field);
+  font: inherit;
+}
+
+.lost-note {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--danger);
+}
+
+.paper-attempts h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.paper-attempts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.school-struggles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.school-struggles .tag-area {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.school-struggles legend {
+  font-style: italic;
+  margin-bottom: 4px;
+}
+
+.part-edits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.part-edits select {
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.part-tags {
+  margin-top: 4px;
+  font-size: 0.9rem;
+}
+
+.marks-table .marks-cell {
+  white-space: nowrap;
+}
+
+.part-edits select {
+  max-width: 100%;
+}
+
+.paper-form select {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+/* An example paper being read: "part 3 of 12" over a thin bar. */
+.past-progress {
+  display: grid;
+  gap: 6px;
+}
+
+.past-progress progress {
+  appearance: none;
+  width: 100%;
+  max-width: 160px;
+  height: 2px;
+  border: 0;
+  background: var(--line);
+}
+
+.past-progress progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.past-progress progress::-webkit-progress-value {
+  background: var(--text-2);
+  transition: width var(--dur-2) var(--ease-out);
+}
+
+.past-actions {
+  white-space: nowrap;
+}
+
+.past-actions .muted {
+  margin-right: 8px;
+}
+
+.past-actions .danger {
+  color: var(--danger);
+}
+
+/* Files he added, one row each as the pipeline prepares them: name and two menus, then a line. */
+.file-jobs {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.file-job {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.file-job-top,
+.file-job-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-job-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.file-job select {
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.file-job-line,
+.file-job-pages {
+  font-size: 13px;
+}
+
+.file-job-pages {
+  margin: 0;
+}
+
+/* A real question shown as printed: its band of the page, on white like the page pictures. */
+.paper-question-picture {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+}

@@ -1,0 +1,578 @@
+/* Settings › AI model: what is in use (quiet, on the page itself), then the subscriptions and his
+   own providers as bordered cards. A provider card's header is one wide button that opens it;
+   "Use this one" sits beside it. Names and model ids wrap; nothing is cut short. */
+.ai-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ---------- In use ---------- */
+
+.ai-now {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+}
+
+.ai-now-label {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.ai-now-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.ai-now-cost {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+/* What the choice still needs, and who teaches meanwhile. */
+.ai-waiting {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--warning-line);
+  border-radius: var(--radius-option);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* ---------- Groups and cards ---------- */
+
+.ai-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-group-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ai-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  transition: border-color var(--dur-hover) ease;
+}
+
+/* The one his radio is on: a full, stronger border. */
+.ai-card[data-chosen='true'] {
+  border-color: var(--accent-line);
+}
+
+.ai-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.ai-card-title {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* A subscription's title is plain text, with the padding a provider's header button has. */
+.ai-sub .ai-card-title {
+  padding: 13px 0 4px 18px;
+}
+
+.ai-card-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.ai-card-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.ai-card-line {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* A provider's header: the whole row (but "Use this one") is the button that opens the card. */
+.ai-card-toggle {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px 12px 18px;
+  border: 0;
+  border-radius: calc(var(--radius-sheet) - 1px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-hover) ease;
+}
+
+.ai-card-toggle:hover {
+  background: var(--accent-soft);
+}
+
+.ai-card-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ai-card-chevron {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0 auto;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform var(--dur-pop-in) var(--ease-out);
+}
+
+.ai-card-chevron[data-open] {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+
+/* "Use this one": the card's radio, at the right of its head. */
+.ai-use {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 12px 6px auto;
+  padding: 5px 8px;
+  border-radius: var(--radius-control);
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+.ai-use:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.ai-use:has(input:checked) {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.ai-use input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.ai-use:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* "In use": a small outlined tag, like the default persona's. */
+.ai-in-use {
+  flex-shrink: 0;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+/* ---------- A card's inside ---------- */
+
+.ai-card-body {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 18px 16px;
+}
+
+.ai-provider .ai-card-body {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.ai-sub-line p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+  max-width: 70ch;
+}
+
+.ai-sub-line .ai-install-command {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.ai-sub-line .ai-sub-ok {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ai-card-note {
+  max-width: 70ch;
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.ai-provider .ai-card-note {
+  margin: 12px 0 2px;
+  color: var(--text-2);
+}
+
+/* The setting rows sit straight in the card: no second frame inside it. */
+.ai-card .setting-rows {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* The key row's lines stack: any warning, then the notes. */
+.ai-form .setting-desc > span {
+  display: block;
+}
+
+/* Get a key: a quiet text link among the key's buttons, drawn the same in light and dark. */
+.ai-text-button {
+  min-height: 30px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition:
+    color var(--dur-hover) ease,
+    text-decoration-color var(--dur-hover) ease;
+}
+
+.ai-text-button:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.ai-text-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ai-warn {
+  color: var(--warning-text);
+}
+
+/* Over the general setting-field look (its selector is stronger), so keys and ids read in mono. */
+.ai-form .setting-control input.ai-input {
+  min-width: 0;
+  width: 260px;
+  max-width: 100%;
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  padding: 6px 9px;
+}
+
+/* The key and address rows: their controls are too wide to sit beside the text, so they take a
+   line of their own under it, from the left edge, with the field taking what the buttons leave. */
+.ai-form .setting-row:has(.ai-wide-input) {
+  row-gap: 10px;
+}
+
+.ai-form .setting-row:has(.ai-wide-input) > .setting-control {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  margin-left: 0;
+}
+
+.ai-form .setting-control input.ai-wide-input {
+  flex: 1 1 220px;
+  width: auto;
+}
+
+.ai-form .setting-control input.ai-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ai-form .setting-control input.ai-input:disabled {
+  opacity: 0.5;
+}
+
+.ai-alert {
+  margin: -6px 0 12px;
+}
+
+.ai-card-head + .ai-alert {
+  margin: 0 18px 12px;
+}
+
+/* Remove provider, under a rule: the question asks inline, never in a dialog. */
+.ai-forget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ai-forget-ask .ai-actions {
+  margin-top: 8px;
+}
+
+.ai-forget-question {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.ai-forget-note {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.ai-forget > .ai-alert {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* ---------- None yet, and Add ---------- */
+
+.ai-none {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.ai-add {
+  margin-top: 4px;
+}
+
+.ai-add-button {
+  gap: 8px;
+}
+
+/* A plus drawn with two strokes. */
+.ai-add-plus {
+  position: relative;
+  width: 10px;
+  height: 10px;
+}
+
+.ai-add-plus::before,
+.ai-add-plus::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+}
+
+.ai-add-plus::before {
+  top: 4.25px;
+  left: 0;
+  width: 10px;
+  height: 1.5px;
+}
+
+.ai-add-plus::after {
+  top: 0;
+  left: 4.25px;
+  width: 1.5px;
+  height: 10px;
+}
+
+.ai-add-popover {
+  width: 320px;
+}
+
+.ai-forget-ask {
+  flex-basis: 100%;
+}
+
+/* ---------- Models ---------- */
+
+/* The list's state and Refresh, on one line above the three tiers, ruled like the rows. */
+.ai-models-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0 10px;
+  border-top: 1px solid var(--line);
+}
+
+.ai-models-bar:first-child {
+  border-top: 0;
+}
+
+.ai-models-line {
+  flex: 1 1 240px;
+  min-height: 1.45em;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.ai-models-alert {
+  margin: 0 0 10px;
+}
+
+/* A tier's model: a field-like button (the value in mono, wrapping), with a small chevron. */
+.ai-model-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  width: 260px;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 10px 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-hover) ease,
+    background-color var(--dur-hover) ease;
+}
+
+.ai-model-trigger:hover {
+  border-color: var(--accent-line);
+}
+
+.ai-model-trigger[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+.ai-model-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ai-model-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* What a blank tier uses: prose, quieter than a model he chose. */
+.ai-model-muted {
+  font-family: inherit;
+  color: var(--muted);
+}
+
+.ai-model-chevron {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0 0;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+}
+
+.ai-form .setting-control input.ai-model-input {
+  width: 260px;
+}
+
+.ai-model-popover {
+  width: 320px;
+}
+
+/* ChatGPT's tiers, under its sign-in. */
+.ai-sub-models {
+  margin-top: 12px;
+  padding-top: 2px;
+  border-top: 1px solid var(--line);
+}
+
+.ai-sub-models > .ai-card-note {
+  margin: 10px 0 0;
+}

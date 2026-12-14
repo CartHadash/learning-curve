@@ -1,0 +1,453 @@
+/* The start screen's margin notes (start screen and living graph design 2026-12-04). They sit in
+   the empty space around the centre column, behind it, and only the notes themselves take the
+   pointer. */
+.notes-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.note-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 178px;
+  will-change: transform;
+}
+
+.note-spot[data-state='measuring'] {
+  visibility: hidden;
+}
+
+.note-spot[data-state='shown'] {
+  animation: note-in var(--dur-note-fade) var(--ease-out) both;
+}
+
+.note-spot[data-state='leaving'] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-note-fade) var(--ease-out);
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.note-lean {
+  transform-origin: 20% 50%;
+}
+
+/* A note is a plain button: no box, just its label, its title and a hand-drawn mark. */
+.note {
+  display: block;
+  width: 100%;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  pointer-events: auto;
+  cursor: pointer;
+  /* At rest it keeps its tilt; while the notes may move, their loop sways it (MarginNotes). Its
+     own layer, so a sway step moves pixels already drawn instead of drawing the text again. */
+  transform: rotate(var(--r));
+  will-change: transform;
+}
+
+.note:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.note-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  /* A pale subject colour is mixed toward the ink so the small label stays readable; the dot and
+     the mark keep the colour itself. */
+  color: color-mix(in oklab, var(--c, var(--muted)) 62%, var(--text));
+  font-family: var(--font-key);
+  font-weight: 600;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* His own notes: a little heavier, with a small filled dot before the label. */
+.note-own .note-label::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c, var(--muted));
+}
+
+.note-title {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-2);
+  /* The text font, upright: a quiet note at the side, not a title. */
+  font-family: var(--font);
+  font-size: 16.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  transition: color var(--dur-hover) ease;
+}
+
+.note-own .note-title {
+  font-weight: 600;
+}
+
+.note:hover .note-title,
+.note:focus-visible .note-title {
+  color: var(--text);
+}
+
+/* A drawn wavy line under the question, in the subject's colour. No sand here: his call on
+   2026-12-11, the start screen keeps sand for the week's piles only. */
+.note-mark {
+  display: block;
+  width: 90px;
+  height: 8px;
+  margin-top: 4px;
+  fill: none;
+  stroke: var(--c, var(--faint));
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  opacity: 0.55;
+  transition: opacity var(--dur-hover) ease;
+}
+
+.note:hover .note-mark,
+.note:focus-visible .note-mark {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note,
+  .note-spot[data-state='shown'] {
+    animation: none;
+  }
+}
+
+/* A picked note's title on its way into the box (flight.ts moves it). */
+.note-flyer {
+  position: fixed;
+  z-index: 40;
+  color: var(--text);
+  font-variation-settings: 'opsz' 24;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* The box lights briefly as a picked prompt lands in it. */
+.start-box[data-glow] {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 5px var(--accent-soft);
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-settle) var(--ease-out);
+}
+
+/* Undo stands where the ⌘ Enter hint was, so nothing below it moves. */
+.start-undo {
+  margin-left: auto;
+  min-height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* The corner (home/HomeCorner.tsx; fix run B): one small mark at the bottom left of the window.
+   It is quiet until pointed at; its dot is lit while something waits. A press opens one panel
+   with the week, the ideas that are fading and the next deadline. */
+.home-mark {
+  position: fixed;
+  left: 16px;
+  bottom: 14px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease,
+    scale var(--dur-press) var(--spring-press);
+  animation: fade-in var(--dur-page-in) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .home-mark:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+}
+
+.home-mark[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.home-mark:active {
+  scale: 0.96;
+}
+
+.home-mark:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: 2px;
+}
+
+.popover.home-pop {
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: min(540px, calc(100vw - 16px));
+  padding: 18px 20px 10px;
+}
+
+/* The week keeps to the left, in line with the rows under it. */
+.home-pop .week-piles {
+  justify-content: flex-start;
+}
+
+/* The rows reach a little past the panel's text, so their hover fill lines up with the bars. */
+.home-rows {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin: 0 -10px;
+}
+
+.home-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-mark {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* "This week" (start screen build 2026-12-12; in the corner panel since fix run B): seven small
+   bars, Monday to Sunday, filled with the learner's own two colours; today's has a cap in the
+   dot colour, a day off is a small dot, a day to come an empty slot. No sand here any more. */
+
+.week-piles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px 18px;
+}
+
+.week-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.week-row > .home-key {
+  padding-bottom: 15px;
+}
+
+.week {
+  position: relative;
+}
+
+.week-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The faint line an hour of study reaches (core/home/week.ts: BAR.hour), named at its end. */
+.week-days {
+  position: relative;
+  isolation: isolate;
+}
+
+.week-hour {
+  position: absolute;
+  z-index: -1;
+  inset: auto -4px calc(13.5px + var(--hour) * 0.65px) -4px;
+  height: 11px;
+  border-bottom: 1px dashed var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 9px;
+  text-align: right;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Today's cap breathes while he is studying. */
+.week-days[data-live] [aria-current='date'][data-on] .week-pile::after {
+  box-shadow: 0 0 8px var(--dot);
+  animation: week-breathe 3.8s ease-in-out infinite;
+}
+
+@keyframes week-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .week-days[data-live] [aria-current='date'][data-on] .week-pile::after {
+    animation: none;
+  }
+}
+
+.week-day {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 4px;
+  cursor: default;
+}
+
+/* A bar: its height is the day's minutes of study (core/home/week.ts), from 4 to 22 px. */
+.week-pile {
+  --h: 3;
+  position: relative;
+  display: block;
+  width: 18px;
+  height: calc(var(--h) * 0.65px);
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(
+    to top in oklch,
+    oklch(0.5 0.1 var(--look-h2)),
+    oklch(0.62 0.13 var(--look-h1))
+  );
+  transform-origin: 50% 100%;
+  animation: week-grow var(--dur-settle) var(--spring-release) backwards;
+  transition: height var(--dur-settle) var(--spring-release);
+}
+
+@media (prefers-color-scheme: dark) {
+  .week-pile {
+    background: linear-gradient(
+      to top in oklch,
+      oklch(0.6 0.1 var(--look-h2)),
+      oklch(0.8 0.12 var(--look-h1))
+    );
+  }
+}
+
+@keyframes week-grow {
+  from {
+    transform: scaleY(0.15);
+    opacity: 0;
+  }
+}
+
+/* A lesson just finished: today's bar takes its time to grow. */
+.week-pile[data-pour] {
+  transition-duration: var(--dur-pour);
+}
+
+/* Today: a cap in the dot colour. */
+.week-day[aria-current='date'][data-on] .week-pile::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: var(--dot);
+}
+
+/* A day off: a small dot on the baseline. A day to come: an empty slot. */
+.week-day:not([data-on]) .week-pile {
+  width: 4px;
+  height: 4px;
+  margin: 0 7px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.week-day[data-future] .week-pile {
+  width: 18px;
+  height: 3px;
+  margin: 0;
+  border-radius: 2px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.week-day[aria-current='date']:not([data-on]) .week-pile {
+  background: var(--dot);
+}
+
+.week-pile:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: 3px;
+}
+
+.week-name {
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.week-day[aria-current='date'] .week-name {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.week-day[data-future] .week-name {
+  opacity: 0.55;
+}
+
+.week-sum {
+  padding-bottom: 14px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.week-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  width: max-content;
+  max-width: 300px;
+  padding: 6px 10px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-control);
+  background: var(--glass);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  font-size: 12px;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .week-pile {
+    animation: none;
+    transition: none;
+  }
+}

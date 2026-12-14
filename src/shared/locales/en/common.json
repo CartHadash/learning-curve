@@ -1,0 +1,9 @@
+{
+  "cancel": "Cancel",
+  "save": "Save",
+  "delete": "Delete",
+  "close": "Close",
+  "back": "Back",
+  "lessons_count_one": "{{count}} lesson",
+  "lessons_count_other": "{{count}} lessons"
+}

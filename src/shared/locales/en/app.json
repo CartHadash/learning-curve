@@ -1,0 +1,340 @@
+{
+  "shell": {
+    "trial": "Trial",
+    "graph_page": "What you know",
+    "dismiss": "Dismiss",
+    "archive_failed": "That chat couldn’t be archived. Try again.",
+    "delete_failed": "That chat couldn’t be deleted. Try again.",
+    "deadline_goal": "Help me with \"{{title}}\""
+  },
+  "sidebar": {
+    "tabs": {
+      "learn": "Learn",
+      "deadlines": "Deadlines",
+      "graph": "Graph",
+      "papers": "Papers",
+      "subjects": "Subjects",
+      "settings": "Settings"
+    },
+    "tab_with_new": "{{label}}, {{n}} new",
+    "filters": {
+      "teach": "Teach",
+      "practice": "Practice",
+      "all": "All"
+    },
+    "home_label": "Learning Curve: go to the main screen",
+    "home_title": "Go to the main screen",
+    "nav": "Go to",
+    "jobs_title": "Agent is working",
+    "reading": "Reading {{file}}",
+    "reading_scans": "Reading scanned pages of {{file}}",
+    "reading_paused": "Reading {{file}} (paused: {{reason}})",
+    "pause_battery": "low battery",
+    "pause_low_power": "Low Power Mode",
+    "pause_heat": "Mac cooling down",
+    "reading_library": "Reading your library",
+    "reading_library_paused": "Reading your library (paused: {{reason}})",
+    "stop": "Stop",
+    "stop_label": "Stop {{label}}",
+    "search_label": "Search lessons",
+    "search_placeholder": "Search lessons…",
+    "filter_label": "Which lessons"
+  },
+  "sessions": {
+    "groups": {
+      "today": "Today",
+      "this_week": "This week",
+      "earlier": "Earlier"
+    },
+    "phases": {
+      "probing": "Finding where you are",
+      "planning": "Planning the route",
+      "teaching": "In progress",
+      "done": "Finished"
+    },
+    "practice": "Practice",
+    "practice_done": "Practice, finished",
+    "meta": "{{status}}, {{when}}",
+    "empty": "Your lessons will collect here as you start them.",
+    "no_match": "No lessons match. Try other words or show All.",
+    "archived": "Archived ({{n}})",
+    "more": "More for {{name}}",
+    "actions": "{{name}}: chat actions",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "delete_menu": "Delete…",
+    "delete_title": "Delete chat",
+    "delete_confirm": "Delete this chat and its history? This can’t be undone."
+  },
+  "home": {
+    "title": "What do you want to learn?",
+    "targets_label": "Ideas to practise",
+    "idea_fallback": "Idea {{id}}",
+    "remove": "Remove {{name}}",
+    "remove_this_idea": "Remove this idea",
+    "goal_label": "Lesson goal",
+    "goal_practice_label": "What to practise",
+    "choose_ideas": "Choose ideas from your graph",
+    "attach_label": "Attach a worksheet, paper or chapter",
+    "attach_title": "Attach a worksheet, paper, chapter or your code",
+    "reading_files": "Reading your files…",
+    "starting": "Starting…",
+    "start_practice": "Start practice",
+    "start_lesson": "Start lesson",
+    "mode_label": "Teach or practise",
+    "modes": {
+      "teach": "Teach",
+      "practice": "Practice"
+    },
+    "hint": "Press ⌘ Enter to start."
+  },
+  "home_lines": {
+    "continue": "Continue",
+    "review": "Review",
+    "next_due": "Next due",
+    "fading_ideas_one": "{{count}} fading idea",
+    "fading_ideas_other": "{{count}} fading ideas",
+    "about_minutes": "· about {{minutes}} min",
+    "flip_cards": "Flip cards"
+  },
+  "attach": {
+    "menu_label": "Attach a file",
+    "photos_head": "Answer with photos from Inbox",
+    "photos_one": "{{count}} photo",
+    "photos_other": "{{count}} photos",
+    "inbox": "Inbox",
+    "today": "today",
+    "yesterday": "yesterday",
+    "days_ago_one": "{{count}} day ago",
+    "days_ago_other": "{{count}} days ago",
+    "photos_note": "Photos from your Inbox can answer a question that asks for your working.",
+    "recent_head": "Recent from Inbox",
+    "choose_file": "Choose a file from your Mac…",
+    "photos_button": "Photos",
+    "files_button": "Files"
+  },
+  "error_boundary": {
+    "title": "This couldn’t be shown.",
+    "body": "Something went wrong while drawing this screen. Your lessons are safe. Try again, or reload the window with ⌘R.",
+    "retry": "Try again"
+  },
+  "search": {
+    "dialog": "Search",
+    "input": "Search lessons, ideas and files",
+    "results": "Results",
+    "groups": {
+      "lesson": "Lessons",
+      "idea": "Ideas",
+      "file": "Library"
+    },
+    "empty": "No matches yet."
+  },
+  "options": {
+    "groups": {
+      "yours": "Yours"
+    },
+    "model": "Model",
+    "effort": "Effort",
+    "persona": "Style",
+    "voice": "Voice",
+    "shape": "Shape",
+    "marker": "Marking",
+    "pace": "Pace",
+    "lost": "{{name}} (can’t be used)",
+    "usage_1": "Uses little of your weekly limit",
+    "usage_2": "Uses a fair share of your weekly limit",
+    "usage_3": "Uses the most of your weekly limit"
+  },
+  "models": {
+    "sonnet": {
+      "label": "Sonnet",
+      "note": "Strong teaching at a steady cost"
+    },
+    "opus": {
+      "label": "Opus",
+      "note": "The most careful teacher; uses your limit fastest"
+    },
+    "haiku": {
+      "label": "Haiku",
+      "note": "Quick and light on your limit; shallower"
+    },
+    "tiers": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "careful": "Most careful"
+    },
+    "tier_name": "{{tier}} · {{model}}",
+    "tier_notes": {
+      "quick": "Fast and cheap; shallower",
+      "standard": "Strong teaching at a steady cost",
+      "careful": "The most careful teacher; costs the most"
+    }
+  },
+  "efforts": {
+    "low": {
+      "label": "Low effort",
+      "note": "Answers fast with little thinking"
+    },
+    "medium": {
+      "label": "Medium effort",
+      "note": "Thinks a bit before each reply"
+    },
+    "high": {
+      "label": "High effort",
+      "note": "Thinks carefully; slower, uses more"
+    }
+  },
+  "usage": {
+    "limit": "Weekly limit {{percent}}%",
+    "limit_resets": "Weekly limit {{percent}}%, resets {{when}}",
+    "reached": "Weekly limit reached",
+    "reached_resets": "Weekly limit reached, resets {{when}}"
+  },
+  "sign_in": {
+    "not_installed": "Claude Code is not installed on this Mac, so lessons on your Claude plan cannot run. Install it in Terminal with `curl -fsSL https://claude.ai/install.sh | bash`, then press Check again in Settings › AI model.",
+    "signed_out": "Claude Code is signed out. Open Terminal, run `claude auth login`, then press Retry.",
+    "expires_one": "Your Claude Code sign-in expires in {{count}} day. Run `claude auth login` in Terminal to renew it before then.",
+    "expires_other": "Your Claude Code sign-in expires in {{count}} days. Run `claude auth login` in Terminal to renew it before then."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "new_lesson": "Start a new lesson",
+    "search": "Search lessons, ideas and files",
+    "toggle_sidebar": "Show or hide the sidebar",
+    "focus_message": "Write to your teacher",
+    "submit_check": "Submit your answer, even from a thinking field",
+    "tab_1": "Open Learn",
+    "tab_2": "Open Deadlines",
+    "tab_3": "Open Graph",
+    "tab_4": "Open Papers",
+    "tab_5": "Open Settings",
+    "help": "Show these shortcuts",
+    "pick_option": "Pick an option in a question",
+    "send": "Send a message (Shift Return for a new line)",
+    "leave": "Leave a field, or close this sheet",
+    "flip_card": "Turn a flashcard over",
+    "grade_card": "Grade a flashcard: missed, partly, got it"
+  },
+  "tour": {
+    "count": "{{n}} of {{total}}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "example_label": "Example",
+    "label": "Tour of Learning Curve",
+    "start": {
+      "kicker": "Start here",
+      "title": "Ask for anything",
+      "body": "Write what you want to learn in your own words. The menus underneath set how you're taught:",
+      "rows": {
+        "mode": "learn something new, or drill what you know",
+        "model": "how capable the teacher is",
+        "effort": "how long it thinks first",
+        "style": "step by step, examples first, Socratic and more"
+      }
+    },
+    "lesson": {
+      "kicker": "A lesson",
+      "title": "Your route to the goal",
+      "body": "Each lesson is planned as a few steps, from what you already know to what you asked for. The bar shows where you are, so you never get lost in a long chat."
+    },
+    "checks": {
+      "kicker": "Checks",
+      "title": "Answer, then say how sure",
+      "body": "Every step ends with a quick check. Your confidence matters as much as the answer: right but unsure gets one more example, wrong but sure gets stopped and fixed."
+    },
+    "graph": {
+      "kicker": "Your graph",
+      "title": "Everything you learn lands here",
+      "body": "Each dot is one idea from a lesson, grouped into areas. A line means one idea builds on another. You never keep a topic list yourself; it grows as you learn."
+    },
+    "fading": {
+      "kicker": "Fading",
+      "title": "Ideas fade; the app notices",
+      "body": "An idea you haven't used in a while goes pale. Click it for a 20-second review and it comes back. Each good review waits longer before the next. Your morning brief lists them too."
+    },
+    "end": {
+      "title": "You're ready.",
+      "body": "The examples are gone. Your own lessons and ideas start here."
+    },
+    "example": {
+      "lesson": {
+        "title": "Why ice floats",
+        "steps": {
+          "density": "What density measures",
+          "bonds": "How water molecules hold on to each other",
+          "freezing": "What freezing does to the spacing",
+          "floating": "Why the ice ends up on top"
+        },
+        "text": "When water freezes, each molecule locks onto four neighbours in open rings of six. The rings hold them further apart, so the same mass takes about 9% more room.",
+        "check": {
+          "prompt": "Which takes up more room: 1 kg of ice or 1 kg of liquid water?",
+          "options": {
+            "ice": "1 kg of ice",
+            "water": "1 kg of liquid water",
+            "same": "They take the same room"
+          },
+          "explanation": "The open rings in ice keep its molecules further apart, so the same mass needs more room."
+        }
+      },
+      "graph": {
+        "areas": {
+          "water": "Water and its molecules",
+          "floating": "Floating",
+          "heat": "Heat"
+        },
+        "ideas": {
+          "density": {
+            "name": "Density",
+            "text": "Density is mass divided by volume."
+          },
+          "polar": {
+            "name": "Polar molecules",
+            "text": "A water molecule has a slightly negative oxygen end and slightly positive hydrogen ends."
+          },
+          "hydrogen_bonds": {
+            "name": "Hydrogen bonds",
+            "text": "Hydrogen bonds pull neighbouring water molecules towards each other."
+          },
+          "ice": {
+            "name": "Ice is less dense",
+            "text": "Ice is less dense than liquid water, because its molecules sit in open rings."
+          },
+          "weight": {
+            "name": "Weight",
+            "text": "An object's weight is its mass times the gravitational field strength."
+          },
+          "buoyancy": {
+            "name": "Buoyancy",
+            "text": "A fluid pushes up on an object with a force equal to the weight of the fluid it moves aside."
+          },
+          "floats": {
+            "name": "Floating",
+            "text": "An object floats when it is less dense than the fluid around it."
+          },
+          "pressure": {
+            "name": "Pressure and depth",
+            "text": "Pressure in a fluid grows with depth."
+          },
+          "temperature": {
+            "name": "Temperature",
+            "text": "Temperature measures the average kinetic energy of the particles."
+          },
+          "latent": {
+            "name": "Latent heat",
+            "text": "Melting takes in energy without raising the temperature."
+          },
+          "capacity": {
+            "name": "Specific heat capacity",
+            "text": "Water needs a lot of energy to warm by one degree."
+          },
+          "flow": {
+            "name": "Heat flow",
+            "text": "Heat flows from a hotter object to a colder one."
+          }
+        }
+      }
+    }
+  }
+}

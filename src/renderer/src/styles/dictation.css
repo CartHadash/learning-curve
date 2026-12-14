@@ -1,0 +1,333 @@
+/* The dictation dot (run 4): the dot of the logo's l, living in a message box.
+
+   At rest it is a small bead of the dot colour with a lit edge. Listening, it fills with light,
+   swells and wobbles like a drop of liquid glass, and two rings open around it as far as his
+   voice is loud (--voice, 0 to 1, set from the microphone ten times a second). Under Reduce
+   Motion the drop holds still and a steady halo says it is listening. */
+
+.dictate-home,
+.dictate {
+  /* Every box keeps a place for the dot (.dictate-home); the one in use holds it (.dictate).
+     The button and the note sit straight in the box, so the box is what they are placed against. */
+  display: contents;
+}
+
+.composer-row,
+.dictate-wrap {
+  position: relative;
+}
+
+.dictate-wrap {
+  display: block;
+}
+
+.dictate-dot {
+  --voice: 0;
+  --drop: 16px;
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.dictate-dot:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: -5px;
+}
+
+.dictate-drop {
+  width: var(--drop);
+  height: var(--drop);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, var(--glass-lit) 0, transparent 46%),
+    radial-gradient(
+      circle at 50% 50%,
+      var(--dot) 55%,
+      color-mix(in oklab, var(--dot) 78%, oklch(0.2 0.04 300))
+    );
+  box-shadow: 0 0 0 0 var(--dot-soft);
+  /* It leans toward a pointer that comes near (--lean-x and --lean-y, set by DictationDot). */
+  translate: var(--lean-x, 0) var(--lean-y, 0);
+  transition:
+    scale var(--dur-release) var(--spring-release),
+    translate var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-hover) ease,
+    opacity var(--dur-hover) ease;
+}
+
+/* At rest it breathes. `transform` and not `scale`, so the pointer and a press still size it. */
+.dictate[data-state='idle'] .dictate-drop {
+  animation: dictate-breathe 4.4s ease-in-out infinite;
+}
+
+@keyframes dictate-breathe {
+  50% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 4px var(--dot-soft);
+  }
+}
+
+.dictate-dot:hover .dictate-drop {
+  scale: 1.25;
+  box-shadow: 0 0 0 6px var(--dot-soft);
+}
+
+/* Pressed: it gives, and darkens where the press landed (--dent-x and --dent-y, measured on
+   the drop by DictationDot). */
+.dictate-dot:active .dictate-drop {
+  scale: 0.84;
+  background:
+    radial-gradient(
+      circle at var(--dent-x, 50%) var(--dent-y, 50%),
+      oklch(0.2 0.04 300 / 0.55) 0,
+      transparent 62%
+    ),
+    radial-gradient(circle at 34% 28%, var(--glass-lit) 0, transparent 46%), var(--dot);
+  transition:
+    scale var(--dur-press) var(--spring-press),
+    box-shadow var(--dur-hover) ease;
+}
+
+/* The press lifts: one ring leaves from where it landed, and a fainter one follows it. */
+.dictate-wave,
+.dictate-wave::after {
+  position: absolute;
+  top: var(--press-y, 50%);
+  left: var(--press-x, 50%);
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 1.5px solid var(--dot);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: dictate-wave var(--dur-release) var(--ease-out);
+}
+
+.dictate-wave::after {
+  content: '';
+  top: 50%;
+  left: 50%;
+  border-width: 1px;
+  animation-delay: var(--dur-1);
+}
+
+@keyframes dictate-wave {
+  from {
+    opacity: 0.7;
+    scale: 0.3;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+/* The two rings, closed at rest. */
+.dictate-dot::before,
+.dictate-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: var(--drop);
+  height: var(--drop);
+  margin: auto;
+  border: 1.5px solid var(--dot);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    scale var(--dur-2) var(--ease),
+    opacity var(--dur-2) var(--ease);
+}
+
+/* Waking: the microphone is opening. */
+.dictate[data-state='starting'] .dictate-drop {
+  scale: 1.2;
+  animation: dictate-wake 0.7s ease-in-out infinite alternate;
+}
+
+/* Listening: light inside, a soft glow, and a slow liquid wobble. */
+.dictate[data-state='listening'] .dictate-drop {
+  scale: calc(1.5 + var(--voice) * 0.4);
+  background:
+    radial-gradient(circle at 34% 28%, var(--glass-lit) 0, transparent 52%),
+    radial-gradient(
+      circle at 50% 56%,
+      color-mix(in oklab, var(--dot) 45%, oklch(0.97 0.02 300)) 0,
+      var(--dot) 78%
+    );
+  box-shadow:
+    0 0 0 5px var(--dot-soft),
+    0 0 16px 2px color-mix(in oklab, var(--dot) 55%, transparent);
+  transition:
+    scale var(--dur-2) var(--ease),
+    box-shadow var(--dur-hover) ease;
+  animation: dictate-wobble 3.2s ease-in-out infinite;
+}
+
+.dictate[data-state='listening'] .dictate-dot::before {
+  scale: calc(2.3 + var(--voice) * 1.5);
+  opacity: calc(0.12 + var(--voice) * 0.5);
+}
+
+.dictate[data-state='listening'] .dictate-dot::after {
+  scale: calc(2.6 + var(--voice) * 3.2);
+  opacity: calc(var(--voice) * 0.32);
+}
+
+/* The last words are on their way. */
+.dictate[data-state='finishing'] .dictate-drop {
+  scale: 1.1;
+  opacity: 0.6;
+}
+
+/* The box wears the dot colour while it is being written into by voice. */
+.composer-row:has(.dictate:not([data-state='idle'])),
+.start-box:has(.dictate:not([data-state='idle'])),
+.dictate-wrap:has(.dictate:not([data-state='idle'])) > .text-answer {
+  border-color: var(--dot);
+}
+
+@keyframes dictate-wake {
+  from {
+    opacity: 0.45;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dictate-wobble {
+  0%,
+  100% {
+    border-radius: 50%;
+    rotate: 0deg;
+  }
+
+  25% {
+    border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
+  }
+
+  50% {
+    border-radius: 44% 56% 42% 58% / 57% 43% 57% 43%;
+    rotate: 24deg;
+  }
+
+  75% {
+    border-radius: 54% 46% 60% 40% / 42% 58% 45% 55%;
+  }
+}
+
+/* A box with no row of buttons (an answer): the dot rests in the bottom right corner, clear of
+   the corner he drags to make the box taller. */
+.dictate-wrap > .text-answer {
+  display: block;
+  padding-bottom: 34px;
+}
+
+.dictate[data-corner] .dictate-dot {
+  position: absolute;
+  right: 14px;
+  bottom: 2px;
+  width: 32px;
+  height: 32px;
+}
+
+/* His other choice: the dot travels the edge of the box, slowly, and stops where it is the
+   moment he reaches for it or speaks. */
+.dictate[data-place='orbit'] .dictate-dot {
+  position: absolute;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: 0;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  offset-path: inset(0 round var(--dictate-round, var(--radius-box)));
+  offset-rotate: 0deg;
+  offset-distance: 50%;
+  animation: dictate-orbit 70s linear infinite;
+}
+
+.dictate-wrap {
+  --dictate-round: var(--radius-control);
+}
+
+.dictate[data-place='orbit'] .dictate-dot:is(:hover, :focus-visible),
+.dictate[data-place='orbit']:not([data-state='idle']) .dictate-dot {
+  animation-play-state: paused;
+}
+
+/* Riding the line, the drop needs the box's own colour behind it so the line does not show
+   through its lit edge. */
+.dictate[data-place='orbit'] .dictate-drop {
+  outline: 3px solid var(--sheet);
+}
+
+/* 50% of the way round is the bottom right corner: one lap starts and ends there. */
+@keyframes dictate-orbit {
+  from {
+    offset-distance: 50%;
+  }
+
+  to {
+    offset-distance: 150%;
+  }
+}
+
+/* What went wrong, said once above the box's right end. */
+.dictate-note {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 3;
+  max-width: min(100%, 420px);
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  box-shadow: var(--shadow-float);
+  font-size: calc(13px * var(--ls, 1));
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dictate-drop,
+  .dictate-dot::before,
+  .dictate-dot::after {
+    transition: none;
+  }
+
+  .dictate[data-state] .dictate-drop,
+  .dictate[data-place='orbit'] .dictate-dot,
+  .dictate-wave,
+  .dictate-wave::after {
+    animation: none;
+  }
+
+  /* Still: one steady size, one steady ring. */
+  .dictate[data-state='listening'] .dictate-drop {
+    scale: 1.5;
+  }
+
+  .dictate[data-state='listening'] .dictate-dot::before {
+    scale: 2.6;
+    opacity: 0.45;
+  }
+
+  .dictate[data-state='listening'] .dictate-dot::after {
+    opacity: 0;
+  }
+}

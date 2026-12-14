@@ -1,0 +1,110 @@
+/** IPC channels for lessons, practice, turns, side questions, sheets, files and code runs. Combined into IpcContract in ../ipc.ts. */
+import type { CodeTest, TestResult } from '../../core/code/languages'
+import type { TraceTable } from '../../core/code/trace'
+import type { LessonSheet } from '../../core/types'
+import type { SlipRow } from '../../core/slips/slips'
+import type { LessonSize } from '../../core/lesson/lesson-size'
+import type { EffortId, LessonOptions, ModelId } from '../../core/lesson/lesson-options'
+import type { Answer, Session, LessonSource } from '../../core/types'
+
+import type { SessionView } from '../ipc'
+
+export interface LessonChannels {
+  /** The mistake log (Settings › Your data › Tutor mistakes), newest first. */
+  'slips:list': { req: void; res: SlipRow[] }
+  'slips:delete': { req: { id: number }; res: void }
+  /** The replies in a lesson he has marked as wrong (message ids). */
+  'slips:flagged': { req: { sessionId: string }; res: string[] }
+  /** Marks a tutor reply as wrong, or sets the note on his mark (one line, optional). */
+  'slips:flag': { req: { messageId: string; note?: string }; res: SlipRow }
+  /** Takes his mark off a reply. */
+  'slips:unflag': { req: { messageId: string }; res: void }
+  'sessions:list': { req: void; res: Session[] }
+  /** Archives (true) or unarchives (false) a chat: out of the dated groups, history kept. */
+  'sessions:archive': { req: { id: string; archived: boolean }; res: Session }
+  /** Deletes a chat and its history; the graph ideas it taught stay. Stops Claude first. */
+  'sessions:delete': { req: { id: string }; res: void }
+  /** Each lesson's subject colour, for lessons with a confirmed subject tag (sidebar dots). */
+  'sessions:colours': { req: void; res: Record<string, string> }
+  'sessions:create': {
+    req: {
+      goal: string
+      sources?: string[]
+      model?: ModelId
+      effort?: EffortId
+      /** A practice session on these graph ideas (and/or the goal as a topic). */
+      kind?: 'lesson' | 'practice'
+      targets?: number[]
+    }
+    res: Session
+  }
+  'practice:answer': { req: { sessionId: string; problemId: string; answer: Answer }; res: void }
+  'practice:hint': { req: { sessionId: string }; res: void }
+  'practice:skip': { req: { sessionId: string }; res: void }
+  'practice:next': { req: { sessionId: string }; res: void }
+  'practice:end': { req: { sessionId: string }; res: void }
+  /** The model and effort the start screen offers first (his last choice). */
+  'lesson-options:defaults': { req: void; res: LessonOptions }
+  /** Runs his code from the code editor (Python or SQL) and returns what it printed. */
+  'code:run': {
+    req: { language: string; code: string; setup?: string; tests?: CodeTest[]; trace?: string[] }
+    res: {
+      output: string
+      ok: boolean
+      timedOut: boolean
+      ms: number
+      tests?: TestResult[]
+      trace?: TraceTable
+    }
+  }
+  /** How big the lesson's text is. */
+  'settings:lesson-size': { req: void; res: LessonSize }
+  'settings:set-lesson-size': { req: { size: LessonSize }; res: LessonSize }
+  /** Switches a lesson's model or effort; it applies from the next turn. */
+  'sessions:set-options': {
+    req: { sessionId: string; model?: ModelId; effort?: EffortId }
+    res: Session
+  }
+  /** Opens the macOS file picker for PDFs; the chosen paths (none if he cancels). */
+  'files:pick-pdfs': { req: void; res: string[] }
+  /** The picker for lesson files: PDFs, code and text; the chosen paths (none if he cancels). */
+  'files:pick-sources': { req: void; res: string[] }
+  /** The photo picker (opens in Pictures): each chosen photo saved as an upload; their paths. */
+  'files:pick-photos': { req: void; res: string[] }
+  'lesson-sources:add': { req: { sessionId: string; paths: string[] }; res: LessonSource[] }
+  'lesson-sources:remove': { req: { sessionId: string; fileId: number }; res: LessonSource[] }
+  'sheet:get': { req: { sessionId: string }; res: LessonSheet | null }
+  'sheet:make': { req: { sessionId: string }; res: LessonSheet }
+  /** Saves the open sheet as a PDF where he chooses; null when he cancels. */
+  'sheet:pdf': { req: { sessionId: string }; res: string | null }
+  'sessions:get': { req: { id: string }; res: SessionView | null }
+  // Implemented in Task 5 (turn runner) and Task 9 (uploads):
+  'turn:start': { req: { sessionId: string }; res: void }
+  'turn:answer': { req: { sessionId: string; checkId: string; answer: Answer }; res: void }
+  'turn:retry': { req: { sessionId: string }; res: void }
+  'turn:message': {
+    /** Photos (saved uploads) ride with the message as pictures; at most four. */
+    req: { sessionId: string; text: string; photoPaths?: string[] }
+    res: void
+  }
+  /** He picked an open step on the lesson map: the teacher's next turn starts on it. */
+  'turn:jump': { req: { sessionId: string; nodeId: string }; res: void }
+  /** A finished lesson's two suggested ways on (empty for older lessons). */
+  'lesson:directions': { req: { sessionId: string }; res: string[] }
+  /** Continue a finished lesson in a direction: teaching opens again on the same plan. */
+  'lesson:extend': { req: { sessionId: string; direction: string }; res: void }
+  'turn:stop': { req: { sessionId: string }; res: void }
+  /** Build a visual that couldn't be made once more. */
+  'demo:retry': { req: { id: string }; res: void }
+  'side:ask': {
+    req: {
+      sessionId: string
+      threadId?: string
+      anchorSeq: number
+      quote: string
+      question: string
+    }
+    res: void
+  }
+  'uploads:save': { req: { name: string; bytes: Uint8Array }; res: { path: string } }
+}

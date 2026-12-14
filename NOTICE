@@ -1,0 +1,25 @@
+Learning Curve
+Copyright (C) 2026 Learning Curve contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 of the License only (GPL-3.0-only). It is distributed in
+the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+the GNU General Public License in the file LICENSE for more details.
+
+Additional permission under GNU GPL version 3 section 7
+
+Learning Curve works with Anthropic's Claude Agent SDK
+(@anthropic-ai/claude-agent-sdk) and Claude Code, which are provided under
+Anthropic's own terms, not under the GPL, and are not distributed with this
+program: the SDK is installed as a dependency by whoever builds the program,
+and Claude Code is the copy the user installs on their own computer.
+
+If you modify this program, or any covered work, by linking or combining it
+with the Claude Agent SDK or Claude Code (or a modified version of either),
+containing parts covered by the terms of Anthropic's licence for them, the
+licensors of this program grant you additional permission to convey the
+resulting work. Corresponding Source for a non-source form of such a
+combination shall not include the source code for the parts of the Claude
+Agent SDK or Claude Code used, and those parts remain under Anthropic's terms.

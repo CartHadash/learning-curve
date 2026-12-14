@@ -1,0 +1,718 @@
+/*
+ * How every visual looks: the app's own colours (a test keeps them equal to tokens.css), type and
+ * spacing. Dark follows the app's choice of look, which the frame inherits.
+ */
+/* The app's text font on first open. One file per script holds every weight. */
+@font-face {
+  font-family: 'Golos Text Variable';
+  font-weight: 400 900;
+  src: url('lc-demo://kit/text-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Golos Text Variable';
+  font-weight: 400 900;
+  src: url('lc-demo://kit/text-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+/* A serif the learner can pick for text ("Your look" in Settings). */
+@font-face {
+  font-family: 'Literata Variable';
+  font-weight: 200 900;
+  src: url('lc-demo://kit/serif-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Literata Variable';
+  font-weight: 200 900;
+  src: url('lc-demo://kit/serif-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 400;
+  src: url('lc-demo://kit/sans-latin-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 400;
+  src: url('lc-demo://kit/sans-cyrillic-400.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 500;
+  src: url('lc-demo://kit/sans-latin-500.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 500;
+  src: url('lc-demo://kit/sans-cyrillic-500.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 600;
+  src: url('lc-demo://kit/sans-latin-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 600;
+  src: url('lc-demo://kit/sans-cyrillic-600.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 400;
+  src: url('lc-demo://kit/mono-latin-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 400;
+  src: url('lc-demo://kit/mono-cyrillic-400.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 600;
+  src: url('lc-demo://kit/mono-latin-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 600;
+  src: url('lc-demo://kit/mono-cyrillic-600.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+
+:root {
+  --font: 'Golos Text Variable', 'IBM Plex Sans', -apple-system, system-ui, sans-serif;
+  /* The app's press and release springs (a test keeps them equal to tokens.css). */
+  /* prettier-ignore */
+  --spring-press: linear(0, 0.031, 0.108, 0.213, 0.331, 0.452, 0.567, 0.673, 0.764, 0.842, 0.904, 0.954, 0.99, 1.016, 1.033, 1.043, 1.048, 1.048, 1.046, 1.041, 1.036, 1.03, 1.024, 1.019, 1.014, 1.01, 1.006, 1.004, 1.001, 1, 0.999, 0.998, 0.998, 0.998, 0.998, 0.998, 0.998, 0.998, 0.999, 0.999, 1);
+  --dur-press: 430ms;
+  /* prettier-ignore */
+  --spring-release: linear(0, 0.046, 0.162, 0.319, 0.492, 0.662, 0.815, 0.942, 1.039, 1.106, 1.146, 1.162, 1.16, 1.144, 1.12, 1.092, 1.064, 1.038, 1.016, 0.998, 0.986, 0.978, 0.974, 0.974, 0.975, 0.979, 0.983, 0.988, 0.992, 0.996, 0.999, 1.002, 1.003, 1.004, 1.004, 1.004, 1.004, 1.003, 1.002, 1.001, 1);
+  --dur-release: 640ms;
+  /* The slider's glide, as in the app. */
+  --dur-glide-fine: 70ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* look:start */
+  /* Written by `npm run look` (src/shared/look.ts). Do not edit by hand. */
+  --look-h1: 293;
+  --look-h2: 293;
+  --look-k: 0;
+  --look-c1: calc(0.012 + 0.06 * var(--look-k));
+  --look-c2: calc(0.016 + 0.085 * var(--look-k));
+  --g1: oklch(0.962 var(--look-c1) var(--look-h1));
+  --g2: oklch(0.928 var(--look-c2) var(--look-h2));
+  --bg: color-mix(in oklch, var(--g1), var(--g2));
+  --panel: oklch(0.982 calc(var(--look-c1) * 0.35) var(--look-h1));
+  --field: oklch(0.995 0.004 var(--look-h1));
+  --line: oklch(0.3 0.05 var(--look-h1) / 0.16);
+  --line-strong: oklch(0.3 0.05 var(--look-h1) / 0.3);
+  --text: oklch(0.26 0.06 var(--look-h1));
+  --muted: oklch(0.455 0.04 var(--look-h1));
+  --accent: oklch(0.38 0.1 var(--look-h1));
+  --accent-ink: oklch(0.97 0.012 var(--look-h1));
+  --accent-soft: oklch(0.38 0.1 var(--look-h1) / 0.1);
+  --success: oklch(0.435 0.13 150);
+  --success-soft: oklch(0.435 0.13 150 / 0.1);
+  --danger: oklch(0.47 0.19 27);
+  --danger-soft: oklch(0.47 0.19 27 / 0.08);
+  /* look:end */
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* look-dark:start */
+    /* Written by `npm run look` (src/shared/look.ts). Do not edit by hand. */
+    --g1: oklch(0.225 calc(var(--look-c1) * 0.9) var(--look-h1));
+    --g2: oklch(0.165 var(--look-c2) var(--look-h2));
+    --bg: color-mix(in oklch, var(--g1), var(--g2));
+    --panel: oklch(0.26 calc(var(--look-c1) * 0.75) var(--look-h1));
+    --field: oklch(0.285 calc(var(--look-c1) * 0.6) var(--look-h1));
+    --line: oklch(1 0 0 / 0.13);
+    --line-strong: oklch(1 0 0 / 0.26);
+    --text: oklch(0.95 0.012 var(--look-h1));
+    --muted: oklch(0.74 0.03 var(--look-h1));
+    --accent: oklch(0.9 0.05 var(--look-h1));
+    --accent-ink: oklch(0.2 0.04 var(--look-h1));
+    --accent-soft: oklch(0.9 0.05 var(--look-h1) / 0.09);
+    --success: oklch(0.8 0.16 150);
+    --success-soft: oklch(0.8 0.16 150 / 0.13);
+    --danger: oklch(0.76 0.15 27);
+    --danger-soft: oklch(0.76 0.15 27 / 0.12);
+    /* look-dark:end */
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--panel);
+  color: var(--text);
+  font: 15px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+code,
+output,
+.lc-where,
+.lc-readout dd {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lc {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+/* ---------- Steps ---------- */
+.lc-bar,
+.lc-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lc-bar > .lc-quiet,
+.lc-controls > .lc-quiet {
+  margin-left: auto;
+}
+.lc-where {
+  margin-left: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lc-say {
+  margin: 0;
+  max-width: 62ch;
+  /* Two lines, so the picture below stays put from step to step. */
+  min-height: 3em;
+}
+/* The app's buttons: they squash while pressed and spring back when let go. */
+.lc-btn {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: 600 14px/1.2 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: scale var(--dur-release) var(--spring-release);
+}
+.lc-btn:active:not(:disabled) {
+  scale: 0.95 0.88;
+  transition: scale var(--dur-press) var(--spring-press);
+}
+.lc-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.lc-btn:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: default;
+}
+.lc-strong:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.lc-strong:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.1);
+}
+.lc-quiet {
+  border-color: transparent;
+  color: var(--muted);
+}
+
+/* ---------- Controls ---------- */
+.lc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+}
+/* The name and value over the track, so several sliders line up whatever their names. Two and
+   Reset fit on one row of a lesson. */
+.lc-slider {
+  display: grid;
+  flex: 0 1 236px;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 4px 12px;
+}
+/* A pebble: the app's round dot, in the colour `--dot` or the text's. */
+.lc-pebble {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot, currentColor);
+}
+/* A key: the app's small capital label. */
+.lc-key {
+  margin: 0;
+  font: 600 11px/1.4 var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* Sand, the app's fill: grains in the box's own text colour. core.js paints the tiles. */
+.lc-sand {
+  background-color: currentColor;
+  mask-image: var(--sand-2);
+  mask-size: 160px 160px;
+}
+/* The track, as the app's slider (base.css): a thin line, ink up to the handle, and a round
+   handle that glides to its place. Plain, with no sand (his note, 2026-12-11). */
+.lc-track {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 30px;
+  container-type: inline-size;
+}
+.lc-rail {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  left: 11px;
+  height: 4px;
+  translate: 0 -50%;
+  border-radius: 2px;
+  background: var(--line-strong);
+  overflow: hidden;
+  pointer-events: none;
+}
+.lc-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left center;
+  scale: var(--p, 0) 1;
+  transition: scale var(--dur-glide-fine) var(--ease-out);
+}
+.lc-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+.lc-track input::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  appearance: none;
+}
+.lc-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border: 3px solid var(--accent-ink);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  translate: calc((100cqw - 22px) * var(--p, 0)) 0;
+  transition:
+    translate var(--dur-glide-fine) var(--ease-out),
+    scale var(--dur-release) var(--spring-release);
+  pointer-events: none;
+}
+.lc-track:has(input:active) .lc-thumb {
+  scale: 1.18;
+  transition:
+    translate var(--dur-glide-fine) var(--ease-out),
+    scale var(--dur-press) var(--spring-press);
+}
+.lc-track input:focus-visible {
+  border-radius: 8px;
+}
+.lc-slider output {
+  font-variant-numeric: tabular-nums;
+}
+.lc-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lc-switch input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lc-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lc-choice legend {
+  float: left;
+  padding: 0;
+}
+.lc-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lc-options input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.lc-options label {
+  padding: 5px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  cursor: pointer;
+  transition: scale var(--dur-release) var(--spring-release);
+}
+.lc-options label:active {
+  scale: 0.95 0.88;
+  transition: scale var(--dur-press) var(--spring-press);
+}
+.lc-options input:checked + label {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.lc-options input:focus-visible + label {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Predict and check ---------- */
+.lc-ask {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.lc-question,
+.lc-verdict {
+  margin: 0;
+  max-width: 62ch;
+}
+.lc-question {
+  font-weight: 500;
+}
+.lc-verdict {
+  min-height: 1.5em;
+  color: var(--muted);
+}
+.lc-verdict[data-kind='right'] {
+  color: var(--success);
+}
+.lc-verdict[data-kind='wrong'] {
+  color: var(--danger);
+}
+.lc-number {
+  width: 9ch;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--field);
+  color: var(--text);
+  font: 15px var(--font-mono);
+}
+
+/* ---------- Grid ---------- */
+.lc-grid {
+  overflow-x: auto;
+  /* Room for a focus ring at the edges, taken back so the cells line up with everything else. */
+  margin: -3px -7px;
+  padding: 3px;
+}
+.lc-grid table {
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.lc-caption {
+  margin: 0 4px 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.lc-grid th {
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.lc-grid td {
+  position: relative;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--field);
+  text-align: center;
+}
+.lc-grid .lc-on {
+  padding: 0 8px;
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.lc-grid .lc-second {
+  border: 2px dashed var(--accent);
+}
+.lc-grid .lc-faint {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+.lc-picking {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lc-picking td {
+  cursor: pointer;
+}
+.lc-picking td:hover {
+  border-color: var(--accent);
+}
+.lc-grid .lc-picked {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.lc-grid .lc-wrong {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- Code ---------- */
+.lc-code {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+.lc-lines {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+  counter-reset: line;
+  list-style: none;
+}
+.lc-lines li {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  padding: 2px 14px 2px 0;
+  counter-increment: line;
+}
+.lc-lines li::before {
+  content: counter(line);
+  flex: none;
+  width: 4.4ch;
+  padding-right: 1.4ch;
+  color: var(--muted);
+  font: 12px/1.8 var(--font-mono);
+  text-align: right;
+}
+.lc-lines code {
+  white-space: pre;
+}
+.lc-lines [aria-current] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.lc-lines [aria-current]::before {
+  content: '▸';
+  color: var(--accent);
+}
+.lc-memory {
+  flex: 0 1 200px;
+  min-width: 130px;
+}
+.lc-label {
+  margin: 0 0 4px;
+  color: var(--muted);
+}
+.lc-memory dl {
+  margin: 0 0 12px;
+  font-family: var(--font-mono);
+}
+.lc-memory dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.lc-memory dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.lc-memory .lc-changed {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.lc-memory pre {
+  margin: 0;
+  min-height: 1.5em;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+}
+
+/* ---------- Nodes and links ---------- */
+.lc-nodes {
+  overflow-x: auto;
+}
+.lc-nodes svg {
+  height: auto;
+  font-family: var(--font);
+}
+.lc-nodes text {
+  fill: var(--text);
+}
+.lc-node rect {
+  fill: var(--field);
+  stroke: var(--line-strong);
+}
+.lc-node .lc-note {
+  fill: var(--muted);
+  font-size: 13px;
+}
+.lc-node-on rect {
+  fill: var(--field);
+  stroke: var(--accent);
+}
+.lc-node-on text {
+  font-weight: 600;
+}
+.lc-node-faint text {
+  fill: var(--muted);
+}
+.lc-link path {
+  stroke: var(--muted);
+}
+.lc-link-on path {
+  stroke: var(--accent);
+}
+/* The page shows through a link's label as a halo, so the line never runs through its letters. */
+.lc-link text {
+  fill: var(--muted);
+  stroke: var(--panel);
+  stroke-width: 5px;
+  paint-order: stroke;
+}
+.lc-link-on text {
+  fill: var(--text);
+}
+#lc-tip path {
+  fill: var(--muted);
+}
+#lc-tip-on path {
+  fill: var(--accent);
+}
+
+/* ---------- Stage ---------- */
+.lc-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px 32px;
+  align-items: start;
+}
+.lc-side {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+.lc-part {
+  min-width: 0;
+}
+.lc-part svg {
+  display: block;
+  max-width: 100%;
+}
+.lc-text {
+  max-width: 62ch;
+}
+.lc-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.lc-readout div {
+  display: flex;
+  gap: 8px;
+}
+.lc-readout dt {
+  color: var(--muted);
+}
+.lc-readout dd {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  /* No squash either. */
+  .lc-btn:active:not(:disabled),
+  .lc-options label:active {
+    scale: none;
+  }
+  .lc-track:has(input:active) .lc-thumb {
+    scale: none;
+  }
+}

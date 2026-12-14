@@ -1,0 +1,184 @@
+/*
+ * The sidebar (fix run B, 2026-12-13). It is not on the screen: a glass card that waits past the
+ * window's left edge and slides out over the page when the pointer reaches that edge (or on ⌘\),
+ * then slides away again. The page under it never shifts. A faint short line at the edge is the
+ * hint that it is there.
+ */
+.rail {
+  position: fixed;
+  inset: 8px auto 8px 8px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 236px;
+  padding: 50px 10px 12px;
+  overflow: hidden;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-sheet);
+  background: var(--glass-side);
+  /* Away, it has no shadow: one would reach back into the window. */
+  transform: translateX(calc(-100% - 16px));
+  transition:
+    transform var(--dur-side-out) ease-in,
+    box-shadow var(--dur-side-out) ease-in;
+}
+
+/* Out, it lies over the page. No transform then, so a lesson's ⋯ menu (position: fixed) is
+   placed in the window and not in the card. */
+.rail[data-out] {
+  box-shadow: var(--shadow-glass);
+  transform: none;
+  transition:
+    transform var(--dur-side-in) var(--ease-out),
+    box-shadow var(--dur-side-in) var(--ease-out);
+}
+
+/* The blur sits on a layer of its own behind the card's contents. On the card itself it would
+   make the card the box that a lesson's ⋯ menu is placed in, and clip it. */
+.rail::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.rail[data-out]::before {
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* The hint: a short line of ink at the window's left edge, level with its middle. It wakes a
+   little when the pointer comes near, and goes while the sidebar is out. */
+.rail-edge {
+  position: fixed;
+  top: 50%;
+  left: 4px;
+  z-index: 19;
+  width: 3px;
+  height: 46px;
+  border-radius: 2px;
+  background: var(--text);
+  opacity: 0.16;
+  translate: 0 -50%;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-hover) ease,
+    scale var(--dur-side-in) var(--ease-out);
+}
+
+.rail-edge[data-near] {
+  opacity: 0.42;
+  scale: 1 1.35;
+}
+
+.rail-edge[data-out] {
+  opacity: 0;
+}
+
+.rail-top {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding-left: 13px;
+}
+
+/* The mark and the name are one button home. */
+.rail-id {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  margin-left: 1px; /* centres the mark over the tab icons below it */
+  padding: 4px 1px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color var(--dur-hover) ease;
+}
+
+.rail-id:hover {
+  background: var(--accent-soft);
+}
+
+.app-mark {
+  flex: none;
+}
+
+.rail-brand {
+  font-family: var(--font-title);
+  font-size: calc(17px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  white-space: nowrap;
+}
+
+.rail-tab {
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease,
+    transform var(--dur-1) ease;
+}
+
+.rail-tab:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.rail-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rail-tab {
+  position: relative;
+  gap: 12px;
+  width: 100%;
+  height: 34px;
+  padding: 0 0 0 19px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.rail-tab[aria-current='page'] {
+  background: var(--sheet);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.rail-icon {
+  flex: none;
+}
+
+.rail-label {
+  font-size: 13.5px;
+}
+
+.rail-count {
+  position: absolute;
+  top: 4px;
+  left: 31px;
+  min-width: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.rail .side-sessions {
+  min-width: 190px;
+}

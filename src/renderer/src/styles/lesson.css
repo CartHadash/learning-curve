@@ -1,0 +1,2839 @@
+/* Lesson screen: reading column, check card, turn status and the plan view. */
+
+.content.wide {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+/* His text size (lesson ⋯ menu): every size in the lesson is scaled by --ls, and the column
+   widens with it, never past the window. Small is the original 15 px / 860 px. */
+.lesson[data-size='medium'] {
+  --ls: 1.1333;
+  --lesson-column: 820px;
+}
+.lesson[data-size='large'] {
+  --ls: 1.2667;
+  --lesson-column: 960px;
+}
+
+.text-size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+/* The same choice on its own in Settings: no divider under it. */
+.language-choice {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+.text-size-option {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.text-size-option[data-selected='true'] {
+  border-color: var(--line-strong);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.text-size-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A fenced code block is one block; only inline code gets the small chip. */
+.md pre {
+  margin: 0 0 0.7em;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  line-height: 1.5;
+}
+.md pre code {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  font-size: 0.86em;
+}
+
+/* Its copy button: faint in the top right corner until the block is hovered or the button focused. */
+.md-code {
+  position: relative;
+}
+.md-code pre {
+  padding-right: 40px;
+}
+.md-code-copy.icon-button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  opacity: 0.35;
+}
+/* The shared button transitions, plus the fade (same weight as the shared rule, so press still wins). */
+html .md-code-copy.icon-button {
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    filter var(--dur-1) var(--ease),
+    scale var(--dur-release) var(--spring-release),
+    opacity var(--dur-1) var(--ease);
+}
+.md-code:hover .md-code-copy,
+.md-code-copy:focus-visible,
+.md-code-copy[data-copied] {
+  opacity: 1;
+}
+.md-code-copy.icon-button[data-copied] {
+  color: var(--success);
+}
+
+/* Tables (remark-gfm): plain rows, a hairline under the head; a wide one scrolls sideways. */
+.md table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 0.9em;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.md th,
+.md td {
+  padding: 6px 16px 6px 0;
+  text-align: left;
+  vertical-align: top;
+  color: var(--text);
+}
+.md th {
+  font-weight: 600;
+  border-bottom: 1px solid var(--line-strong, var(--line));
+}
+.md tr + tr td {
+  border-top: 1px solid var(--line);
+}
+
+.loading {
+  font-style: italic;
+}
+
+.lesson {
+  display: block;
+}
+
+.lesson-main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* No line under the bar (run 2, 2026-12-12: he wanted to see it without one). */
+.lesson-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+/* On the step-by-step lesson the header is pinned to the top of the scroll area (.main has 44px
+   of top padding), so the progress bar is always in sight. */
+.lesson-steps .lesson-header {
+  position: sticky;
+  top: -44px;
+  z-index: 4;
+  gap: 0;
+  margin-top: -44px;
+  padding: 44px 0 4px;
+  background: var(--look-ground-top);
+}
+
+.lesson-block {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.lesson-block.recap {
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet-quiet);
+}
+
+.recap-title {
+  font-size: calc(17.5px * var(--ls, 1));
+  font-style: italic;
+}
+
+/* ---------- Teacher prose ---------- */
+
+.md {
+  font-size: calc(15px * var(--ls, 1));
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.md p {
+  margin: 0 0 0.7em;
+}
+
+.md p:last-child,
+.md ul:last-child,
+.md ol:last-child {
+  margin-bottom: 0;
+}
+
+.md ul,
+.md ol {
+  margin: 0 0 0.7em;
+  padding-left: 1.3em;
+}
+
+.md li + li {
+  margin-top: 0.2em;
+}
+
+.md strong {
+  font-weight: 640;
+  color: var(--text);
+}
+
+.md a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+.md code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.8em;
+  background: var(--accent-soft);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.md .katex {
+  font-size: 1.05em;
+}
+
+.md .katex-display {
+  margin: 0.7em 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.md .katex-display .katex {
+  font-size: 1.12em;
+}
+
+/* ---------- Check card ---------- */
+
+.check-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border-radius: var(--radius-sheet);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+}
+
+.check-card.answered {
+  gap: 10px;
+  border-color: var(--line);
+}
+
+/* Small-caps tags: what the card is, and once answered, how it went. */
+.check-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-height: 22px;
+}
+
+.tag {
+  font-family: var(--font-key);
+  font-size: calc(10.5px * var(--ls, 1));
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1;
+  padding: 4px 0;
+}
+
+.tag[data-kind='predict'] {
+  color: var(--accent);
+}
+
+.tag[data-tone] {
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.tag[data-tone='good'] {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.tag[data-tone='bad'] {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.tag[data-tone='quiet'] {
+  color: var(--muted);
+  background: var(--accent-soft);
+}
+
+.check-prompt .md {
+  font-size: calc(15px * var(--ls, 1));
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.check-card.answered .check-prompt .md {
+  font-weight: 560;
+  font-size: calc(15px * var(--ls, 1));
+}
+
+/* One option per row, full width. */
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: transparent;
+  cursor: pointer;
+  font-size: calc(14.5px * var(--ls, 1));
+  transition:
+    border-color var(--dur-1) var(--ease),
+    background-color var(--dur-2) var(--ease);
+}
+
+label.option:hover {
+  border-color: var(--line-strong);
+}
+
+/* His pick: the whole row turns to ink (new look, batch 5). */
+.option[data-selected='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.option:has(input:disabled) {
+  cursor: default;
+}
+
+/* His pick's words take the row's light colour (a reply's own colour would vanish on the ink). */
+.option[data-selected='true'] .md,
+.option[data-selected='true'] .md :is(code, a, strong, em) {
+  color: inherit;
+}
+
+.option[data-selected='true'] .md code {
+  background: color-mix(in oklab, var(--accent-ink) 16%, transparent);
+}
+
+/* The option's letter, on a round of ink. */
+.option-letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: calc(10.5px * var(--ls, 1));
+  font-family: var(--font-key);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.option[data-selected='true'] .option-letter {
+  background: var(--accent-ink);
+  color: var(--accent);
+}
+
+/* Answered options: every option stays, with his pick and the right answer marked. */
+.answered-options .option {
+  cursor: default;
+  min-height: 34px;
+  font-size: calc(14px * var(--ls, 1));
+  color: var(--text-2);
+}
+
+.option-mark {
+  flex: none;
+  width: 18px;
+  font-size: calc(15px * var(--ls, 1));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.option-note {
+  margin-left: auto;
+  font-size: calc(10.5px * var(--ls, 1));
+  font-family: var(--font-key);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.option[data-mark='right'] {
+  border-color: transparent;
+  background: var(--success-soft);
+  color: var(--text);
+}
+
+.option[data-mark='right'] .option-mark {
+  color: var(--success);
+}
+
+.option[data-mark='wrong'] {
+  border-color: transparent;
+  background: var(--danger-soft);
+}
+
+.option[data-mark='wrong'] .option-mark {
+  color: var(--danger);
+}
+
+.option[data-mark='picked'] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--field);
+  font-size: calc(13px * var(--ls, 1));
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+/* A chosen answer on a question card: filled with ink, so several can be read at a glance. */
+.chip[aria-pressed='true'] {
+  border-color: var(--dot);
+  background: var(--dot-soft);
+  color: var(--text);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: 2px;
+}
+
+.text-answer,
+.thinking {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font-size: calc(14.5px * var(--ls, 1));
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.thinking {
+  resize: none;
+}
+
+.thinking-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: calc(13px * var(--ls, 1));
+  color: var(--muted);
+}
+
+/* "Your thinking": folded away until he wants it. */
+.thinking-more {
+  display: flex;
+  flex-direction: column;
+}
+
+.thinking-more summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  cursor: pointer;
+  font-size: calc(10.5px * var(--ls, 1));
+  font-family: var(--font-key);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  color: var(--muted);
+  list-style: none;
+}
+
+.thinking-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.thinking-more summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.thinking-more[open] summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+.thinking-more summary:hover {
+  color: var(--text);
+}
+
+.thinking-more[open] > .thinking-field {
+  margin-top: 10px;
+}
+
+/* Confidence: a bar from 0 to 100%, empty until he touches it. */
+.confidence {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.confidence-range:disabled {
+  cursor: default;
+}
+
+/* Unset: a hollow handle on an empty line, so the bar reads as "not answered" rather than 50%. */
+.confidence:not([data-set]) .slider-thumb {
+  border: 2px solid var(--line-strong);
+  background: var(--sheet);
+  box-shadow: none;
+}
+
+.confidence-value {
+  min-width: 4.2em;
+  font-size: calc(13px * var(--ls, 1));
+  color: var(--muted);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+}
+
+.confidence[data-set] .confidence-value {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: calc(12.5px * var(--ls, 1));
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--text);
+}
+
+/* On an answered card: the confidence he gave, as a thin filled line. */
+.confidence-shown {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.confidence-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+
+.confidence-track > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--accent);
+}
+
+.check-card.answered[data-verdict='correct'] .confidence-track > span {
+  background: var(--success);
+}
+
+.check-card.answered[data-verdict='incorrect'] .confidence-track > span {
+  background: var(--danger);
+}
+
+.check-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.answer-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: calc(14.5px * var(--ls, 1));
+}
+
+.answer-thinking {
+  margin: 0;
+  font-size: calc(13px * var(--ls, 1));
+  color: var(--text-2);
+}
+
+.explanation {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+/* Words the tutor streams in fade in and rise 4 px (motion design 2026-12-03). The design also
+   had them come out of a slight blur, but with a word every few milliseconds about 120 spans
+   blur at once and the stream dropped to 40 fps on a fresh page, so the blur is left out. */
+/* inline-block so the rise applies (inline boxes ignore transform); the spaces stay outside
+   the spans, so lines still wrap between words as before. */
+.w-new {
+  display: inline-block;
+  animation: word-in var(--dur-word) cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+}
+
+/* Maths, code and links that stream in arrive whole, so they fade in as one block. */
+.b-new {
+  animation: fade-in var(--dur-word) var(--ease-out) backwards;
+}
+
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Text that arrives whole (a check's explanation, a practice problem, the summary sheet) rises
+   and fades in as one block instead. Not a check's question: the card swaps it for a new one
+   when he answers, and the question he just read would rise in again. */
+.explanation,
+.problem-card > .check-prompt,
+.summary-body {
+  animation:
+    rise-in var(--dur-settle) var(--spring-settle),
+    fade-in var(--dur-2) var(--ease);
+}
+
+/* A check answered before the lesson opened shows its mark and explanation still: they draw in
+   only when he answers on screen. */
+[data-still] .drawn-check,
+[data-still] .drawn-check path,
+[data-still] .explanation {
+  animation: none;
+}
+
+.explanation .md {
+  font-size: calc(14.5px * var(--ls, 1));
+}
+
+/* ---------- Turn status ---------- */
+
+.turn-running {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: calc(13.5px * var(--ls, 1));
+  font-style: italic;
+}
+
+.pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: rotate(8deg);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+
+.turn-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* ---------- Message box ---------- */
+
+/* His own messages: a quiet box labelled "You", with a line all round and no stripe at the side. */
+.learner-message p {
+  margin: 0;
+  padding: 7px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--panel);
+  font-size: calc(14.5px * var(--ls, 1));
+  white-space: pre-wrap;
+}
+
+.learner-message p::before {
+  content: var(--learner-label, '');
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--font-key);
+  font-weight: 600;
+  font-size: calc(10.5px * var(--ls, 1));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.composer {
+  /* Pinned to the true bottom of the scroll area (.main has 20px of bottom padding), on the page
+     colour so the lesson scrolls cleanly underneath. */
+  position: sticky;
+  bottom: -20px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 -16px -20px;
+  /* No solid ground above the box: a card scrolling under it was cut by a hard edge that read as
+     a band (fix round 3). The fade below does all of the work. */
+  padding: 0 16px 22px;
+  /* The ground fixed to the window, so the box shows exactly what lies behind it on any look. */
+  background: var(--look-ground) center top / 100vw 100vh no-repeat fixed var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+/* Text scrolling under the box fades out above it instead of meeting an edge. */
+.composer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 56px;
+  background: inherit;
+  /* Eased, so nothing reads as an edge where the fade begins. */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    oklch(0 0 0 / 0.2) 30%,
+    oklch(0 0 0 / 0.6) 65%,
+    black
+  );
+  pointer-events: none;
+}
+
+/* The message box (new look, batch 5; two levels since fix run B): one box holds the words and,
+   under them, a row of tools: Attach and More at the left, the dictation dot and Send at the
+   right. */
+.composer-row {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-box);
+  background: var(--sheet);
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+/* Typing: the line turns to ink on the whole box (the text area shows no ring of its own). */
+.composer-row:has(.composer-input:focus-visible) {
+  border-color: var(--dot);
+  box-shadow: 0 0 0 3px var(--dot-soft);
+}
+
+.composer-input {
+  flex: none;
+  min-height: 40px;
+  max-height: 200px;
+  padding: 8px 10px 6px;
+  border: 0;
+  background: transparent;
+  font-size: calc(14.5px * var(--ls, 1));
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+  outline: none;
+}
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.composer-gap {
+  flex: 1;
+}
+
+.composer-tools .icon-button,
+.composer-tools .composer-send,
+.composer-tools .dictate-dot {
+  width: 34px;
+  height: 34px;
+}
+
+.composer-tools .composer-send {
+  margin-left: 4px;
+}
+
+.composer-tools .btn {
+  min-height: 30px;
+  margin-right: 4px;
+}
+
+/* Send is the arrow alone (run 2, 2026-12-12): a round ink button that wakes when there is
+   something to send. The arrow lifts under the pointer and the button gives under a press. */
+.composer-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--sheet);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease,
+    scale var(--dur-release) var(--spring-release);
+}
+
+.composer-send .glyph {
+  transition: translate var(--dur-release) var(--spring-release);
+}
+
+.composer-send:not(:disabled):hover .glyph {
+  translate: 0 -2px;
+}
+
+.composer-send:not(:disabled):active {
+  scale: 0.9;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease,
+    scale var(--dur-press) var(--spring-press);
+}
+
+.composer-send:disabled {
+  background: color-mix(in oklab, var(--text) 10%, transparent);
+  color: var(--muted);
+  cursor: default;
+}
+
+.composer-send:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-send,
+  .composer-send .glyph {
+    transition: none;
+  }
+}
+
+.composer-notice:empty {
+  display: none;
+}
+
+.composer-queued {
+  font-size: calc(12.5px * var(--ls, 1));
+  font-style: italic;
+}
+
+/* Photos waiting to go with the next message, with a small cross to take them back. */
+.composer-photos {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(12.5px * var(--ls, 1));
+}
+
+/* ---------- Phase dividers, probe card, plan ready ---------- */
+
+.probe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet-quiet);
+}
+
+.probe-title {
+  font-size: calc(17.5px * var(--ls, 1));
+  font-style: italic;
+}
+
+.probe-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.probe-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(13.5px * var(--ls, 1));
+  line-height: 1.45;
+}
+
+.probe-table th,
+.probe-table td {
+  padding: 10px 12px 10px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.probe-table thead th {
+  border-top: none;
+  color: var(--muted);
+  font-weight: 400;
+  font-style: italic;
+}
+
+.probe-table tbody th {
+  font-weight: 500;
+}
+
+.probe-misconceptions ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.plan-ready {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 22px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+}
+
+.plan-ready p {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* ---------- Diagrams ---------- */
+
+.diagram {
+  margin: 4px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.diagram[aria-busy='true'] {
+  min-height: 80px;
+}
+
+.diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-failed {
+  flex-direction: column;
+  gap: 8px;
+  font-size: calc(13px * var(--ls, 1));
+  font-style: italic;
+}
+
+.diagram-failed pre {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font-style: normal;
+  white-space: pre-wrap;
+}
+
+/* ---------- Side questions ---------- */
+
+.selection-ask {
+  position: fixed;
+  z-index: 5;
+  min-height: 36px;
+  padding: 0 14px;
+  border-color: var(--glass-edge);
+  background: var(--glass);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  font-size: calc(13px * var(--ls, 1));
+}
+
+.side-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-left: 24px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--sheet-quiet);
+  font-size: calc(13.5px * var(--ls, 1));
+}
+
+.side-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.side-quote {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.side-close {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: calc(17.5px * var(--ls, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.side-question {
+  margin: 0;
+  font-weight: 500;
+}
+
+.side-answer .md p:first-child {
+  margin-top: 4px;
+}
+
+.side-answer[data-status='error'] {
+  color: var(--warning-text);
+}
+
+.side-waiting {
+  margin: 4px 0 0;
+  font-style: italic;
+}
+
+.side-ask {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.side-input {
+  flex: 1;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font-size: calc(13.5px * var(--ls, 1));
+  resize: none;
+  field-sizing: content;
+}
+
+/* ---------- Demos ---------- */
+
+.demo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet-quiet);
+  /* Below the lesson's top bar when "Your visual is ready" goes to it. */
+  scroll-margin-top: 72px;
+}
+
+.demo-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: calc(14.5px * var(--ls, 1));
+  font-style: italic;
+}
+
+.demo-full-btn {
+  align-self: center;
+  margin: -6px -6px -6px auto;
+}
+
+/* The visual over the whole window: the plan map's glass, as large as the window allows. */
+.lesson-map.visual-full {
+  gap: 10px;
+  width: calc(100vw - 64px);
+  height: calc(100vh - 64px);
+  padding: 14px 16px 16px;
+}
+
+.visual-full-frame {
+  flex: 1;
+  min-height: 0;
+}
+
+.demo-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(12.5px * var(--ls, 1));
+}
+
+.demo-frame {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--diagram-fill);
+}
+
+.demo-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.demo-error p {
+  margin: 0;
+  color: var(--warning-text);
+  font-size: calc(13px * var(--ls, 1));
+}
+
+/* Files attached to a lesson (also on the start screen). */
+.source-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--sheet-quiet);
+  font-size: calc(12.5px * var(--ls, 1));
+}
+
+.source-chip .source-name {
+  max-width: 280px;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* In the Context panel a row shrinks to the panel; the name gives way, the buttons keep size. */
+.context-pop .source-chip {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.context-pop .source-chip .source-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.context-pop .source-chip > :not(.source-name) {
+  flex: none;
+}
+
+.source-chip[data-status='error'] .source-name {
+  color: var(--muted);
+}
+
+.source-remove {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: calc(13.5px * var(--ls, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.source-remove:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.source-add {
+  min-height: 32px;
+  font-size: calc(12.5px * var(--ls, 1));
+}
+
+/* Pages of his library the teacher used, under its message. */
+.page-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+
+.page-card {
+  display: flex;
+  flex-direction: column;
+  width: 112px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--sheet);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: zoom-in;
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+.page-card:hover,
+.page-card:focus-visible {
+  border-color: var(--line-strong);
+}
+
+.page-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+  background: #fff;
+}
+
+.page-card-text {
+  cursor: pointer;
+}
+
+/* A code or text file's card: its type where a page picture would be. */
+.page-card-kind {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklab, var(--line) 35%, var(--sheet));
+  color: var(--muted);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: calc(15px * var(--ls, 1));
+  letter-spacing: 0.04em;
+}
+
+.page-card-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px 7px;
+  font-size: calc(13px * var(--ls, 1));
+  line-height: 1.3;
+}
+
+.page-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: var(--veil);
+}
+
+.page-viewer figure {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 100%;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
+}
+
+.page-viewer img {
+  max-width: min(900px, calc(100vw - 96px));
+  max-height: calc(100vh - 160px);
+  object-fit: contain;
+  background: #fff;
+}
+
+.page-viewer figcaption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-style: italic;
+}
+
+.page-viewer figcaption > span {
+  margin-right: auto;
+}
+
+/* MathLive's maths editor, matched to the other answer boxes. */
+.math-answer {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font-size: calc(17.5px * var(--ls, 1));
+  --caret-color: var(--accent);
+  --selection-background-color: var(--accent-soft);
+  --contains-highlight-background-color: transparent;
+}
+
+.math-answer:focus-within {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.math-answer[read-only] {
+  opacity: 0.7;
+}
+
+/* Under the maths box: matrix, column vector and vector arrow, and the Shift+Enter hint. */
+.math-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.math-shapes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.math-shape {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font-size: calc(12.5px * var(--ls, 1));
+  cursor: pointer;
+  transition:
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.math-shape:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.math-shape-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: calc(12px * var(--ls, 1));
+}
+
+/* The editor's menu toggle is not needed for typed answers. */
+.math-answer::part(menu-toggle) {
+  display: none;
+}
+
+/* Photos of his working, on a check. */
+.photo-attach {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.photo-attach-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.photo-add {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.photo-add[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.photo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-thumb {
+  position: relative;
+}
+
+.photo-thumb img {
+  display: block;
+  width: 120px;
+  height: 120px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  object-fit: cover;
+  background: var(--sheet-quiet);
+}
+
+.photo-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* "Tell me more": the longer explanation folds open under the step (final-version design §6.3). */
+.tell-more {
+  align-self: flex-start;
+  margin: 2px 0 0;
+  font-size: calc(13.5px * var(--ls, 1));
+  color: var(--muted);
+}
+
+.tell-more-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-fold) var(--ease-out);
+}
+
+.tell-more-fold[data-open] {
+  grid-template-rows: 1fr;
+}
+
+.tell-more-fold > div {
+  overflow: hidden;
+}
+
+/* ---------- Lesson top bar (final-version design §6.1) ---------- */
+.lesson-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0 12px;
+}
+
+.lesson-top .lesson-title {
+  flex: 1 1 0;
+  margin: 0;
+  min-width: 22%;
+  overflow: hidden;
+  font-family: var(--font-title);
+  font-size: calc(18px * var(--ls, 1) * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The curve sits in the middle of the bar: the title and the tools share the rest evenly. */
+.lesson-progress {
+  --step-gap: 6px;
+  flex: 0 1 440px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+}
+
+.lesson-tools {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  min-width: max-content;
+}
+
+/* The lesson's plan, drawn in ink as a tree (lesson/CurveArt.tsx; upright since fix run B).
+   One stroke that splits into strands where ideas run side by side and joins where a step needs
+   them. Travelled: solid ink in his own two colours, or the subject's colour when the lesson has
+   one. Open to him: a thin solid line. Ahead: a dotted trace. A step is a ring, thick once done.
+   The one solid dot is him, in the dot colour. The same drawing serves the small tree, its
+   panel and the full-window map. */
+.curve-art {
+  --ink-a: var(--subject, oklch(0.56 0.14 var(--look-h2)));
+  --ink-b: var(--subject, oklch(0.64 0.15 var(--look-h1)));
+  --trace: color-mix(in oklab, var(--text) 30%, transparent);
+  --reach: color-mix(in oklab, var(--text) 52%, transparent);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .curve-art {
+    --ink-a: var(--subject, oklch(0.68 0.13 var(--look-h2)));
+    --ink-b: var(--subject, oklch(0.82 0.12 var(--look-h1)));
+  }
+}
+
+.curve-art svg {
+  display: block;
+  overflow: visible;
+}
+
+.curve-art .ink-a {
+  stop-color: var(--ink-a);
+}
+
+.curve-art .ink-b {
+  stop-color: var(--ink-b);
+}
+
+.strand {
+  fill: none;
+  stroke-width: var(--stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    stroke var(--dur-hover) ease,
+    stroke-width var(--dur-hover) ease,
+    opacity var(--dur-2) ease;
+}
+
+/* Thinner than travelled ink: the way is there, he has not walked it. */
+.strand[data-state='open'] {
+  stroke: var(--reach);
+  stroke-width: calc(var(--stroke) * 0.55);
+}
+
+/* Dots, spaced by the stroke's own width (the path's length is counted as 1). */
+.strand[data-state='ahead'] {
+  stroke: var(--trace);
+  stroke-width: calc(var(--stroke) * 0.62);
+  stroke-dasharray: 0 calc(var(--stroke) * 2.1);
+}
+
+.strand[data-lit]:not([data-state='inked']) {
+  stroke: var(--dot);
+}
+
+.step-ring {
+  fill: var(--curve-ground, transparent);
+  stroke-width: calc(var(--stroke) * 0.5);
+  transition:
+    stroke var(--dur-hover) ease,
+    opacity var(--dur-2) ease,
+    scale var(--dur-release) var(--spring-release);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.step-ring[data-state='done'] {
+  stroke: var(--ink-b);
+  stroke-width: calc(var(--stroke) * 0.85);
+}
+
+.step-ring[data-state='open'] {
+  stroke: var(--reach);
+}
+
+.step-ring[data-state='later'] {
+  stroke: var(--trace);
+}
+
+.step-ring[data-lit] {
+  stroke: var(--dot);
+  scale: 1.35;
+}
+
+/* Him: the one solid dot. Its glow breathes while a step is being taught, and is a little wider
+   with each right answer in the step. */
+.curve-dot {
+  --halo: calc(var(--stroke) * 1.1 + var(--rights, 0) * var(--stroke) * 0.34);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--stroke) * 2.9);
+  height: calc(var(--stroke) * 2.9);
+  margin: calc(var(--stroke) * -1.45) 0 0 calc(var(--stroke) * -1.45);
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow:
+    0 0 0 var(--halo) var(--dot-soft),
+    0 0 calc(var(--halo) * 2.6) color-mix(in oklab, var(--dot) 60%, transparent);
+  transition:
+    translate var(--dur-settle) var(--spring-settle),
+    box-shadow var(--dur-check) var(--ease-out);
+}
+
+.curve-dot::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--halo) * -1.5);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--dot-soft), transparent);
+  animation: dot-breathe 3.8s ease-in-out infinite;
+}
+
+/* Before the lesson has begun, and once it is over, the dot rests. */
+.curve-dot[data-idle]::after {
+  animation: none;
+  opacity: 0.5;
+}
+
+@keyframes dot-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    scale: 0.8;
+  }
+
+  50% {
+    opacity: 1;
+    scale: 1.25;
+  }
+}
+
+/* A step finished: one ring opens out from the dot. A right answer: a smaller one. */
+.curve-flash,
+.curve-ripple {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--dot);
+  border-radius: 50%;
+  opacity: 0;
+  animation: dot-ring var(--dur-note-fade) var(--ease-out);
+}
+
+.curve-ripple {
+  --ring-reach: 2.6;
+  animation-duration: var(--dur-release);
+}
+
+@keyframes dot-ring {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+
+  to {
+    opacity: 0;
+    scale: var(--ring-reach, 4.4);
+  }
+}
+
+/* On the map the ink runs up the branches: each row of the tree starts a little after the one
+   under it (--turn is the row). */
+.curve-art[data-draw] .strand:not([data-state='ahead']) {
+  stroke-dasharray: 1;
+  animation: strand-draw var(--dur-check) var(--ease-out) backwards;
+  animation-delay: calc(var(--turn, 0) * var(--dur-cascade-step) * 5);
+}
+
+.curve-art[data-draw] .strand[data-state='ahead'],
+.curve-art[data-draw] .step-ring {
+  animation: fade-in var(--dur-check) var(--ease-out) backwards;
+  animation-delay: calc(var(--turn, 0) * var(--dur-cascade-step) * 5);
+}
+
+/* Pointing at a step: its branch stays bright and the rest of the tree steps back. */
+.curve-art[data-focus] .strand:not([data-lit]),
+.curve-art[data-focus] .step-ring:not([data-lit]) {
+  opacity: 0.26;
+}
+
+@keyframes strand-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curve-dot,
+  .step-ring,
+  .strand {
+    transition: none;
+  }
+
+  .curve-dot::after {
+    animation: none;
+  }
+
+  .curve-flash,
+  .curve-ripple,
+  .curve-art[data-draw] .strand,
+  .curve-art[data-draw] .step-ring {
+    animation: none;
+  }
+}
+
+/* Review keeps the sand step bar (lesson/StepSegments.tsx): one pale slot per idea, its top cut
+   to a curve, full of sand once answered, and a pebble where he is. The sand is drawn on a
+   canvas laid over the slots. */
+.lesson-progress .segs {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  gap: var(--step-gap);
+  height: 40px;
+}
+
+.lesson-progress .seg {
+  flex: 1;
+  min-width: 0;
+  background: color-mix(in oklab, var(--text) 11%, transparent);
+  transition: background-color var(--dur-hover) ease;
+}
+
+.lesson-progress .seg[data-lit] {
+  background: color-mix(in oklab, var(--subject, var(--accent)) 24%, transparent);
+}
+
+.sand-curve {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.seg-here {
+  --dot: var(--subject, var(--accent));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  pointer-events: none;
+  transition: translate var(--dur-settle) var(--spring-settle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg-here {
+    transition: none;
+  }
+}
+
+/* The line under Review's step bar says where he is. */
+.lesson-caption {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-option);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: calc(12.5px * var(--ls, 1));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+.lesson-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: calc(12.5px * var(--ls, 1));
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+.lesson-top-btn:hover,
+.lesson-top-btn[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* ---------- One step at a time (final-version design §6.1) ---------- */
+.lesson-column {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  /* The reading column grows with his text size (Small 660, Medium 820, Large 960 px). */
+  width: min(var(--lesson-column, 660px), 100%);
+  margin: 0 auto;
+}
+
+.past-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.past-step-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-option);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: calc(13.5px * var(--ls, 1));
+  text-align: left;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+.past-step-line:hover,
+.past-step-line[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--text-2);
+}
+
+.past-tick {
+  width: 10px;
+  color: var(--faint);
+  font-size: calc(12px * var(--ls, 1));
+}
+
+.past-tick[data-done] {
+  color: var(--success);
+}
+
+.past-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 8px 0 16px 30px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+  animation:
+    page-in var(--dur-settle) var(--spring-settle),
+    fade-in var(--dur-fold) var(--ease-out);
+}
+
+.lesson-step {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  animation:
+    page-in var(--dur-settle) var(--spring-settle),
+    fade-in var(--dur-step) var(--ease-out);
+}
+
+.step-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: calc(26px * var(--ls, 1) * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  line-height: 1.2;
+  letter-spacing: var(--font-title-tracking);
+}
+
+.next-step {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The message box lines up with the reading column. */
+.lesson-steps .composer {
+  width: min(calc(var(--lesson-column, 660px) + 32px), calc(100% + 32px));
+  /* Centred on the column when there is room; on a narrow window it overhangs 16px each side. */
+  margin-left: max(-16px, calc((100% - var(--lesson-column, 660px) - 32px) / 2));
+  margin-right: max(-16px, calc((100% - var(--lesson-column, 660px) - 32px) / 2));
+  border-top: 0;
+}
+
+/* Restored: still used by Practice, the paper screens and the lesson files panel. */
+.lesson-header-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+}
+
+.lesson-title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-title);
+  font-size: calc(26px * var(--ls, 1) * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  line-height: 1.2;
+  letter-spacing: var(--font-title-tracking);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phase-label {
+  flex: none;
+  font-size: calc(10.5px * var(--ls, 1));
+  font-family: var(--font-key);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.plan-ready-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.source-graph {
+  padding: 0 6px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: calc(10.5px * var(--ls, 1));
+  font-family: var(--font-key);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.source-graph:hover {
+  color: var(--text);
+}
+
+.source-graph-note {
+  font-size: calc(12.5px * var(--ls, 1));
+  padding: 0 6px;
+}
+
+/* The memory ring in the lesson's top bar (study tools design §3). */
+.memory-ring {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.memory-track,
+.memory-fill {
+  fill: none;
+  stroke-width: 2.2;
+}
+
+.memory-track {
+  stroke: var(--line);
+}
+
+.memory-fill {
+  stroke: var(--muted);
+  stroke-linecap: round;
+}
+
+/* A lesson's summary sheet (study tools design §6): a page over the lesson, printable on its own. */
+.summary-backdrop {
+  place-items: start center;
+  overflow-y: auto;
+  padding: 6vh 16px;
+}
+
+.summary-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(760px, 100%);
+  padding: 22px 28px 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  color: var(--text);
+}
+
+.summary-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.summary-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  color: var(--text-2);
+}
+
+.lesson-menu-action {
+  justify-self: start;
+}
+
+/* Save as PDF prints only the open sheet, in black on white. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .summary-sheet,
+  .summary-sheet * {
+    visibility: visible;
+  }
+
+  .summary-backdrop {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .summary-sheet {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    border: 0;
+    background: #fff;
+    color: #000;
+  }
+
+  .summary-actions,
+  .summary-note {
+    display: none;
+  }
+}
+
+/* ---------- The sitting time (study/*.tsx; run 3 of the new build, look from fix run B) ----------
+   The minutes, and beside them a glass of colour: what is left above, what has passed below. */
+.sitting {
+  position: relative;
+  display: inline-flex;
+}
+
+.sitting-btn {
+  gap: 8px;
+  padding: 0 6px 0 10px;
+  color: var(--text);
+}
+
+/* The canvas reads its two colours from here: `color` above, `caret-color` below. */
+.time-glass {
+  flex: none;
+  width: 22px;
+  height: 32px;
+  color: var(--dot);
+  caret-color: oklch(0.56 0.14 var(--look-h2));
+}
+
+@media (prefers-color-scheme: dark) {
+  .time-glass {
+    caret-color: oklch(0.68 0.13 var(--look-h2));
+  }
+}
+
+/* Time is up: the glass tips once to each side, then rests. */
+.sitting[data-over] .time-glass {
+  transform-origin: 50% 60%;
+  animation: glass-tip var(--dur-settle) var(--ease-out) 2;
+}
+
+.sitting[data-over] .sitting-left {
+  color: var(--dot);
+}
+
+@keyframes glass-tip {
+  25% {
+    transform: rotate(-9deg);
+  }
+
+  75% {
+    transform: rotate(9deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sitting[data-over] .time-glass {
+    animation: none;
+  }
+}
+
+.popover.sitting-pop {
+  display: grid;
+  gap: 14px;
+  width: 300px;
+  padding: 16px 18px 18px;
+}
+
+.sitting-left {
+  font-family: var(--font-mono);
+  font-size: calc(12px * var(--ls, 1));
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.sitting-pop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.sitting-set {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sitting-slider {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sitting-slider .slider {
+  width: 100%;
+}
+
+/* The marks sit under the handle's centre: the line is a handle shorter than the box. */
+.sitting-marks {
+  position: relative;
+  height: 12px;
+  margin: 0 11px;
+}
+
+.sitting-marks i {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-style: normal;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sitting-usual {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dot);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.sitting-usual:hover {
+  text-decoration: underline;
+}
+
+.sitting-setting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  /* A fixed width: the row sizes this cell to its content, so a share of it would collapse. */
+  flex: none;
+  width: 320px;
+}
+
+.sitting-setting .sitting-slider {
+  flex: 1;
+}
+
+/* ---------- The lesson with one focus (fix run B, 2026-12-13) ----------
+   The lesson's name on top, Context and the time at the top right, the plan as a small ink tree
+   at the left, and one centred column that ends in the message box. */
+
+/* The lesson has the whole width of the window; the column stays in its middle. */
+.content.wide:has(.lesson-focus) {
+  max-width: none;
+  min-height: 100%;
+}
+
+/* The lesson fills the window's height, so the message box always sits at its bottom, however
+   short the step above it is. */
+.lesson-focus,
+.lesson-focus .lesson-main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.lesson-focus {
+  /* What the tree keeps for itself at each side, so the column never runs under it. */
+  --tree-room: 150px;
+}
+
+.lesson-focus .lesson-header {
+  margin: -44px -22px 0;
+  padding: 44px 0 6px;
+}
+
+.lesson-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  gap: 16px;
+  min-height: 40px;
+  padding: 0;
+}
+
+.lesson-bar .lesson-title {
+  grid-column: 2;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: calc(16px * var(--ls, 1) * var(--font-title-scale));
+  font-weight: 500;
+  text-align: center;
+}
+
+.lesson-bar .lesson-tools {
+  grid-column: 3;
+  justify-self: end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lesson-bar .lesson-top-btn {
+  justify-content: center;
+  height: 40px;
+  min-width: 36px;
+  cursor: pointer;
+}
+
+.lesson-top-btn:not(:disabled):active {
+  scale: 0.96;
+}
+
+.lesson-top-btn:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: -2px;
+}
+
+.lesson-focus .lesson-column {
+  flex: 1 0 auto;
+  width: min(var(--lesson-column, 660px), 100% - 2 * var(--tree-room));
+}
+
+.lesson-focus .composer {
+  width: min(var(--lesson-column, 660px) + 32px, 100% - 2 * var(--tree-room) + 32px);
+  margin: 0 auto -20px;
+}
+
+/* The plan as a tree: points and strands, no names. It stands at the left of the window, level
+   with its middle, and a press on it opens the map. */
+.lesson-tree {
+  /* Fixed to the window, level with its middle (fix round 3). Placed inside the sticky header,
+     it moved by the header's 44px whenever the header began to stick, so the tree jumped when the
+     plan arrived and the lesson grew long enough to scroll. Left stays where the header begins. */
+  position: fixed;
+  top: 50vh;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  translate: 0 -50%;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) ease,
+    opacity var(--dur-hover) ease,
+    scale var(--dur-hover) ease;
+}
+
+.lesson-tree .curve-art {
+  top: 10px;
+  left: 14px;
+}
+
+@media (hover: hover) {
+  .lesson-tree:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.lesson-tree:active {
+  scale: 0.98;
+}
+
+.lesson-tree:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: 2px;
+}
+
+/* The map has taken its place. */
+.lesson-tree[aria-expanded='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- The lesson map (lesson/LessonMap.tsx; fix run B) ----------
+   The whole plan, large, with every step named. It covers most of the window, and the lesson
+   around it goes a little dim. The sizes are the ones LessonMap.tsx lays the tree out for. */
+.map-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: var(--veil-soft);
+  animation: fade-in var(--dur-pop-in) var(--ease-out);
+}
+
+.lesson-map {
+  --curve-ground: var(--panel);
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 86vw);
+  height: min(880px, 86vh, 100vh - 96px);
+  padding: 14px 16px 22px 24px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 26px;
+  background: var(--glass);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  color: var(--text);
+  animation: pop-in var(--dur-pop) var(--spring-pop);
+}
+
+.map-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.map-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+@media (hover: hover) {
+  .map-btn:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+}
+
+.map-btn:active {
+  scale: 0.96;
+}
+
+.map-btn:focus-visible,
+.map-point:focus-visible,
+.map-go:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: 2px;
+}
+
+/* The drawing sits in the middle when there is room, and scrolls when there is not. */
+.map-scroll {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.map-art {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+
+/* A hair from each named point to its name. */
+.map-leads {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.map-leads path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+  transition: stroke var(--dur-hover) ease;
+  animation: fade-in var(--dur-pour) var(--ease-out) backwards;
+}
+
+.map-leads path[data-on] {
+  stroke: color-mix(in oklab, var(--dot) 70%, transparent);
+}
+
+.map-steps {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A point of the tree: the ring is drawn by the tree itself, this is what takes the press. */
+.map-point {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The step he picked wears a fine ring in the dot colour. */
+.map-point::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1.5px solid var(--dot);
+  border-radius: 50%;
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity var(--dur-hover) ease,
+    scale var(--dur-release) var(--spring-release);
+}
+
+.map-point[aria-pressed='true']::after {
+  opacity: 0.85;
+  scale: 1;
+}
+
+.map-name {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 6px 8px;
+  color: var(--text-2);
+  font-size: 16.5px;
+  line-height: var(--map-line, 23px);
+  text-wrap: pretty;
+  animation: fade-in var(--dur-pour) var(--ease-out) backwards;
+}
+
+.map-name-n {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.map-step[data-state='later'] .map-name {
+  color: var(--muted);
+}
+
+.map-step[data-on] .map-name-title,
+.map-step[data-state='current'] .map-name-title {
+  color: var(--text);
+}
+
+.map-step[data-state='current'] .map-name-title {
+  font-weight: 600;
+}
+
+.map-step-visual {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--muted);
+  vertical-align: -2px;
+}
+
+.map-waits,
+.map-go {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.map-waits {
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+/* What can be done with the step he picked: one small ink button. */
+.map-go {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--dot);
+  color: oklch(0.99 0.01 var(--look-h1));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    filter var(--dur-hover) ease,
+    scale var(--dur-hover) ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-go {
+    color: oklch(0.16 0.03 var(--look-h1));
+  }
+}
+
+@media (hover: hover) {
+  .map-go:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+
+.map-go:active:not(:disabled) {
+  scale: 0.96;
+}
+
+.map-go:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-veil,
+  .lesson-map,
+  .map-name,
+  .map-leads path {
+    animation: none;
+  }
+
+  .lesson-tree,
+  .map-point::after,
+  .map-go {
+    transition: none;
+  }
+}
+
+/* ---------- Context and More (fix run B) ---------- */
+
+/* A popup's small heading. */
+.pop-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.popover.context-pop {
+  display: grid;
+  /* One column no wider than the panel: a long file name must not stretch it (fix round 3). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 380px;
+  max-width: calc(100vw - 16px);
+  padding: 14px 16px 16px;
+}
+
+.context-memory {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Context's own section about the lesson: the summary sheet and its topic tags. */
+.context-lesson {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* Context's section on his Claude plan: one line per limit. */
+.context-plan {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.context-plan dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.context-plan dl > div {
+  display: flex;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.context-plan dt {
+  min-width: 64px;
+  color: var(--muted);
+}
+
+.context-plan dd {
+  margin: 0;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.popover.more-pop {
+  display: grid;
+  gap: 12px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 12px 14px 14px;
+}
+
+/* A finished lesson can go on (fix round 2026-12-13): one quiet line, three choices, pinned at
+   the bottom of the window in the message box's place (it shares the box's `.composer` rules). */
+.lesson-continue {
+  gap: 10px;
+}
+
+/* The ideas a finished lesson added: the note's line, then each idea as a quiet chip. */
+.lesson-ideas {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.lesson-ideas-line {
+  margin: 0;
+}
+
+.lesson-ideas-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-idea {
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-hover);
+}
+
+.lesson-idea:hover {
+  border-color: var(--accent-line);
+}
+
+.lesson-idea:focus-visible {
+  outline: 2px solid var(--dot);
+  outline-offset: 1px;
+}
+
+.lesson-continue-title {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-key);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lesson-continue-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lesson-continue-own {
+  display: flex;
+  flex: 1 1 240px;
+  gap: 8px;
+}
+
+.lesson-continue-own input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: transparent;
+  transition: border-color var(--dur-hover);
+}
+
+.lesson-continue-own input:focus-visible {
+  border-color: var(--accent-line);
+}
+
+/* A tutor reply he can mark as wrong (mistake log 2026-12-14): a small flag in the right margin,
+   level with the reply's first line, shown while the reply is hovered or the flag focused; a
+   marked reply keeps its flag lit. */
+.lesson-block:has(> .reply-flag) {
+  position: relative;
+}
+.reply-flag.icon-button {
+  position: absolute;
+  top: 0;
+  right: -40px;
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+}
+html .reply-flag.icon-button {
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    filter var(--dur-1) var(--ease),
+    scale var(--dur-release) var(--spring-release),
+    opacity var(--dur-1) var(--ease);
+}
+.lesson-block:hover > .reply-flag,
+.reply-flag:focus-visible,
+.reply-flag[data-on] {
+  opacity: 1;
+}
+.reply-flag.icon-button[data-on] {
+  color: var(--danger);
+}
+.reply-flag-note {
+  display: flex;
+}

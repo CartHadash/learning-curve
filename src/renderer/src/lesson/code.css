@@ -1,0 +1,191 @@
+/* The code editor in code checks (design 2026-12-02). */
+.code-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.code-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.code-language select {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(13px * var(--ls, 1));
+}
+
+.code-hint {
+  margin-left: auto;
+  font-size: calc(12px * var(--ls, 1));
+}
+
+.code-editor {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-option);
+}
+
+.code-editor .cm-editor {
+  min-height: 140px;
+  max-height: 460px;
+}
+
+.code-editor .cm-scroller {
+  min-height: 140px;
+}
+
+.code-editor-loading {
+  min-height: 140px;
+  background: var(--field);
+}
+
+.code-output {
+  padding: 8px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--sheet-quiet);
+}
+
+.code-output[data-ok='false'] {
+  border-color: color-mix(in oklab, var(--danger) 45%, var(--line));
+  background: var(--danger-soft);
+}
+
+.code-output[data-ok='false'] pre {
+  color: var(--danger);
+}
+
+.code-output[data-old] {
+  opacity: 0.6;
+}
+
+.code-output pre {
+  max-height: 280px;
+  margin: 4px 0 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: calc(12.5px * var(--ls, 1));
+  line-height: 1.5;
+  color: var(--text);
+}
+
+/* An answered code check shows what he wrote as one block. */
+.answer-code {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: calc(12.5px * var(--ls, 1));
+  line-height: 1.5;
+}
+
+.answer-code-line .field-label + .md {
+  margin-bottom: 8px;
+}
+
+/* Run tests: each hidden test's result (study tools design §9). */
+.code-tests ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(13px * var(--ls, 1));
+}
+
+.code-tests li[data-ok='true'] span[aria-hidden] {
+  color: var(--success);
+}
+
+.code-tests li[data-ok='false'] span[aria-hidden] {
+  color: var(--danger);
+}
+
+.code-test-why {
+  color: var(--text-2);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.92em;
+}
+
+/* Trace tables (study tools design §10). */
+.trace-code {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--field);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: calc(13px * var(--ls, 1));
+  line-height: 1.55;
+}
+
+.trace-ln {
+  display: inline-block;
+  width: 2.2em;
+  color: var(--faint);
+  user-select: none;
+}
+
+.trace-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: calc(13px * var(--ls, 1));
+}
+
+.trace-table th,
+.trace-table td {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+
+.trace-table th {
+  background: var(--sheet-quiet);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.trace-table td:has(input) {
+  padding: 0;
+}
+
+.trace-table input {
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.trace-table td[data-mark='wrong'] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.trace-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.trace-hint {
+  margin-left: auto;
+  font-size: calc(12px * var(--ls, 1));
+}
+
+.trace-real {
+  margin-top: 6px;
+  opacity: 0.85;
+}

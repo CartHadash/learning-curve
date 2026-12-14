@@ -1,0 +1,355 @@
+{
+  "notes_label": "Ideas to learn",
+  "undo": "Undo",
+  "replaced": "The note's prompt replaced your text. Undo brings it back.",
+  "setup_line": "Tell me what you study",
+  "topics": {
+    "maths": "Maths",
+    "physics": "Physics",
+    "chemistry": "Chemistry",
+    "biology": "Biology",
+    "history": "History",
+    "languages": "Languages",
+    "computing": "Computing",
+    "technology": "Technology",
+    "economics": "Economics",
+    "geography": "Geography",
+    "art": "Art",
+    "music": "Music",
+    "philosophy": "Philosophy"
+  },
+  "own": {
+    "fading_label": "Fading · {{area}}",
+    "fading_label_plain": "Fading",
+    "mistake_label_one": "Mistake · {{count}} time",
+    "mistake_label_other": "Mistake · {{count}} times",
+    "deadline_label": "Due {{day}}",
+    "fading_prompt": "Review {{name}} with me: quiz me first, then go over only what I have forgotten.",
+    "mistake_prompt": "Give me practice on a mistake I keep making ({{label}}): exam-style questions where it would cost marks.",
+    "deadline_prompt": "Help me finish {{title}} by {{day}}: what is left, and in what order should I do it?"
+  },
+  "corner": {
+    "label": "Your week"
+  },
+  "week": {
+    "label": "This week",
+    "today": "Today",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "sessions_one": "{{count}} session",
+    "sessions_other": "{{count}} sessions",
+    "answers_one": "{{count}} answer",
+    "answers_other": "{{count}} answers",
+    "ideas_one": "{{count}} new idea",
+    "ideas_other": "{{count}} new ideas",
+    "total": "{{amount}} · {{sessions}} · {{ideas}}",
+    "day": "{{day}} · {{amount}} · {{sessions}} · {{ideas}}",
+    "day_nothing": "{{day}} · No study",
+    "minutes": "{{m}} min",
+    "hours": "{{h}} h {{m}} min",
+    "hours_even": "{{h}} h",
+    "hour_line": "1 h"
+  },
+  "questions": [
+    {
+      "topic": "maths",
+      "title": "Why can't a quintic be solved by radicals?",
+      "prompt": "Why is there no general formula in radicals for degree-five polynomials when there is one for degree four? Take me from the symmetries of the roots to solvable groups, using one concrete quintic."
+    },
+    {
+      "topic": "maths",
+      "title": "Why is the normal curve everywhere?",
+      "prompt": "Why are sums of many small independent effects normally distributed, whatever each effect looks like? Build the central limit theorem from sums of dice, then show where it fails (heavy tails)."
+    },
+    {
+      "topic": "maths",
+      "title": "Why does the harmonic series diverge?",
+      "prompt": "Why does 1 + 1/2 + 1/3 + … diverge while the sum of 1/n² converges to π²/6? Prove the first by grouping terms, then compare it with the integral test."
+    },
+    {
+      "topic": "maths",
+      "title": "What does a determinant really measure?",
+      "prompt": "What does the determinant of a matrix mean geometrically? Show it as the area scale factor of a linear map, and derive from that why det(AB) = det(A)·det(B)."
+    },
+    {
+      "topic": "maths",
+      "title": "When does a Taylor series lie?",
+      "prompt": "Why is the Taylor series of e^(−1/x²) at 0 zero everywhere while the function is not? Use it to show what an analytic function is, and why the familiar ones are."
+    },
+    {
+      "topic": "physics",
+      "title": "Why does entropy give time a direction?",
+      "prompt": "Why do the laws of motion work just as well backwards, while heat only flows from hot to cold? Build entropy from counting the microstates of a small gas and reach the second law."
+    },
+    {
+      "topic": "physics",
+      "title": "Why did the photoelectric effect need photons?",
+      "prompt": "Which results of the photoelectric effect could the wave theory of light not explain? Go through the stopping-potential experiment and derive Einstein's equation from it."
+    },
+    {
+      "topic": "physics",
+      "title": "Where does Kepler's third law come from?",
+      "prompt": "Why is T² proportional to r³ for every planet around the Sun? Derive it for circular orbits from Newton's law of gravitation, then say what changes for ellipses."
+    },
+    {
+      "topic": "physics",
+      "title": "Why does a moving charge make magnetism?",
+      "prompt": "How is magnetism what electric forces look like from a moving frame of reference? Show it with two parallel currents and length contraction."
+    },
+    {
+      "topic": "physics",
+      "title": "What shapes a resonance peak?",
+      "prompt": "Why does a driven oscillator respond most strongly near its natural frequency, and what sets the height and width of the peak? Solve the damped driven oscillator step by step."
+    },
+    {
+      "topic": "chemistry",
+      "title": "Why does ΔG decide what reacts?",
+      "prompt": "Why does a reaction go when ΔG = ΔH − TΔS is negative? Link the entropy change of the surroundings to −ΔH/T, then work an example where temperature flips the sign."
+    },
+    {
+      "topic": "chemistry",
+      "title": "Why are transition metal ions coloured?",
+      "prompt": "Why are many transition metal complexes coloured while zinc compounds are white? Explain how ligands split the d orbitals, and how changing the ligand changes the colour."
+    },
+    {
+      "topic": "chemistry",
+      "title": "How does a buffer hold its pH?",
+      "prompt": "Why does a buffer keep its pH when acid or alkali is added? Derive the Henderson–Hasselbalch equation and calculate the capacity of one buffer."
+    },
+    {
+      "topic": "chemistry",
+      "title": "Why is benzene so reluctant to react?",
+      "prompt": "Why does benzene undergo substitution rather than addition, unlike alkenes? Use its enthalpy of hydrogenation as evidence for delocalisation, then walk through the nitration mechanism."
+    },
+    {
+      "topic": "biology",
+      "title": "How does ATP synthase make ATP?",
+      "prompt": "How does a proton gradient across a membrane drive ATP synthesis? Take me through chemiosmosis and the rotary mechanism of ATP synthase."
+    },
+    {
+      "topic": "biology",
+      "title": "When does Hardy–Weinberg hold?",
+      "prompt": "Why do allele frequencies stay constant under Hardy–Weinberg conditions? Derive p² + 2pq + q² = 1, test it on a real population, and name what breaks the equilibrium."
+    },
+    {
+      "topic": "biology",
+      "title": "How does a cell read only some genes?",
+      "prompt": "How do cells with the same DNA become nerve cells or muscle cells? Explain transcription factors, the lac operon as a model, and epigenetic marks."
+    },
+    {
+      "topic": "biology",
+      "title": "How does haemoglobin load and unload oxygen?",
+      "prompt": "Why is haemoglobin's oxygen dissociation curve S-shaped, and why does it shift right in working muscle? Explain cooperative binding and the Bohr effect."
+    },
+    {
+      "topic": "history",
+      "title": "Why did the Weimar Republic fall?",
+      "prompt": "Why did the Weimar Republic collapse between 1929 and 1933? Weigh the Depression, Article 48 and the choices of the conservative elites, using historians who disagree."
+    },
+    {
+      "topic": "history",
+      "title": "Who started the Cold War?",
+      "prompt": "Who was responsible for the start of the Cold War? Compare the orthodox, revisionist and post-revisionist views against evidence from 1945 to 1947."
+    },
+    {
+      "topic": "history",
+      "title": "How did Meiji Japan industrialise so fast?",
+      "prompt": "How did Japan industrialise within a few decades of 1868? Examine the role of the state, the Iwakura Mission and the costs, and compare it with China's Self-Strengthening Movement."
+    },
+    {
+      "topic": "history",
+      "title": "Did Versailles cause the Second World War?",
+      "prompt": "How far did the Treaty of Versailles cause the Second World War? Weigh its terms against the Depression and appeasement, and judge Keynes's critique."
+    },
+    {
+      "topic": "languages",
+      "title": "How does aspect work in Russian verbs?",
+      "prompt": "How do perfective and imperfective verbs divide events in Russian? Show how aspect works in the past and the future, and contrast it with English tenses."
+    },
+    {
+      "topic": "languages",
+      "title": "Does language shape thought?",
+      "prompt": "Does the language you speak shape how you think? Separate the strong and weak forms of the Sapir–Whorf hypothesis and weigh the experiments on colour and spatial reference."
+    },
+    {
+      "topic": "languages",
+      "title": "Why are sound changes regular?",
+      "prompt": "Why do sound changes apply regularly across a whole language? Use Grimm's law to show how Latin pater and English father are related."
+    },
+    {
+      "topic": "computing",
+      "title": "Why is the halting problem unsolvable?",
+      "prompt": "Why can no program decide whether any given program halts? Walk me through Turing's diagonal argument step by step."
+    },
+    {
+      "topic": "computing",
+      "title": "What is hard about P versus NP?",
+      "prompt": "What do P and NP mean, and why would a fast algorithm for one NP-complete problem solve them all? Show reductions using SAT and graph colouring."
+    },
+    {
+      "topic": "computing",
+      "title": "How does a hash table look up in O(1)?",
+      "prompt": "How does a hash table find a key in constant time on average? Cover hashing, collisions, load factor and resizing, and when lookup degrades to O(n)."
+    },
+    {
+      "topic": "computing",
+      "title": "Why does RSA decryption work?",
+      "prompt": "Why does RSA decryption give back the original message? Prove it with Euler's theorem, then encrypt and decrypt a small example by hand."
+    },
+    {
+      "topic": "economics",
+      "title": "Why does a tax cause deadweight loss?",
+      "prompt": "Why does a tax on a good destroy more surplus than it raises? Draw it with supply and demand, and show how elasticity decides who really pays the tax."
+    },
+    {
+      "topic": "economics",
+      "title": "Why do oligopolies avoid price wars?",
+      "prompt": "Why do firms in an oligopoly often avoid competing on price? Explain it with the kinked demand curve and a prisoner's dilemma payoff matrix."
+    },
+    {
+      "topic": "economics",
+      "title": "How do banks create money?",
+      "prompt": "How do banks create money when they lend? Build the money multiplier, then explain why central banks now say it describes reality poorly."
+    },
+    {
+      "topic": "geography",
+      "title": "What drives the demographic transition?",
+      "prompt": "Why do birth and death rates fall at different times as a country develops? Walk through the demographic transition model and test it on two real countries."
+    },
+    {
+      "topic": "geography",
+      "title": "Why does the monsoon reverse?",
+      "prompt": "Why does the South Asian monsoon reverse direction every year? Explain the uneven heating of land and sea, the shift of the ITCZ and the role of the Tibetan Plateau."
+    },
+    {
+      "topic": "art",
+      "title": "What did the Impressionists break?",
+      "prompt": "What did the Impressionists change about how paintings were made and shown? Connect painting outdoors, paint in tubes and the Salon des Refusés."
+    },
+    {
+      "topic": "art",
+      "title": "How do dots of colour mix in the eye?",
+      "prompt": "How does a painting made of separate dots of colour mix in the eye? Explain additive and subtractive mixing through Seurat's pointillism."
+    },
+    {
+      "topic": "music",
+      "title": "Why is no tuning system perfect?",
+      "prompt": "Why can no tuning system be perfectly in tune in every key? Compare Pythagorean tuning, just intonation and equal temperament through their frequency ratios."
+    },
+    {
+      "topic": "music",
+      "title": "How does sonata form build tension?",
+      "prompt": "How does sonata form build and resolve tension? Analyse the exposition, development and recapitulation of one movement by Mozart or Beethoven."
+    },
+    {
+      "topic": "philosophy",
+      "title": "Can a moral rule be universal?",
+      "prompt": "What does Kant's categorical imperative demand, and does it fail on the case of lying to a murderer at the door? Compare it with a utilitarian answer."
+    },
+    {
+      "topic": "philosophy",
+      "title": "What makes knowledge more than true belief?",
+      "prompt": "Why is justified true belief not enough for knowledge? Work through Gettier's cases and two attempts to repair the definition."
+    },
+    {
+      "topic": "maths",
+      "title": "Why does gradient descent find a minimum?",
+      "prompt": "How does stepping against the gradient lower a function, and why can too big a step make it diverge? Work it on f(x, y) = x² + 10y², then show why momentum helps in that narrow valley."
+    },
+    {
+      "topic": "maths",
+      "title": "What does an eigenvector stay true to?",
+      "prompt": "What makes a vector an eigenvector of a matrix, and why do the eigenvalues decide whether repeated multiplication grows or dies out? Use a 2×2 population model and run it for a few generations."
+    },
+    {
+      "topic": "maths",
+      "title": "How does Bayes' rule update a belief?",
+      "prompt": "Why does a positive result from a 99% accurate test often still mean you are probably healthy? Derive Bayes' rule from a table of 10 000 people, then update twice with two independent tests."
+    },
+    {
+      "topic": "maths",
+      "title": "Why is e the natural base?",
+      "prompt": "Why does continuous compounding lead to e, and why is eˣ its own derivative? Start from 100% interest compounded n times a year and let n grow."
+    },
+    {
+      "topic": "maths",
+      "title": "How do you count without listing?",
+      "prompt": "How many ways can 10 people sit at a round table, or 5 identical sweets go to 3 children? Build permutations, combinations and stars and bars from small cases I can check by hand."
+    },
+    {
+      "topic": "maths",
+      "title": "Why does multiplying by i rotate?",
+      "prompt": "Why does multiplying by i turn a point a quarter turn, and what does that make e^(iθ)? Draw it on the plane and reach Euler's formula from the series."
+    },
+    {
+      "topic": "computing",
+      "title": "How does a neural network learn?",
+      "prompt": "How does a small network correct its weights from its mistakes? Build one neuron by hand, then backpropagation through two layers on XOR, with every number written out."
+    },
+    {
+      "topic": "computing",
+      "title": "How does a transformer pay attention?",
+      "prompt": "What do queries, keys and values do in self-attention, and why does that let a model use the whole sentence at once? Compute attention for a three-word sentence with tiny vectors."
+    },
+    {
+      "topic": "computing",
+      "title": "How does Git remember everything?",
+      "prompt": "How does Git store a project's history as snapshots, and what really happens in a commit, a branch and a merge? Build the object graph from the hashes of three small files."
+    },
+    {
+      "topic": "computing",
+      "title": "Why can't sorting beat n log n?",
+      "prompt": "Why can no comparison sort beat n log n in the worst case, while counting sort seems to? Prove the bound with a decision tree on three items."
+    },
+    {
+      "topic": "computing",
+      "title": "How does recursion unwind?",
+      "prompt": "What happens on the call stack while a recursive function runs, and how does memoisation turn exponential Fibonacci into linear? Trace fib(5) both ways."
+    },
+    {
+      "topic": "computing",
+      "title": "How does a database find a row fast?",
+      "prompt": "Why does an index turn a search through a million rows into a few steps? Build a B-tree by inserting keys one at a time, then look one up."
+    },
+    {
+      "topic": "technology",
+      "title": "How does the internet deliver a page?",
+      "prompt": "What happens between pressing Enter on a web address and the page appearing? Follow one request through DNS, TCP, TLS and HTTP, naming what each layer adds."
+    },
+    {
+      "topic": "technology",
+      "title": "How does GPS know where you are?",
+      "prompt": "How does a phone find its position from satellite timing alone, and why does it need relativity to stay accurate? Find a position from three distances on a flat map first."
+    },
+    {
+      "topic": "technology",
+      "title": "Why do phone batteries wear out?",
+      "prompt": "What happens inside a lithium-ion cell as it charges and discharges, and why does it hold less after hundreds of cycles? Explain it from ions, electrodes and the SEI layer."
+    },
+    {
+      "topic": "technology",
+      "title": "How do language models write text?",
+      "prompt": "How does a language model turn a prompt into the next word, and what do training, tokens and temperature mean? Build a tiny bigram model on one paragraph, then see what it can't do."
+    },
+    {
+      "topic": "technology",
+      "title": "How does end-to-end encryption work?",
+      "prompt": "How can two phones agree on a secret key while everyone listens in? Run Diffie–Hellman with small numbers, then show where a man in the middle would attack and how chat apps stop it."
+    },
+    {
+      "topic": "technology",
+      "title": "How does a solar panel make a current?",
+      "prompt": "How does light knocking electrons loose in silicon become a current, and why do panels top out near 25% efficiency? Start from a p–n junction and one photon."
+    },
+    {
+      "topic": "technology",
+      "title": "How does a feed choose the next video?",
+      "prompt": "How does a video app decide what to show you next? Build collaborative filtering from a small table of ratings, then say what it rewards and what it misses."
+    },
+    {
+      "topic": "technology",
+      "title": "Why do chips keep getting faster?",
+      "prompt": "What is a transistor doing in a processor, and why did clock speeds stop rising around 2005 while chips kept improving? Go from one MOSFET to logic gates to many cores."
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "deadlines": {
+    "gone": "That deadline no longer exists."
+  },
+  "inbox": {
+    "unknown_status": "Unknown inbox status."
+  },
+  "graph": {
+    "tidy_idea_gone": "An idea in the tidy-up is no longer in your graph.",
+    "area_needs_name": "An area needs a name.",
+    "source_file": "A file",
+    "source_lesson": "A lesson",
+    "no_source": "No source",
+    "run_cut_off": "This was cut off when Learning Curve closed. Press Retry to run it again.",
+    "chains_no_source": "Ideas whose lesson is gone"
+  },
+  "papers": {
+    "interrupted_retry": "Interrupted when the app closed. Press Retry.",
+    "past_gone": "That past paper is no longer in your bank.",
+    "past_no_questions": "That past paper has no questions yet.",
+    "attempt_gone": "That attempt no longer exists.",
+    "handed_in": "That paper has already been handed in.",
+    "question_not_on_paper": "That question is not on this paper.",
+    "too_many_photos": "Question {{position}} already has {{have}} photos; each question takes {{max}}.",
+    "choose_pattern": "Choose a mistake pattern from the list.",
+    "no_draft": "There is no draft marking to change.",
+    "part_not_on_paper": "That part is not on this paper.",
+    "marks_range_one": "Give between 0 and {{count}} marks.",
+    "marks_range_other": "Give between 0 and {{count}} marks.",
+    "as_printed": "{{subject}} {{name}}, as printed."
+  },
+  "marks": {
+    "mark_range": "The mark must be between 0 and what the paper was out of.",
+    "date_needed": "Give the date the paper was sat.",
+    "name_needed": "Give the paper a name.",
+    "only_school_delete": "Only teacher-marked papers you added can be deleted."
+  },
+  "topics": {
+    "needs_name": "A topic needs a name.",
+    "too_long": "Keep the topic name under 120 characters.",
+    "clash": "{{subject}} already has a topic called “{{name}}”.",
+    "clash_unknown": "This subject already has a topic called “{{name}}”.",
+    "gone": "That topic no longer exists.",
+    "track_needs_name": "A learning track needs a name.",
+    "unknown_subject": "Unknown subject.",
+    "boundaries_count_one": "Boundaries need {{count}} grades, each a mark of 0 or more.",
+    "boundaries_count_other": "Boundaries need {{count}} grades, each a mark of 0 or more.",
+    "boundaries_order": "Each grade must start above the one below it (keep them in order).",
+    "unknown_topic_for": "Unknown topic for {{subject}}.",
+    "used_lessons_one": "{{count}} lesson",
+    "used_lessons_other": "{{count}} lessons",
+    "used_marked_one": "{{count}} marked paper",
+    "used_marked_other": "{{count}} marked papers",
+    "used_tracker_note": "a tracker note"
+  },
+  "sessions": {
+    "chat_gone": "That chat no longer exists.",
+    "side_interrupted": "This answer was interrupted when Learning Curve closed. Ask again to get it."
+  },
+  "subjects": {
+    "real_date": "Choose a real date for the paper.",
+    "missing_topic": "Missing topic.",
+    "missing_name": "Missing name.",
+    "missing_subject": "Missing subject.",
+    "missing_area": "Missing area.",
+    "missing_component": "Missing component.",
+    "missing_date": "Missing date.",
+    "missing_session": "Missing session.",
+    "too_long_topic": "Keep the topic under 300 characters.",
+    "too_long_name": "Keep the name under 300 characters.",
+    "too_long_subject": "Keep the subject under 300 characters.",
+    "too_long_area": "Keep the area under 300 characters.",
+    "too_long_component": "Keep the component under 300 characters.",
+    "too_long_date": "Keep the date under 300 characters.",
+    "too_long_session": "Keep the session under 300 characters.",
+    "missing_boundaries": "Missing boundaries.",
+    "choose_subject": "Choose one of your subjects.",
+    "choose_paper": "Choose a paper.",
+    "up_to_three": "Choose up to three topics.",
+    "already_have": "You already have this subject.",
+    "not_added": "The subject could not be added."
+  },
+  "library": {
+    "not_a_source": "Only PDFs and code or text files (such as .py, .ipynb, .txt or .sql) can be attached.",
+    "past_paper_pdf": "A past paper must be a PDF.",
+    "folder_overlaps": "That folder is already part of your library.",
+    "read_stopped": "Reading this file was stopped.",
+    "read_timeout": "Reading this file took more than 10 minutes, so it was stopped. Press Retry to try again.",
+    "unreadable": "This file could not be read.",
+    "too_big": "This file is too big to read (over {{mb}} MB), so it’s probably data rather than something to study.",
+    "no_page_to_draw": "A code or text file has no page to draw."
+  },
+  "pdf": {
+    "too_long": "Reading this PDF took too long.",
+    "not_readable": "This file is not a readable PDF.",
+    "locked": "This PDF is password-protected.",
+    "page_not_drawn": "That page could not be drawn.",
+    "reader_failed": "The PDF reader failed: {{error}}"
+  },
+  "code": {
+    "nothing_to_run": "Nothing to run.",
+    "only_python_sql": "Learning Curve can only run Python and SQL for now.",
+    "too_long": "That code is too long to run here.",
+    "setup_too_big": "The practice database is too big to set up.",
+    "cant_run_language": "Learning Curve can't run {{language}} yet.",
+    "not_finished": "Not finished: the run was stopped.",
+    "not_run": "Not run.",
+    "not_run_first": "Not run: your code stopped with an error first.",
+    "python_not_started": "Python couldn't be started: {{error}}",
+    "cut_short": "… (output cut short: it printed more than {{kb}} KB)",
+    "stopped_after_one": "… (stopped after {{count}} seconds)",
+    "stopped_after_other": "… (stopped after {{count}} seconds)",
+    "stopped": "… (stopped)",
+    "setup_failed": "The practice database couldn't be set up: {{error}}"
+  },
+  "processes": {
+    "leftovers": "Claude was still working from last time ({{jobs}}). It has been stopped."
+  }
+}

@@ -1,0 +1,31 @@
+# What may go public (gitignore-style; the last matching line wins).
+# A leading / anchors to the repo root. Anything not matched here stays private.
+
+/src/
+/tests/
+/native/
+/build/
+# resources/bin holds built Swift helpers (gitignored, made by npm run build:native).
+/resources/
+/scripts/
+!/scripts/publish/private-*
+
+/package.json
+/package-lock.json
+/electron.vite.config.*
+/electron-builder.yml
+/tsconfig*.json
+/vitest.config.*
+/eslint.config.*
+/.prettierrc*
+/.prettierignore
+/.editorconfig
+/.gitignore
+/LICENSE
+/NOTICE
+/README.md
+/docs/architecture.md
+/docs/DEPENDENCIES.md
+/docs/getting-started.md
+/docs/images/
+# Not docs/specs/2026-11-17-learning-curve-design.md: it describes the owner personally.
