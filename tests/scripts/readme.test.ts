@@ -18,9 +18,11 @@ function localTargets(text: string): string[] {
 describe('README', () => {
   it('has the front-page parts in order', () => {
     const order = [
-      'Why I built it',
+      'My inspiration',
       'How a lesson works',
+      'Personas',
       'Install',
+      'Ideas',
       'Build it yourself',
       'Thanks',
       'License'
