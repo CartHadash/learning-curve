@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Learning Curve: an agent that teaches you anything, step by step</title>
+    <meta
+      name="description"
+      content="Learning Curve finds what you already know, plans short steps, checks each one, and keeps a map of everything you learn. Free and open source, for Mac."
+    />
+    <link rel="icon" href="assets/icon-256.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=IBM+Plex+Mono:wght@400;500&family=Unbounded:wght@300..800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+          "lenis": "https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.mjs"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="nav-brand" href="#top" aria-label="Learning Curve, back to the top">
+        <img src="assets/icon-256.png" alt="" width="28" height="28" />
+        <span>Learning Curve</span>
+      </a>
+      <a class="nav-gh" href="https://github.com/CartHadash/learning-curve" rel="noopener">
+        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+          />
+        </svg>
+        <span>GitHub</span>
+      </a>
+    </header>
+
+    <main id="top">
+      <!-- 1. Hero: the ball climbs the curve -->
+      <section class="scene scene-hero" data-scene="hero" style="--len: 260vh">
+        <div class="stage">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <svg class="hero-curve" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="curveInk" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0" stop-color="#6f63d9" stop-opacity="0.2" />
+                <stop offset="0.6" stop-color="#a99bff" />
+                <stop offset="1" stop-color="#e3dcff" />
+              </linearGradient>
+            </defs>
+            <path class="hero-curve-ghost" d="M -40 860 C 420 860, 620 840, 800 560 S 1120 70, 1660 50" />
+            <path class="hero-curve-line" d="M -40 860 C 420 860, 620 840, 800 560 S 1120 70, 1660 50" />
+          </svg>
+          <div class="hero-ball" aria-hidden="true"></div>
+          <div class="hero-copy">
+            <img class="hero-icon" src="assets/icon.png" alt="Learning Curve icon" width="148" height="148" />
+            <h1 class="hero-title">
+              <span class="line">Climb your</span>
+              <span class="line">learning curve.</span>
+            </h1>
+            <p class="hero-sub">
+              An agent that teaches you anything, step by step. It finds what you already know, checks every step,
+              and remembers what you learned.
+            </p>
+            <a class="btn btn-primary" href="#download">Download for Mac</a>
+          </div>
+          <div class="scroll-hint" aria-hidden="true"><span></span></div>
+        </div>
+      </section>
+
+      <!-- 2. A chat wall becomes short steps -->
+      <section class="scene scene-wall" data-scene="wall" style="--len: 300vh">
+        <div class="stage">
+          <div class="wall-copy">
+            <h2 class="swap">
+              <span class="swap-a">A chat gives you a wall of text.</span>
+              <span class="swap-b">Learning Curve gives you short steps.</span>
+            </h2>
+            <p class="swap small">
+              <span class="swap-a">Long answers, no sense of where you are, and nothing kept when the chat ends.</span>
+              <span class="swap-b">Each step is a few sentences, and each one ends with a quick check.</span>
+            </p>
+          </div>
+          <div class="wall-frame">
+            <div class="wall-text" aria-hidden="true"></div>
+            <ol class="wall-steps" aria-label="A lesson split into short steps">
+              <li><i class="tick"></i><span>Light travels as a wave</span><em>1 min</em></li>
+              <li><i class="tick"></i><span>Colours are wavelengths</span><em>2 min</em></li>
+              <li><i class="tick"></i><span>Air scatters short waves</span><em>2 min</em></li>
+              <li><i class="tick"></i><span>Why blue, and not violet</span><em>3 min</em></li>
+              <li><i class="tick"></i><span>Red sunsets, same rule</span><em>2 min</em></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. The app window rolls out to fill the screen -->
+      <section class="scene scene-app" data-scene="app" style="--len: 520vh">
+        <div class="stage">
+          <p class="app-lead">Type anything you want to learn.</p>
+          <div class="win" role="img" aria-label="A Learning Curve lesson filling the screen">
+            <div class="win-bar">
+              <i></i><i></i><i></i>
+              <span class="win-title">Why is the sky blue?</span>
+              <span class="win-time">12 min</span>
+            </div>
+            <div class="win-body">
+              <svg class="tree" viewBox="0 0 120 420" aria-hidden="true">
+                <path class="tree-ghost" d="M60 400 L60 330 M60 330 C40 300 34 280 36 250 M60 330 C80 300 86 280 84 250 M36 250 C40 220 54 200 60 180 M84 250 C80 220 66 200 60 180 M60 180 L60 110 M60 110 C46 80 44 60 46 30 M60 110 C74 80 76 60 74 30" />
+                <path class="tree-line" d="M60 400 L60 330 C40 300 34 280 36 250 C40 220 54 200 60 180 L60 110 C46 80 44 60 46 30" />
+                <path class="tree-line tree-line-b" d="M60 330 C80 300 86 280 84 250 C80 220 66 200 60 180" />
+                <g class="tree-nodes">
+                  <circle cx="60" cy="330" r="5" />
+                  <circle cx="36" cy="250" r="5" />
+                  <circle cx="84" cy="250" r="5" />
+                  <circle cx="60" cy="180" r="5" />
+                  <circle cx="60" cy="110" r="5" />
+                  <circle cx="46" cy="30" r="5" />
+                  <circle cx="74" cy="30" r="5" />
+                </g>
+              </svg>
+
+              <div class="panes">
+                <!-- phase 0: typing the topic -->
+                <div class="pane pane-start show">
+                  <p class="start-hello">What do you want to learn?</p>
+                  <div class="start-field"><span class="typed"></span><span class="caret"></span></div>
+                </div>
+                <!-- phase 1: finding your level -->
+                <div class="pane pane-probe">
+                  <p class="crumb">Finding out what you know</p>
+                  <h3>Before we start: when light hits air, what happens to it?</h3>
+                  <div class="opts">
+                    <span class="opt">It passes straight through</span>
+                    <span class="opt opt-pick">Some of it bounces off in all directions</span>
+                    <span class="opt">It turns into heat</span>
+                    <span class="opt">I'm not sure yet</span>
+                  </div>
+                  <p class="hint">Three questions like this, then the plan.</p>
+                </div>
+                <!-- phase 2: a step -->
+                <div class="pane pane-step">
+                  <p class="crumb"><i class="tick on"></i> Finding out what you knew</p>
+                  <h3>Air scatters short waves</h3>
+                  <p>
+                    Sunlight looks white, but it holds every colour, each with its own wavelength. When it passes
+                    through air, tiny molecules knock some of it sideways.
+                  </p>
+                  <p>
+                    They don't treat every colour the same. The shorter the wave, the more it gets thrown around:
+                    blue light is scattered about <b>five times</b> more than red.
+                  </p>
+                  <div class="formula">scattering &prop; 1 / &lambda;<sup>4</sup></div>
+                  <p>So when you look anywhere except at the sun, the light reaching your eyes is mostly blue.</p>
+                </div>
+                <!-- phase 3: the check -->
+                <div class="pane pane-check">
+                  <p class="crumb">Quick check</p>
+                  <h3>Violet has an even shorter wave than blue. So why isn't the sky violet?</h3>
+                  <div class="opts">
+                    <span class="opt">Violet light can't pass through air</span>
+                    <span class="opt opt-right">
+                      Sunlight has less violet, and our eyes are less sensitive to it
+                      <svg viewBox="0 0 24 24" class="check-draw" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    </span>
+                    <span class="opt">Violet is scattered less than blue</span>
+                  </div>
+                  <p class="verdict">Right. Next step: <b>red sunsets, same rule</b>.</p>
+                </div>
+              </div>
+
+              <div class="win-ask">Ask about this step…</div>
+            </div>
+          </div>
+          <div class="captions" aria-live="polite">
+            <p class="cap" data-at="0">It asks a few questions first, to find your level.</p>
+            <p class="cap" data-at="1">Then it plans short steps, drawn as a tree that grows.</p>
+            <p class="cap" data-at="2">Every step ends with a check before you move on.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Personas: the marble hall -->
+      <section class="scene-personas" id="personas" aria-labelledby="personas-title">
+        <div class="personas-head">
+          <h2 id="personas-title">Pick who teaches you.</h2>
+          <p>Everyone learns differently, so the tutor isn't one fixed character. Point at a figure to meet it.</p>
+        </div>
+        <div class="hall">
+          <canvas class="hall-canvas" aria-hidden="true"></canvas>
+          <div class="hall-hits" role="list"></div>
+          <div class="persona-card" aria-live="polite">
+            <h3 class="persona-name"></h3>
+            <p class="persona-line"></p>
+            <p class="persona-try"></p>
+            <p class="persona-who"></p>
+          </div>
+        </div>
+        <div class="personas-more">
+          <p><b>Lesson shape:</b> balanced, big picture, step by step, detailed, quick, or examples first.</p>
+          <p><b>Practice:</b> marked by a coach or an examiner, at a calm, drill or exam pace.</p>
+          <p><b>Your own:</b> one Markdown file that describes how you want to be taught.</p>
+        </div>
+      </section>
+
+      <!-- 5. The graph of ideas -->
+      <section class="scene scene-graph" data-scene="graph" style="--len: 380vh">
+        <div class="stage">
+          <canvas class="graph-canvas" aria-hidden="true"></canvas>
+          <div class="graph-copy">
+            <h2 class="graph-lines">
+              <span data-at="0">Everything you learn joins your own map of ideas.</span>
+              <span data-at="1">Ideas you stop using start to fade.</span>
+              <span data-at="2">So they come back as a short review, just in time.</span>
+            </h2>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. More tools: a sideways track -->
+      <section class="scene scene-tools" data-scene="tools" style="--len: 420vh">
+        <div class="stage">
+          <h2 class="tools-title">And more, when you need it.</h2>
+          <div class="track">
+            <article class="tool">
+              <div class="tool-vis vis-voice" aria-hidden="true">
+                <div class="wave"></div>
+                <p class="spoken">so the shorter waves get scattered more<span class="caret"></span></p>
+              </div>
+              <h3>Speak instead of typing</h3>
+              <p>Dictation runs on your Mac with Apple's speech engine, in English or Russian.</p>
+            </article>
+            <article class="tool">
+              <div class="tool-vis vis-files" aria-hidden="true">
+                <div class="doc d1"><i></i><i></i><i></i><i></i></div>
+                <div class="doc d2"><i></i><i></i><i></i></div>
+                <div class="qs"><span>Q1</span><span>Q2</span><span>Q3</span><span>Q4</span></div>
+              </div>
+              <h3>Bring your own files</h3>
+              <p>Add notes, slides or PDFs. Question banks are split into single questions the tutor can use.</p>
+            </article>
+            <article class="tool">
+              <div class="tool-vis vis-paper" aria-hidden="true">
+                <div class="paper">
+                  <b>Paper 2</b><span class="mono">1 h 15 min</span>
+                  <i></i><i></i><i class="short"></i>
+                  <span class="marks mono">[6 marks]</span>
+                </div>
+              </div>
+              <h3>Practice exam papers</h3>
+              <p>Written in the style of real past papers, with deadlines and marks. Hidden until you turn them on.</p>
+            </article>
+            <article class="tool">
+              <div class="tool-vis vis-code" aria-hidden="true">
+                <div class="eq">f′(x) = lim<sub>h→0</sub> <span class="frac"><span>f(x+h) − f(x)</span><span>h</span></span></div>
+                <pre class="mono"><span class="k">def</span> <span class="f">slope</span>(f, x, h=<span class="n">1e-6</span>):
+    <span class="k">return</span> (f(x + h) - f(x)) / h</pre>
+              </div>
+              <h3>Math and code editors</h3>
+              <p>Write equations, or code in Python, SQL and Git, so the tutor can test what you really understand.</p>
+            </article>
+            <article class="tool">
+              <div class="tool-vis vis-demo" aria-hidden="true">
+                <div class="prism"></div>
+                <div class="beam"></div>
+                <div class="rainbow"></div>
+              </div>
+              <h3>Diagrams and live demos</h3>
+              <p>The tutor draws diagrams and builds small interactive demos right inside the lesson.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Yours, on your Mac -->
+      <section class="scene scene-yours" data-scene="yours" style="--len: 240vh">
+        <div class="stage">
+          <p class="reveal-text">
+            Your lessons, your graph and your settings live in one folder on your Mac. There's no account, no Learning
+            Curve server and no tracking. The AI you choose only sees what each lesson needs.
+          </p>
+          <p class="yours-ai">
+            Works with your Claude or ChatGPT subscription, an API key, or a model running on your own Mac.
+          </p>
+        </div>
+      </section>
+
+      <!-- 8. Download -->
+      <section class="scene-download" id="download" aria-labelledby="dl-title">
+        <img class="dl-icon" src="assets/icon.png" alt="" width="120" height="120" />
+        <h2 id="dl-title">Start climbing.</h2>
+        <p class="dl-sub">Free and open source. Needs a Mac with Apple silicon (M1 or later).</p>
+        <a class="btn btn-primary btn-big" href="https://github.com/CartHadash/learning-curve/releases/latest" rel="noopener"
+          >Download the latest release</a
+        >
+        <ol class="steps">
+          <li>
+            <h3>Install</h3>
+            <p>Open the <code>.dmg</code> you downloaded and drag Learning Curve into Applications.</p>
+          </li>
+          <li>
+            <h3>Let it open</h3>
+            <p>
+              The app isn't notarised by Apple, so macOS stops it the first time. Open it once, then go to System
+              Settings › Privacy &amp; Security and press <b>Open Anyway</b>.
+            </p>
+          </li>
+          <li>
+            <h3>Connect an AI</h3>
+            <p>
+              Pick Claude, ChatGPT, an API key or a local model. For Claude you also need Claude Code; if it's missing,
+              the app shows the one-line command to install it.
+            </p>
+          </li>
+        </ol>
+        <p class="dl-guide">
+          The <a href="https://github.com/CartHadash/learning-curve/blob/main/docs/getting-started.md">getting started guide</a>
+          covers each AI, your first lesson and keyboard shortcuts.
+        </p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Learning Curve is free software under the GPL-3.0 licence. Marble busts: plaster casts scanned by SMK, the National Gallery of Denmark (public domain).</span>
+      <a href="https://github.com/CartHadash/learning-curve/issues">Report a problem or share an idea</a>
+    </footer>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
