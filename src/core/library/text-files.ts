@@ -20,8 +20,20 @@ export const SOURCE_EXTENSIONS = [
   '.js',
   '.html',
   '.css',
-  '.json'
+  '.json',
+  // Slides and photos (file pipeline run 5): read by SourceText, a slide or a photo a page.
+  '.pptx',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.heic',
+  '.heif',
+  '.webp'
 ]
+/** Decks read straight from the file, one page a slide. */
+export const SLIDE_EXTENSIONS = ['.pptx']
+/** Photos and pictures, read by on-device text recognition, one page each. */
+export const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.heic', '.heif', '.webp']
 /** Files his library folders are searched for (PDFs, and his Python, 2026-12-01). */
 export const LIBRARY_EXTENSIONS = ['.pdf', '.py', '.ipynb']
 
@@ -39,8 +51,11 @@ const ext = (path: string): string => {
 }
 export const isSourceFile = (path: string): boolean => SOURCE_EXTENSIONS.includes(ext(path))
 export const isLibraryFile = (path: string): boolean => LIBRARY_EXTENSIONS.includes(ext(path))
-/** A source that is read as text here rather than by the PDF helper. */
-export const isTextFile = (path: string): boolean => isSourceFile(path) && ext(path) !== '.pdf'
+export const isSlidesFile = (path: string): boolean => SLIDE_EXTENSIONS.includes(ext(path))
+export const isImageFile = (path: string): boolean => IMAGE_EXTENSIONS.includes(ext(path))
+/** A source that is read as text here rather than by the PDF helper (not a deck or a photo). */
+export const isTextFile = (path: string): boolean =>
+  isSourceFile(path) && ext(path) !== '.pdf' && !isSlidesFile(path) && !isImageFile(path)
 export const isNotebook = (path: string): boolean => ext(path) === '.ipynb'
 
 /** Lines of a file, without the empty "line" after a final newline. */

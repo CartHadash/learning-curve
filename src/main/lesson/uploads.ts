@@ -2,10 +2,12 @@
  * Photos of his working, saved under uploads/<year-month>/ in the app's data folder (never in the
  * repo). macOS's own `sips` turns iPhone HEIC photos into JPEG and shrinks big ones: Claude scales
  * any image down to about 1,600 px before reading it, so a 12-megapixel photo only costs upload time.
+ * Each saved photo stays under PHOTO_BUDGET, so a full answer of ten photos still fits in one
+ * message to the tutor (a request to Claude holds at most 32 MB, and images travel as base64).
  */
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join, relative, resolve, isAbsolute } from 'node:path'
 import type { TurnImage } from '../engine/model-backend'
 import { tMain } from '../language/i18n'
@@ -28,9 +30,13 @@ export function setUploadsFrozen(on: boolean): void {
 
 const SIPS = '/usr/bin/sips'
 const MAX_BYTES = 25 * 1024 * 1024
+/** The most one saved photo may weigh: ten of them, as base64, come to about 20 MB. */
+export const PHOTO_BUDGET = 1.5 * 1024 * 1024
 /** Above either of these a photo is shrunk to 2,000 px on its longer side. */
-const SHRINK_BYTES = 3.75 * 1024 * 1024
+const SHRINK_BYTES = PHOTO_BUDGET
 const SHRINK_PX = 2000
+/** JPEG quality for a photo still over budget after shrinking (a PNG scan, say). */
+const JPEG_QUALITY = '80'
 
 const MEDIA: Record<string, TurnImage['mediaType']> = {
   '.jpg': 'image/jpeg',
@@ -78,8 +84,27 @@ export async function saveUpload(
     const longest = size ? Math.max(Number(size[1]), Number(size[2])) : 0
     if (statSync(path).size > SHRINK_BYTES || longest > SHRINK_PX)
       await run(SIPS, ['-Z', String(SHRINK_PX), path])
+    // Still heavy (a PNG of a page, often): saved again as a JPEG, which is a fraction of the size.
+    if (statSync(path).size > PHOTO_BUDGET) {
+      const jpg = join(folder, `${id}.small.jpg`)
+      await run(SIPS, [
+        '-s',
+        'format',
+        'jpeg',
+        '-s',
+        'formatOptions',
+        JPEG_QUALITY,
+        path,
+        '--out',
+        jpg
+      ])
+      rmSync(path, { force: true })
+      path = join(folder, `${id}.jpg`)
+      renameSync(jpg, path)
+    }
   } catch (e) {
     rmSync(path, { force: true })
+    rmSync(join(folder, `${id}.small.jpg`), { force: true })
     throw new Error(
       tMain('main.app.uploads.unreadable', {
         reason: e instanceof Error ? e.message : String(e)

@@ -1,0 +1,14 @@
+/* A showpiece's canvas: centred, sized by show.js, its layers stacked. */
+.sp-stage {
+  position: relative;
+  margin-inline: auto;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.sp-stage > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}

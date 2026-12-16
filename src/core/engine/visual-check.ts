@@ -27,9 +27,33 @@ const MAX_PROBLEMS = 8
 /** A lesson's column, and a narrow window's. */
 const WIDTHS = [640, 380]
 
+/**
+ * Whether the stage shows anything: words, a drawing, a control, or a canvas with ink on it. A
+ * canvas is looked at pixel by pixel, since an empty one is still an element.
+ */
 const DRAWN = `(() => {
   const s = document.querySelector('.lc-stage')
-  return !!s && (s.textContent.trim() !== '' || !!s.querySelector('svg *, canvas, img, input, button'))
+  if (!s) return false
+  if (s.textContent.trim() !== '' || s.querySelector('svg *, img, input, button')) return true
+  const inked = (c) => {
+    if (!c.width || !c.height) return false
+    let ctx = null
+    try { ctx = c.getContext('2d') } catch (e) { ctx = null }
+    let data
+    if (ctx) data = ctx.getImageData(0, 0, c.width, c.height).data
+    else {
+      // A canvas drawn some other way (WebGL) is copied onto one that can be read.
+      const copy = document.createElement('canvas')
+      copy.width = Math.min(c.width, 400)
+      copy.height = Math.min(c.height, 400)
+      const x = copy.getContext('2d')
+      x.drawImage(c, 0, 0, copy.width, copy.height)
+      data = x.getImageData(0, 0, copy.width, copy.height).data
+    }
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 3) return true
+    return false
+  }
+  return [...s.querySelectorAll('canvas')].some(inked)
 })()`
 
 /** '' when everything fits; otherwise what sticks out, leaving out boxes that scroll inside. */

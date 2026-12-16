@@ -35,7 +35,10 @@ describe('validateToolArgs', () => {
     if (!r.ok) expect(r.error).not.toBe('')
   })
   it('accepts a valid ask_question payload', () => {
-    const r = validateToolArgs('ask_question', { question: 'What is your goal?' })
+    const r = validateToolArgs('ask_question', {
+      words: 'Here is the next one.',
+      question: 'What is your goal?'
+    })
     expect(r.ok).toBe(true)
   })
 })

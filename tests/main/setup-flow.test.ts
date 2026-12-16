@@ -51,7 +51,14 @@ const turn =
 // Made-up learner.
 const script = (): Step[] => [
   turn('Hi! I’m here to get to know you before your first lesson.', [
-    ['ask_question', { question: 'What are you studying?', options: ['IB', 'A-levels'] }]
+    [
+      'ask_question',
+      {
+        words: 'Here is the next one.',
+        question: 'What are you studying?',
+        options: ['IB', 'A-levels']
+      }
+    ]
   ]),
   turn('Great.', [
     [
@@ -66,7 +73,10 @@ const script = (): Step[] => [
         ]
       }
     ],
-    ['ask_question', { question: 'How do you like things explained?' }]
+    [
+      'ask_question',
+      { words: 'Here is the next one.', question: 'How do you like things explained?' }
+    ]
   ]),
   turn('', [
     ['note_profile', { persona: 'guided' }],

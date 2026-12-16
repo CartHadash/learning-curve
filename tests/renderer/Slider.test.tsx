@@ -93,4 +93,20 @@ describe('Slider (new look, batch 2; plain since his note on 2026-12-11)', () =>
     fireEvent.pointerDown(el, { clientX: 48 })
     expect(el.dataset.held).toBeUndefined()
   })
+  it('colours only a confidence bar, with the colour of its value, and follows a held handle', () => {
+    const plain = render(<Slider min={0} max={100} value={70} readOnly />).container
+    expect(track(plain).dataset.tone).toBeUndefined()
+    expect(track(plain).style.getPropertyValue('--tone')).toBe('')
+    const sure = render(<Slider tone="confidence" min={0} max={100} value={100} readOnly />)
+    expect(track(sure.container).dataset.tone).toBe('confidence')
+    expect(track(sure.container).style.getPropertyValue('--tone')).toBe('var(--conf-high)')
+    const unsure = render(<Slider tone="confidence" min={0} max={100} value={0} readOnly />)
+    expect(track(unsure.container).style.getPropertyValue('--tone')).toBe('var(--conf-low)')
+    const bar = track(sure.container)
+    Object.defineProperty(bar, 'getBoundingClientRect', {
+      value: () => ({ left: 0, width: 122, top: 0, height: 30, right: 122, bottom: 30 })
+    })
+    fireEvent.pointerDown(bar, { clientX: 61 })
+    expect(bar.style.getPropertyValue('--tone')).toBe('var(--conf-mid)')
+  })
 })

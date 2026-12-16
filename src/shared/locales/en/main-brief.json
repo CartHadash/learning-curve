@@ -123,6 +123,7 @@
     "chat_changed": "Another chat sent /start since this appeared, so the request changed. Check the name and try again.",
     "linked": "Linked. Send photos of your working or PDFs here and they go to your Learning Curve inbox.",
     "that_pdf": "That PDF",
+    "pdf_name": "PDF from Telegram",
     "that_photo": "That photo",
     "cant_use": "{{what}} couldn't be used ({{error}}), so I left it out.",
     "left_out": "{{reason}}, so I left it out.",

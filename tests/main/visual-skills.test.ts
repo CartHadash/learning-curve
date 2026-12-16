@@ -33,6 +33,22 @@ describe('what the skills cover', () => {
       'An algorithm in steps',
       'Growth'
     ],
+    maths: [
+      'A graph that answers back',
+      'The plane under a map',
+      'Vectors and shapes',
+      'Change and area',
+      'Turning',
+      'Chance and data'
+    ],
+    science: [
+      'Motion and forces',
+      'Waves and oscillations',
+      'Fields and circuits',
+      'Particles',
+      'Living systems',
+      'A measured relation'
+    ],
     'how-things-work': [
       'A process',
       'Cause and effect',
@@ -51,18 +67,54 @@ describe('what the skills cover', () => {
         expect(s).toContain(part)
   })
 
-  it.each(VISUAL_SKILL_IDS)('%s has one complete example, with a question and tests', (id) => {
+  /** Maths and Science teach richer pictures, so they carry more than one example. */
+  const EXAMPLES = { programming: 1, maths: 3, science: 3, 'how-things-work': 1 }
+  const examples = (body: string): string[] =>
+    [...body.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1])
+
+  it.each(VISUAL_SKILL_IDS)('%s has its complete examples, each with tests that pass', (id) => {
     const { body } = visualSkill(id)
-    expect(body.match(/```js/g)).toHaveLength(1)
-    const v = openVisual(extractVisualCode(body)!.js)
-    expect(v.probe.errors).toEqual([])
-    expect(v.probe.runTests().map((t) => t.ok)).toEqual([true, true])
-    // Every step with its question still open, then answered.
-    for (const after of [false, true]) {
-      if (after) v.probe.reveal()
-      for (let i = 0; i < Math.max(1, v.probe.steps); i++) v.probe.goto(i)
+    const all = examples(body)
+    expect(all).toHaveLength(EXAMPLES[id])
+    for (const js of all) {
+      const v = openVisual(js)
+      expect(v.probe.errors).toEqual([])
+      const tests = v.probe.runTests()
+      expect(tests.length).toBeGreaterThan(0)
+      expect(tests.filter((t) => !t.ok)).toEqual([])
+      // Every step (every scene of a watch) with its question still open, then answered.
+      for (const after of [false, true]) {
+        if (after) v.probe.reveal()
+        for (let i = 0; i < Math.max(1, v.probe.steps); i++) v.probe.goto(i)
+      }
+      for (const c of v.probe.controls) for (const value of c.values) v.probe.set(c.name, value)
+      expect(v.probe.errors).toEqual([])
     }
-    expect(v.probe.errors).toEqual([])
+  })
+
+  it('the maths and science examples mix watches and hands-on pictures, on planes and canvases', () => {
+    const shown = (['maths', 'science'] as const).flatMap((id) =>
+      examples(visualSkill(id).body).map((js) => {
+        const v = openVisual(js)
+        const plane = !!v.document.querySelector('.lc-plot svg')
+        const canvas = !!v.document.querySelector('.sp-stage canvas')
+        expect(plane || canvas).toBe(true)
+        return { kind: v.probe.kind, canvas }
+      })
+    )
+    expect(shown.filter((s) => s.kind === 'watch').length).toBeGreaterThanOrEqual(2)
+    expect(shown.filter((s) => s.kind === 'hands-on').length).toBeGreaterThanOrEqual(2)
+    // Fourier circles, the colours of a complex function, and a field of drifting specks.
+    expect(shown.filter((s) => s.canvas).length).toBe(3)
+  })
+
+  it('the hands-on projectile hides where it lands until the prediction is made', () => {
+    const js = examples(visualSkill('science').body).find((b) => b.includes('flight'))!
+    const v = openVisual(js)
+    expect(v.text()).toContain('how far away does it land')
+    expect(v.document.querySelector('.lc-plot')!.textContent).not.toContain('35.3 m')
+    v.probe.reveal()
+    expect(v.document.querySelector('.lc-plot')!.textContent).toContain('35.3 m')
   })
 
   it('the question in the second example stays true when the slider moves under it', () => {

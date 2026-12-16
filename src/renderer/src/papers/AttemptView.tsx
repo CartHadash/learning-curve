@@ -10,6 +10,8 @@ import { AnswerInput } from '../lesson/AnswerInput'
 import { PhotoAttach } from '../lesson/PhotoAttach'
 import { usePhotoUploads } from '../lesson/photos'
 import { MarkingReview } from './MarkingReview'
+import { ReadingReview } from './ReadingReview'
+import { selfMarked } from '../../../core/papers/reading'
 import './papers.css'
 
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -47,6 +49,11 @@ function QuestionPhotos({
     <div
       className="question-photos"
       aria-label={label ?? t('papers.attempt.photos_label', { position: question.position })}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault()
+        u.add([...e.dataTransfer.files])
+      }}
     >
       <PhotoAttach
         photos={u.photos}
@@ -79,6 +86,9 @@ export function AttemptView({
   const [d, setD] = useState<AttemptDetail | null>(null)
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [photos, setPhotos] = useState<Record<string, string[]>>({})
+  const [selfMarks, setSelfMarks] = useState<Record<string, number>>({})
+  /** Questions sent to be marked as he goes, until their marks arrive. */
+  const [marking, setMarking] = useState<Set<string>>(new Set())
   const [index, setIndex] = useState(0)
   const [minutesTaken, setMinutesTaken] = useState('')
   const [now, setNow] = useState(() => new Date())
@@ -92,22 +102,38 @@ export function AttemptView({
       setD(r)
       setAnswers(r.attempt.answers)
       setPhotos(r.attempt.photos)
+      setSelfMarks(r.attempt.selfMarks ?? {})
     })
   }, [attemptId])
 
+  // Marks given as he goes (and the reading and marking after hand-in) arrive as updates.
+  useEffect(
+    () =>
+      window.lc.on('turn:update', (u) => {
+        if (u.kind !== 'paper') return
+        void window.lc.invoke('papers:attempt', { id: attemptId }).then((r) => {
+          if (!r) return
+          setD((x) => (x ? { ...x, attempt: r.attempt } : r))
+          const marked = new Set((r.attempt.draft ?? []).map((m) => m.questionId))
+          setMarking((m) => new Set([...m].filter((q) => !marked.has(q))))
+        })
+      }),
+    [attemptId]
+  )
+
   // The latest answers live in refs too, so one steady timer and the leave-the-screen flush
   // always save what he has typed, however fast he types.
-  const latest = useRef({ answers, photos })
+  const latest = useRef({ answers, photos, selfMarks })
   useEffect(() => {
-    latest.current = { answers, photos }
-  }, [answers, photos])
+    latest.current = { answers, photos, selfMarks }
+  }, [answers, photos, selfMarks])
 
   const save = useCallback(() => {
     if (!dirty.current) return
     dirty.current = false
-    const { answers: a, photos: p } = latest.current
+    const { answers: a, photos: p, selfMarks: m } = latest.current
     void window.lc
-      .invoke('papers:save-answers', { id: attemptId, answers: a, photos: p })
+      .invoke('papers:save-answers', { id: attemptId, answers: a, photos: p, selfMarks: m })
       .catch(() => (dirty.current = true))
   }, [attemptId])
 
@@ -125,7 +151,8 @@ export function AttemptView({
 
   if (!d) return <div className="loading muted">{t('papers.paper.loading')}</div>
   const { attempt, paper, questions } = d
-  // Once handed in, this screen becomes the marking review.
+  // Once handed in, his photos are read and checked first, then this becomes the marking review.
+  if (attempt.status === 'reading' || attempt.status === 'read') return <ReadingReview detail={d} />
   if (attempt.status !== 'sitting')
     return <MarkingReview attemptId={attemptId} onPractise={onPractise ?? (() => undefined)} />
   const app = attempt.mode === 'app'
@@ -139,29 +166,71 @@ export function AttemptView({
     dirty.current = true
     setPhotos((all) => ({ ...all, [qid]: paths }))
   }
+  /** Marks given while sitting, by part. */
+  const given = new Map((attempt.draft ?? []).map((m) => [answerKey(m.questionId, m.label), m]))
+  const isMarked = (x: PaperQuestion): boolean =>
+    x.parts.every((p) => given.has(answerKey(x.id, p.label)))
+  /** On screen, a question he answered is marked as he moves on (photos wait for hand-in). */
+  const markAsYouGo = (x: PaperQuestion): void => {
+    if (!app || isMarked(x) || marking.has(x.id) || photos[x.id]?.length) return
+    const typed = x.parts.some((p) => {
+      const a = answers[answerKey(x.id, p.label)]
+      return !!a?.text?.trim() || !!a?.latex?.trim()
+    })
+    if (!typed) return
+    setMarking((m) => new Set(m).add(x.id))
+    void window.lc.invoke('papers:mark-question', { id: attemptId, questionId: x.id })
+  }
   const go = (i: number): void => {
+    dirty.current = true
     save()
+    markAsYouGo(questions[Math.min(index, questions.length - 1)])
     setIndex(i)
   }
+  const setOwnMark = (key: string, v: string): void => {
+    dirty.current = true
+    setSelfMarks((all) => {
+      const next = { ...all }
+      if (v === '') delete next[key]
+      else next[key] = Number(v)
+      return next
+    })
+  }
+  const left_ = (): string[] =>
+    unansweredParts(
+      questions.filter((x) => !selfMarked(x, selfMarks)),
+      answers,
+      photos
+    )
   const handIn = (): void => {
     dirty.current = false
     const secondsUsed = app
       ? Math.max(0, Math.round((now.getTime() - Date.parse(attempt.startedAt)) / 1000))
       : Math.round(Number(minutesTaken || 0) * 60)
-    void window.lc.invoke('papers:submit', { id: attemptId, answers, photos, secondsUsed }).then(
-      (a) => {
-        setD((x) => (x && a ? { ...x, attempt: a } : x))
-        onDone(a?.id ?? attemptId)
-      },
-      (e: unknown) =>
-        setError(
-          String(e instanceof Error ? e.message : e).replace(
-            /^Error invoking remote method '[^']+': (Error: )?/,
-            ''
+    void window.lc
+      .invoke('papers:submit', { id: attemptId, answers, photos, secondsUsed, selfMarks })
+      .then(
+        (a) => {
+          setD((x) => (x && a ? { ...x, attempt: a } : x))
+          onDone(a?.id ?? attemptId)
+        },
+        (e: unknown) =>
+          setError(
+            String(e instanceof Error ? e.message : e).replace(
+              /^Error invoking remote method '[^']+': (Error: )?/,
+              ''
+            )
           )
-        )
-    )
+      )
   }
+
+  const fail = (e: unknown): void =>
+    setError(
+      String(e instanceof Error ? e.message : e).replace(
+        /^Error invoking remote method '[^']+': (Error: )?/,
+        ''
+      )
+    )
 
   /** A real question shown as a picture: its band of the page, as on the paper page. */
   const pictureOf = (q: PaperQuestion): JSX.Element[] | null => {
@@ -197,8 +266,16 @@ export function AttemptView({
               onChoice={() => undefined}
               text={value}
               onText={(v) => setAnswer(key, p.kind === 'math' ? { latex: v } : { text: v })}
-              disabled={false}
+              disabled={given.has(key) || marking.has(q.id)}
             />
+          )}
+          {given.has(key) && (
+            <p className="attempt-given">
+              <span className="attempt-given-score">
+                {t('papers.attempt.given', { got: given.get(key)!.awarded, count: p.marks })}
+              </span>{' '}
+              {given.get(key)!.comment}
+            </p>
           )}
         </div>
       )
@@ -244,6 +321,7 @@ export function AttemptView({
                 key={x.id}
                 className="attempt-dot"
                 aria-current={i === index}
+                data-marked={isMarked(x) || undefined}
                 onClick={() => go(i)}
               >
                 {x.position}
@@ -262,6 +340,9 @@ export function AttemptView({
             </div>
             {picture}
             {partInputs(q, picture !== null)}
+            {marking.has(q.id) && !isMarked(q) && (
+              <p className="muted attempt-marking">{t('papers.attempt.marking_now')}</p>
+            )}
             <QuestionPhotos
               question={q}
               initial={photos[q.id] ?? []}
@@ -277,10 +358,7 @@ export function AttemptView({
                 {t('papers.attempt.next')}
               </button>
             ) : null}
-            <button
-              className="btn btn-primary"
-              onClick={() => setConfirming(unansweredParts(questions, answers, photos))}
-            >
+            <button className="btn btn-primary" onClick={() => setConfirming(left_())}>
               {t('papers.attempt.hand_in')}
             </button>
           </div>
@@ -288,6 +366,26 @@ export function AttemptView({
       ) : (
         <>
           <p className="muted">{t('papers.attempt.print_intro')}</p>
+          <div className="attempt-print-links">
+            <button
+              className="link-button"
+              onClick={() =>
+                void window.lc.invoke('papers:print', { id: paper.id, which: 'paper' }).catch(fail)
+              }
+            >
+              {t('papers.attempt.print_paper')}
+            </button>
+            <button
+              className="link-button"
+              onClick={() =>
+                void window.lc
+                  .invoke('papers:print', { id: paper.id, which: 'markscheme' })
+                  .catch(fail)
+              }
+            >
+              {t('papers.attempt.print_scheme')}
+            </button>
+          </div>
           {questions.map((x) => (
             <section key={x.id} className="check-card attempt-question">
               <div className="check-tags">
@@ -301,6 +399,31 @@ export function AttemptView({
                 initial={photos[x.id] ?? []}
                 onChange={(ps) => setQuestionPhotos(x.id, ps)}
               />
+              {/* Or he marks it himself with the printed scheme. */}
+              <div className="own-marks">
+                <span className="field-label">{t('papers.attempt.own_marks')}</span>
+                {x.parts.map((p) => {
+                  const key = answerKey(x.id, p.label)
+                  return (
+                    <label key={p.label} className="own-mark">
+                      {x.parts.length > 1 && <span>({p.label})</span>}
+                      <input
+                        type="number"
+                        min={0}
+                        max={p.marks}
+                        value={selfMarks[key] ?? ''}
+                        aria-label={t('papers.attempt.own_mark_label', {
+                          part: x.parts.length > 1 ? `${x.position}(${p.label})` : x.position
+                        })}
+                        onChange={(e) => setOwnMark(key, e.target.value)}
+                      />
+                      <span className="muted">
+                        {t('papers.attempt.of_marks', { count: p.marks })}
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
             </section>
           ))}
           <label className="minutes-taken">
@@ -314,10 +437,7 @@ export function AttemptView({
             />
           </label>
           <div className="attempt-actions">
-            <button
-              className="btn btn-primary"
-              onClick={() => setConfirming(unansweredParts(questions, answers, photos))}
-            >
+            <button className="btn btn-primary" onClick={() => setConfirming(left_())}>
               {t('papers.attempt.hand_in')}
             </button>
           </div>

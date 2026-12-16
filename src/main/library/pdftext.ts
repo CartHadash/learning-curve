@@ -77,6 +77,25 @@ export class PdfText {
     ) as { width: number; height: number }
   }
 
+  /** The text recognised in a photo (Vision, on the device), lines in reading order. */
+  async ocrImage(file: string, signal?: AbortSignal): Promise<string> {
+    const [page] = parsePageLines(await this.run(['ocr-image', file], signal))
+    return page?.text ?? ''
+  }
+
+  /** Draws a photo to a JPEG at `out`, the right way up, its longer side `longSide` pixels. */
+  async renderImage(
+    file: string,
+    out: string,
+    longSide = 1400,
+    signal?: AbortSignal
+  ): Promise<{ width: number; height: number }> {
+    return JSON.parse(await this.run(['render-image', file, out, String(longSide)], signal)) as {
+      width: number
+      height: number
+    }
+  }
+
   /** Each text line of one page with where it sits: 0 is the page top, 1 its bottom. */
   async lines(file: string, page: number, signal?: AbortSignal): Promise<PageLine[]> {
     const out = await this.run(['lines', file, String(page)], signal)

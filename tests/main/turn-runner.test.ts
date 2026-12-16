@@ -9,6 +9,8 @@ import {
   type TurnRequest
 } from '../../src/main/engine/model-backend'
 import { gradeLocally, TurnRunner, type TurnRunnerDeps } from '../../src/main/engine/turn-runner'
+import { LESSON_LENGTH_AGAIN } from '../../src/core/engine/turn-input'
+import { LESSON_LENGTH_LINE } from '../../src/core/study/sitting'
 import type { Check, Session } from '../../src/core/types'
 import type { Hit } from '../../src/core/library/format'
 import { CHECK_WAITING_ERROR } from '../../src/core/engine/validate-tools'
@@ -41,6 +43,7 @@ class FakeBackend implements ModelBackend {
 }
 
 const choiceCheck = {
+  words: 'Try this one.',
   kind: 'choice',
   prompt: 'Which vector is normal to 2x - y + 3z = 5?',
   options: ['(2, -1, 3)', '(5, 0, 0)'],
@@ -86,7 +89,8 @@ describe('first turn', () => {
     const msgs = repo.listMessages(s.id)
     expect(msgs.map((m) => [m.role, m.markdown])).toEqual([
       ['learner', 'Distance from a point to a plane'],
-      ['teacher', 'Let me see where you are.']
+      // Text written before the check, then the words that came inside it.
+      ['teacher', 'Let me see where you are.\n\nTry this one.']
     ])
     const pending = repo.pendingCheck(s.id)!
     expect(pending.messageSeq).toBe(2)
@@ -188,7 +192,10 @@ describe('retry', () => {
     backend.push(textThenCheck('Proper start'))
     await runner.retry(s.id)
     expect(backend.calls[1].text).toBe(backend.calls[0].text)
-    expect(repo.listMessages(s.id).map((m) => m.markdown)).toEqual(['Goal', 'Proper start'])
+    expect(repo.listMessages(s.id).map((m) => m.markdown)).toEqual([
+      'Goal',
+      'Proper start\n\nTry this one.'
+    ])
     expect(repo.listChecks(s.id)).toHaveLength(1)
     expect(repo.getTurnState(s.id).status).toBe('idle')
   })
@@ -236,7 +243,9 @@ describe('tool misuse', () => {
     ])
     await makeRunner(backend).start(s.id)
     const teacher = repo.listMessages(s.id).filter((m) => m.role === 'teacher')
-    expect(teacher.map((m) => m.markdown)).toEqual(['Average speed is the gradient of the chord.'])
+    expect(teacher.map((m) => m.markdown)).toEqual([
+      'Average speed is the gradient of the chord.\n\nTry this one.'
+    ])
   })
 
   it('refuses a second check in one turn and keeps only the first', async () => {
@@ -245,7 +254,10 @@ describe('tool misuse', () => {
     const backend = new FakeBackend([
       async (req) => {
         await req.onToolCall('ask_check', choiceCheck)
-        second = await req.onToolCall('ask_check', { ...choiceCheck, prompt: 'Another' })
+        second = await req.onToolCall('ask_check', {
+          ...choiceCheck,
+          prompt: 'Another'
+        })
         return { sessionId: 'x' }
       }
     ])
@@ -386,7 +398,7 @@ describe('probe → plan, then the plan waits for him', () => {
       .slice(-2)
     expect(teacher.map((m) => m.markdown)).toEqual([
       'Right, that is the normal.',
-      'Now the distance.'
+      'Now the distance.\n\nTry this one.'
     ])
     const checks = repo.listChecks(s.id)
     expect(checks.at(-1)!.messageSeq).toBe(teacher[1].seq)
@@ -448,7 +460,10 @@ describe('probe → plan, then the plan waits for him', () => {
       async (req) => {
         await req.onToolCall('probe_done', probeArgs)
         await req.onToolCall('set_plan', planArgs)
-        await req.onToolCall('ask_question', { question: 'Does this route suit you?' })
+        await req.onToolCall('ask_question', {
+          words: 'Here is the next one.',
+          question: 'Does this route suit you?'
+        })
         return { sessionId: 'x' }
       },
       textThenCheck('Off we go.')
@@ -526,7 +541,7 @@ describe('quitting mid-turn', () => {
     const state = repo.getTurnState(s.id)
     expect(state.status).toBe('error')
     expect(state.error).toMatch(/closed/i)
-    expect(repo.listMessages(s.id).map((m) => m.markdown)).toEqual(['Goal', 'Q1'])
+    expect(repo.listMessages(s.id).map((m) => m.markdown)).toEqual(['Goal', 'Q1\n\nTry this one.'])
     expect(repo.getSession(s.id)!.phase).toBe('probing')
     expect(repo.getSession(s.id)!.probe).toBeNull()
     expect(repo.getCheck(check.id)!.answer).toEqual({ choiceIndex: 0, confidence: 80 })
@@ -601,7 +616,10 @@ describe('free messages', () => {
     const s = repo.createSession('Goal', 'sonnet')
     const backend = new FakeBackend([
       async (req) => {
-        await req.onToolCall('ask_question', { question: 'How deep should we go?' })
+        await req.onToolCall('ask_question', {
+          words: 'Here is the next one.',
+          question: 'How deep should we go?'
+        })
         return { sessionId: 'a' }
       },
       textThenCheck('OK.')
@@ -707,7 +725,10 @@ describe('checks tied to plan nodes', () => {
     repo.appendMessage(s.id, 'teacher', 'earlier')
     const backend = new FakeBackend([
       async (req) => {
-        await req.onToolCall('ask_check', { ...choiceCheck, purpose: 'predict' })
+        await req.onToolCall('ask_check', {
+          ...choiceCheck,
+          purpose: 'predict'
+        })
         return { sessionId: 'a' }
       }
     ])
@@ -739,6 +760,76 @@ describe('side questions reach the teacher', () => {
     await runner.retry(s.id)
     expect(backend.calls[2].text.match(/What is a shadow here\?/g)).toHaveLength(1)
     expect(repo.undeliveredExchanges(s.id)).toHaveLength(0)
+  })
+})
+
+describe('what he did inside visuals reaches the teacher', () => {
+  const activity = {
+    asks: [
+      { q: 'More or less than the area?', tries: [{ a: 'less', right: false }], shown: false }
+    ],
+    controls: [{ name: 'n', label: 'Rectangles', tried: ['4', '8', '20'], last: '20' }],
+    replays: 0
+  }
+  const store = (id: string, run: string, at: number, a: object = activity): void =>
+    repo.setDemoAnswers(id, JSON.stringify({ runs: [{ run, at, activity: a }], told: null }))
+
+  it('rides with his next turn once, as exploration, and only after the turn succeeds', async () => {
+    const s = repo.createSession('Integrals', 'sonnet')
+    const backend = new FakeBackend([textThenCheck('Q1')])
+    const runner = makeRunner(backend)
+    await runner.start(s.id)
+    const d = repo.addDemo({ sessionId: s.id, messageSeq: 2, title: 'Riemann sum', brief: 'b' })
+    repo.updateDemo(d.id, { status: 'done', html: '<p></p>' })
+    const seen = repo.addDemo({ sessionId: s.id, messageSeq: 2, title: 'Only looked', brief: 'b' })
+    repo.updateDemo(seen.id, { status: 'done', html: '<p></p>' })
+    store(d.id, 'r1', 1)
+
+    backend.push(async () => {
+      throw new BackendError('network', 'offline')
+    })
+    await runner.message(s.id, 'next')
+    const sent = backend.calls[1].text
+    expect(sent).toContain('In the visuals, so far (exploration only, low weight')
+    expect(sent).toContain(
+      '- "Riemann sum": answered "More or less than the area?" with "less" (the visual marked it wrong); Rectangles (n): stopped at 3 settings (4, 8, 20), left at 20.'
+    )
+    expect(sent).not.toContain('Only looked')
+
+    backend.push(textThenCheck('Got it.'))
+    await runner.retry(s.id)
+    expect(backend.calls[2].text.match(/Riemann sum/g)).toHaveLength(1)
+
+    // Told once: the next turn says nothing until he does something new.
+    backend.push(textThenCheck('Next.'))
+    await runner.message(s.id, 'and now?')
+    expect(backend.calls[3].text).not.toContain('In the visuals')
+    store(d.id, 'r2', 2, {
+      ...activity,
+      asks: [],
+      controls: [],
+      replays: 0,
+      steps: { reached: 3, of: 4 }
+    })
+    // Something new: the visual's story is told again.
+    backend.push(textThenCheck('Again.'))
+    await runner.message(s.id, 'ok')
+    expect(backend.calls[4].text).toContain('"Riemann sum": went to step 3 of 4.')
+  })
+
+  it('nothing is ever scored from it', async () => {
+    const s = repo.createSession('Integrals', 'sonnet')
+    const backend = new FakeBackend([textThenCheck('Q1'), textThenCheck('Q2')])
+    const runner = makeRunner(backend)
+    await runner.start(s.id)
+    const d = repo.addDemo({ sessionId: s.id, messageSeq: 2, title: 'Riemann sum', brief: 'b' })
+    repo.updateDemo(d.id, { status: 'done', html: '<p></p>' })
+    store(d.id, 'r1', 1)
+    const before = repo.listChecks(s.id).map((c) => [c.id, c.verdict ?? null])
+    await runner.message(s.id, 'next')
+    // His skipped check stays without a verdict, and no check was answered for him.
+    expect(repo.listChecks(s.id).filter((c) => c.verdict).length).toBe(0)
+    expect(before.length).toBe(1)
   })
 })
 
@@ -1015,7 +1106,11 @@ describe('visuals made with the plan', () => {
       ['set_current_node', { id: 'n1' }],
       ['show_visual', { id: 'n1' }]
     ])
-    await turn([['lesson_done', { summary: 'Done.' }]])
+    // n2 is passed through without its visual, then the lesson ends.
+    await turn([
+      ['set_current_node', { id: 'n2' }],
+      ['lesson_done', { summary: 'You can now draw a shape with circles.' }]
+    ])
     expect(titles()).toEqual(['A'])
     expect(queued).toEqual([])
   })
@@ -1568,7 +1663,9 @@ describe('automatic compaction (study tools design §4)', () => {
     expect(compact).toHaveBeenCalledWith(s.id, expect.anything())
     expect(backend.calls[1].resumeId).toBeNull()
     expect(backend.calls[1].text).toContain('He knows normals; unsure about projection.')
-    expect(backend.calls[1].text).not.toContain('Teacher: First question')
+    // The last few messages stay word for word after the notes (only two here).
+    expect(backend.calls[1].text).toContain('Teacher: First question')
+    expect(repo.getSession(s.id)!.notesSeq).toBe(0)
     const got = repo.getSession(s.id)!
     expect(got.notes).toBe('He knows normals; unsure about projection.')
     expect(got.sdkSessionId).toBe('new')
@@ -1770,6 +1867,55 @@ describe('one persona per turn (teaching quality 2026-12-05)', () => {
   })
 })
 
+describe('the lesson ends only when nothing waits for him (bug 2026-12-15)', () => {
+  it('keeps the lesson open when the tutor poses a check and then calls lesson_done', async () => {
+    const s = repo.createSession('Made-up goal: circles drawing shapes', 'sonnet')
+    repo.updateSession(s.id, {
+      probe: { goal: 'g', strands: [] } as unknown as Session['probe'],
+      // One step only, so nothing but the waiting check stands in the way of the end.
+      plan: [{ id: 'n1', title: 'Spinners', dependsOn: [], status: 'current' }],
+      currentNodeId: 'n1',
+      phase: 'teaching'
+    })
+    const ended: string[] = []
+    let doneReply: { text: string; isError?: boolean } = { text: '' }
+    const backend = new FakeBackend([
+      textThenCheck('First check.'),
+      async (req) => {
+        req.onText('Nearly: now put t = 0 into your derivative.')
+        expect((await req.onToolCall('ask_check', choiceCheck)).isError).toBeFalsy()
+        doneReply = await req.onToolCall('lesson_done', { summary: 'x' })
+        return { sessionId: 'sdk1' }
+      }
+    ])
+    const runner = new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'SYSTEM',
+      onLessonDone: (id) => ended.push(id)
+    })
+    await runner.message(s.id, 'go on')
+    const first = repo.pendingCheck(s.id)!
+    await runner.answer(s.id, first.id, { choiceIndex: 1 })
+
+    expect(doneReply.isError).toBe(true)
+    const after = repo.getSession(s.id)!
+    expect(after.phase).toBe('teaching')
+    expect(after.plan!.map((n) => n.status)).toEqual(['current'])
+    // His reply and the new question are there to read and answer; no closing card.
+    const pending = repo.pendingCheck(s.id)!
+    expect(pending.id).not.toBe(first.id)
+    expect(repo.getTurnState(s.id)!.pendingCheckId).toBe(pending.id)
+    const msgs = repo.listMessages(s.id)
+    expect(msgs.some((m) => m.role === 'note')).toBe(false)
+    expect(msgs.at(-1)!.markdown).toBe(
+      'Nearly: now put t = 0 into your derivative.\n\nTry this one.'
+    )
+    expect(ended).toEqual([])
+  })
+})
+
 describe('a finished lesson can go on (fix round 2026-12-13)', () => {
   it('keeps the suggested ways on, then extends the same plan and finishes again', async () => {
     const s = repo.createSession('RSA', 'sonnet')
@@ -1790,7 +1936,12 @@ describe('a finished lesson can go on (fix round 2026-12-13)', () => {
       }
     const node = (id: string, dependsOn: string[] = []): object => ({ id, title: id, dependsOn })
     const backend = new FakeBackend([
-      call([['lesson_done', { summary: 'Done.', next: ['Key sizes', 'Padding'] }]])
+      call([
+        [
+          'lesson_done',
+          { summary: 'Why RSA works now makes sense.', next: ['Key sizes', 'Padding'] }
+        ]
+      ])
     ])
     const runner = new TurnRunner({
       repo,
@@ -1822,7 +1973,7 @@ describe('a finished lesson can go on (fix round 2026-12-13)', () => {
     await expect(runner.extend(s.id, 'Again')).rejects.toThrow()
 
     const check = repo.pendingCheck(s.id)!
-    backend.push(call([['lesson_done', { summary: 'Done again.' }]]))
+    backend.push(call([['lesson_done', { summary: 'Both steps of RSA now make sense.' }]]))
     await runner.answer(s.id, check.id, { choiceIndex: 0, confidence: 80 })
     expect(repo.getSession(s.id)!.phase).toBe('done')
     expect(ended).toEqual([s.id, s.id])
@@ -1891,5 +2042,416 @@ describe('the mistake log (2026-12-14)', () => {
     }).start(s.id)
     spy.mockRestore()
     expect(repo.getTurnState(s.id).status).toBe('idle')
+  })
+})
+
+describe('sittings: the pause before the plan, the style tip and the look back', () => {
+  const pausing = (backend: ModelBackend, now?: () => number): TurnRunner =>
+    new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'SYSTEM',
+      personas: personaLibrary().lib,
+      pauseForSitting: true,
+      now
+    })
+
+  /** The probe turn: it may not plan, and ends with the lesson waiting for his go. */
+  const probeOnly: Step = async (req) => {
+    const done = await req.onToolCall('probe_done', { ...probeArgs, minutes: 40 })
+    expect(done.text).toMatch(/end your turn without planning/)
+    const early = await req.onToolCall('set_plan', planArgs)
+    expect(early.isError).toBe(true)
+    expect(early.text).toMatch(/choosing the time for this sitting/)
+    req.onText('You hold the basics.')
+    return { sessionId: 'x' }
+  }
+
+  it('the tutor waits after the probe, and his go (even after a restart) makes the plan', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const probing = new FakeBackend([probeOnly])
+    await pausing(probing).start(s.id)
+    // With study time on, the probe is asked for its guess at the lesson's length.
+    expect(probing.calls[0].text).toContain('Lesson length: when you call probe_done')
+    let got = repo.getSession(s.id)!
+    expect(got.phase).toBe('planning')
+    expect(got.plan).toBeNull()
+    expect(got.probe?.minutes).toBe(40)
+    expect(repo.getTurnState(s.id).status).toBe('idle')
+
+    // A new runner over the same database: the pause survives a restart.
+    const backend = new FakeBackend([
+      async (req) => {
+        expect((await req.onToolCall('set_plan', planArgs)).isError).toBeFalsy()
+        // Not started in his own words: no style suggestion here.
+        const tip = await req.onToolCall('suggest_style', { voice: 'exam-coach', reason: 'r' })
+        expect(tip.isError).toBe(true)
+        req.onText('Here is the route.')
+        return { sessionId: 'x' }
+      }
+    ])
+    const runner = pausing(backend)
+    await runner.plan(s.id)
+    expect(backend.calls[0].text).toContain('pressed go. Plan the lesson now')
+    expect(backend.calls[0].text).not.toContain('suggest_style')
+    got = repo.getSession(s.id)!
+    expect(got.plan?.length).toBe(2)
+    expect(got.styleTip).toBeNull()
+    await expect(runner.plan(s.id)).rejects.toThrow(/no plan waiting/i)
+  })
+
+  it('a lesson from his own words may get a better voice; Retry keeps the go', async () => {
+    const s = repo.createSession('Paper 1 on Friday', 'sonnet', 'high', 'lesson', [], {
+      ownStart: true
+    })
+    const backend = new FakeBackend([
+      probeOnly,
+      async () => {
+        throw new BackendError('network', 'offline')
+      },
+      async (req) => {
+        expect(
+          (await req.onToolCall('suggest_style', { voice: 'guided', reason: 'same' })).isError
+        ).toBe(true)
+        await req.onToolCall('set_plan', planArgs)
+        const tip = await req.onToolCall('suggest_style', {
+          voice: 'exam-coach',
+          reason: 'Your exam is on Friday.'
+        })
+        expect(tip.isError).toBeFalsy()
+        return { sessionId: 'x' }
+      }
+    ])
+    const runner = pausing(backend)
+    await runner.start(s.id)
+    await runner.plan(s.id)
+    // The failed turn left no plan and no suggestion behind.
+    expect(repo.getSession(s.id)!.plan).toBeNull()
+    expect(repo.getSession(s.id)!.styleTip ?? null).toBeNull()
+    await runner.retry(s.id)
+    expect(backend.calls[2].text).toContain('He is taught in "guided" now')
+    expect(backend.calls[2].text).toContain('- exam-coach:')
+    expect(repo.getSession(s.id)!.styleTip).toEqual({
+      voice: 'exam-coach',
+      reason: 'Your exam is on Friday.'
+    })
+  })
+
+  it('with study time off the probe turn plans at once, with no sitting line and no minutes', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const backend = new FakeBackend([
+      async (req) => {
+        const done = await req.onToolCall('probe_done', { ...probeArgs, minutes: 40 })
+        expect(done.text).toMatch(/Now plan the lesson/)
+        expect((await req.onToolCall('set_plan', planArgs)).isError).toBeFalsy()
+        return { sessionId: 'x' }
+      }
+    ])
+    await new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'SYSTEM',
+      // As in the app: the clock tells nothing and nothing pauses while study time is off.
+      sitting: () => null,
+      pauseForSitting: () => false
+    }).start(s.id)
+    expect(backend.calls[0].text).not.toContain('Sitting:')
+    // Nor is the tutor asked for a guess nothing would show.
+    expect(backend.calls[0].text).not.toContain('Lesson length:')
+    const got = repo.getSession(s.id)!
+    expect(got.plan?.length).toBe(2)
+    expect(got.probe?.minutes).toBeUndefined()
+  })
+
+  it('a lesson paused before study time was switched off still gets its plan', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    let on = true
+    const backend = new FakeBackend([probeOnly])
+    const runner = new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'SYSTEM',
+      pauseForSitting: () => on
+    })
+    await runner.start(s.id)
+    expect(repo.getSession(s.id)!.plan).toBeNull()
+    on = false
+    backend.push(async (req) => {
+      expect((await req.onToolCall('set_plan', planArgs)).isError).toBeFalsy()
+      return { sessionId: 'x' }
+    })
+    await runner.plan(s.id)
+    expect(repo.getSession(s.id)!.plan?.length).toBe(2)
+  })
+
+  it('opens with a look back after more than a day away, not the same day', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const now = Date.now()
+    const backend = new FakeBackend([probeAndPlan, textThenCheck('Normals first.')])
+    const runner = new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'SYSTEM',
+      now: () => now
+    })
+    await runner.start(s.id)
+    await runner.message(s.id, 'Start the lesson.')
+    expect(backend.calls[1].text).not.toContain('Back after')
+
+    backend.push(textThenCheck('Where were we.'), textThenCheck('On we go.'))
+    // Everything so far happened three days and an hour before the (fake) clock's now.
+    const then = new Date(now - (3 * 24 + 1) * 60 * 60 * 1000).toISOString()
+    db.prepare('UPDATE messages SET created_at = ?').run(then)
+    await runner.answer(s.id, repo.pendingCheck(s.id)!.id, { choiceIndex: 0, confidence: 70 })
+    expect(backend.calls[2].text).toContain('Back after 3 days away')
+    await runner.answer(s.id, repo.pendingCheck(s.id)!.id, { choiceIndex: 0, confidence: 70 })
+    expect(backend.calls[3].text).not.toContain('Back after')
+  })
+})
+
+describe('a posed check ends the turn (token fix round 2, 2026-12-15)', () => {
+  it('ends the run at a posed check or question, never at a refused one', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const got: Record<string, { text: string; endTurn?: boolean; isError?: boolean }> = {}
+    const backend = new FakeBackend([
+      async (req) => {
+        got.probe = await req.onToolCall('probe_done', probeArgs)
+        got.plan = await req.onToolCall('set_plan', planArgs)
+        got.question = await req.onToolCall('ask_question', {
+          words: 'Here is the next one.',
+          question: 'Ready?'
+        })
+        // Refused while the question waits: a refusal never ends the turn.
+        got.again = await req.onToolCall('ask_question', {
+          words: 'Here is the next one.',
+          question: 'Again?'
+        })
+        return { sessionId: 'x' }
+      },
+      async (req) => {
+        req.onText('Normals first.')
+        got.step = await req.onToolCall('set_current_node', { id: 'n1' })
+        got.check = await req.onToolCall('ask_check', choiceCheck)
+        return { sessionId: 'x' }
+      }
+    ])
+    const runner = makeRunner(backend)
+    await runner.start(s.id)
+    await runner.message(s.id, 'Start the lesson.')
+    expect(got.probe.endTurn).toBeFalsy()
+    expect(got.plan.endTurn).toBeFalsy()
+    expect(got.question.endTurn).toBe(true)
+    expect(got.question.text).toMatch(/^Question shown with your words/)
+    expect(got.again.isError).toBe(true)
+    expect(got.again.endTurn).toBeFalsy()
+    expect(got.step.endTurn).toBeFalsy()
+    expect(got.check.endTurn).toBe(true)
+    expect(got.check.text).toMatch(/^Check shown with your words/)
+  })
+})
+
+describe('the words travel inside the check (token fix round 2, 2026-12-15)', () => {
+  it('makes them the tutor message, shown as they stream in and saved like any text', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const backend = new FakeBackend([
+      async (req) => {
+        req.onWords?.('Right: the slope')
+        req.onWords?.('Right: the slope is 4.')
+        await req.onToolCall('ask_check', {
+          ...choiceCheck,
+          words: 'Right: the slope is 4.\n\nNow this.'
+        })
+        return { sessionId: 'x' }
+      }
+    ])
+    await makeRunner(backend).start(s.id)
+    const teacher = repo.listMessages(s.id).filter((m) => m.role === 'teacher')
+    expect(teacher.map((m) => m.markdown)).toEqual(['Right: the slope is 4.\n\nNow this.'])
+    expect(repo.pendingCheck(s.id)!.messageSeq).toBe(teacher[0].seq)
+    const shown = updates
+      .filter((u) => u.kind === 'text-delta')
+      .map((u) => (u.data as { markdown: string }).markdown)
+    expect(shown).toEqual([
+      'Right: the slope',
+      'Right: the slope is 4.',
+      'Right: the slope is 4.\n\nNow this.'
+    ])
+  })
+
+  it('takes the words of a refused check off the screen, and ignores words after a posed one', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const backend = new FakeBackend([
+      async (req) => {
+        req.onText('First.')
+        req.onWords?.('Half a')
+        const bad = await req.onToolCall('ask_check', { ...choiceCheck, correctIndex: 9 })
+        expect(bad.isError).toBe(true)
+        await req.onToolCall('ask_check', choiceCheck)
+        req.onWords?.('A second check')
+        return { sessionId: 'x' }
+      }
+    ])
+    await makeRunner(backend).start(s.id)
+    const shown = updates
+      .filter((u) => u.kind === 'text-delta')
+      .map((u) => (u.data as { markdown: string }).markdown)
+    expect(shown).toEqual(['First.', 'First.\n\nHalf a', 'First.', 'First.\n\nTry this one.'])
+    expect(repo.listMessages(s.id).at(-1)!.markdown).toBe('First.\n\nTry this one.')
+  })
+
+  it('keeps where a conversation started, so compaction counts only what the lesson adds', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const turn =
+      (r: Partial<TurnResult>): Step =>
+      async (req) => {
+        await req.onToolCall('ask_check', choiceCheck)
+        return { sessionId: 'c1', ...r }
+      }
+    const backend = new FakeBackend([
+      turn({ contextTokens: 18_000, baseTokens: 17_500 }),
+      turn({ contextTokens: 47_000 })
+    ])
+    const compact = vi.fn(async () => 'notes')
+    const runner = new TurnRunner({ repo, backend, emit: (u) => updates.push(u), compact })
+    await runner.start(s.id)
+    expect(repo.getSession(s.id)!.contextBase).toBe(17_500)
+    await runner.answer(s.id, repo.pendingCheck(s.id)!.id, { choiceIndex: 0 })
+    // A resumed run reports no start of its own: the first one stands.
+    expect(backend.calls[1].resumeId).toBe('c1')
+    expect(repo.getSession(s.id)).toMatchObject({ contextTokens: 47_000, contextBase: 17_500 })
+  })
+})
+
+describe('prompt and tools by phase (token fix 2026-12-15)', () => {
+  const plain = (backend: ModelBackend): TurnRunner =>
+    new TurnRunner({ repo, backend, emit: (u) => updates.push(u) })
+  const PROBING = '# Phase 1: Probing'
+
+  it('a lesson that starts by probing keeps the full prompt for its whole conversation', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const backend = new FakeBackend([
+      probeAndPlan,
+      async (req) => {
+        await req.onToolCall('set_current_node', { id: 'n1' })
+        await req.onToolCall('ask_check', choiceCheck)
+        return { sessionId: 'x' }
+      }
+    ])
+    const runner = plain(backend)
+    await runner.start(s.id)
+    await runner.message(s.id, 'Start the lesson.')
+    expect(backend.calls[0].systemPrompt).toContain(PROBING)
+    expect(backend.calls[1].resumeId).toBe('x')
+    // Claude Code would keep the first prompt anyway; sending the same one changes nothing.
+    expect(backend.calls[1].systemPrompt).toBe(backend.calls[0].systemPrompt)
+    // The tools follow the phase: the probe's tools while probing, teaching's once it starts.
+    expect(backend.calls[0].tools).toContain('probe_done')
+    expect(backend.calls[0].tools).toContain('set_plan')
+    expect(backend.calls[0].tools).not.toContain('lesson_done')
+    expect(backend.calls[1].tools).toContain('lesson_done')
+    expect(backend.calls[1].tools).toContain('set_current_node')
+    expect(backend.calls[1].tools).not.toContain('probe_done')
+  })
+
+  it('a conversation that starts while teaching leaves out the probing section', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    repo.updateSession(s.id, {
+      probe: { goal: 'g', strands: [] } as unknown as Session['probe'],
+      plan: [{ id: 'n1', title: 'A', dependsOn: [], status: 'current' }],
+      currentNodeId: 'n1',
+      phase: 'teaching'
+    })
+    const backend = new FakeBackend([textThenCheck('One', 't1'), textThenCheck('Two', 't1')])
+    const runner = plain(backend)
+    await runner.message(s.id, 'go on')
+    await runner.answer(s.id, repo.pendingCheck(s.id)!.id, { choiceIndex: 0 })
+    expect(backend.calls[0].resumeId).toBeNull()
+    expect(backend.calls[0].systemPrompt).not.toContain(PROBING)
+    expect(backend.calls[0].systemPrompt).toContain('# Phase 3: Teaching')
+    expect(backend.calls[1].resumeId).toBe('t1')
+    expect(backend.calls[1].systemPrompt).toBe(backend.calls[0].systemPrompt)
+  })
+
+  it('a conversation it does not know (the app restarted) gets the prompt with every section', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    repo.updateSession(s.id, {
+      probe: { goal: 'g', strands: [] } as unknown as Session['probe'],
+      plan: [{ id: 'n1', title: 'A', dependsOn: [], status: 'current' }],
+      currentNodeId: 'n1',
+      phase: 'teaching',
+      sdkSessionId: 'from-before'
+    })
+    const backend = new FakeBackend([textThenCheck('One', 'from-before')])
+    await plain(backend).message(s.id, 'go on')
+    expect(backend.calls[0].resumeId).toBe('from-before')
+    expect(backend.calls[0].systemPrompt).toContain(PROBING)
+  })
+
+  it('with study time on, the probing turn has no set_plan, and the go press may suggest a voice', async () => {
+    const s = repo.createSession('Goal', 'sonnet', 'high', 'lesson', [], { ownStart: true })
+    const backend = new FakeBackend([
+      async (req) => {
+        await req.onToolCall('probe_done', probeArgs)
+        req.onText('Found it.')
+        return { sessionId: 'p' }
+      },
+      async (req) => {
+        await req.onToolCall('set_plan', planArgs)
+        return { sessionId: 'p' }
+      }
+    ])
+    const runner = new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'S',
+      pauseForSitting: true
+    })
+    await runner.start(s.id)
+    expect(backend.calls[0].tools).not.toContain('set_plan')
+    await runner.plan(s.id)
+    expect(backend.calls[1].tools).toContain('set_plan')
+    expect(backend.calls[1].tools).toContain('suggest_style')
+    expect(backend.calls[1].tools).not.toContain('ask_check')
+  })
+})
+
+describe('a continuing conversation gets a shorter header (token fix 2026-12-15)', () => {
+  it('gives the goal once in the first turn, and the lesson-length request in full once', async () => {
+    const s = repo.createSession('Distance from a point to a plane', 'sonnet')
+    const backend = new FakeBackend([textThenCheck('Q1'), textThenCheck('Q2'), textThenCheck('Q3')])
+    const runner = new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'SYSTEM',
+      pauseForSitting: true
+    })
+    await runner.start(s.id)
+    // The first turn names the goal once, in his own words.
+    const first = backend.calls[0].text
+    expect(first).not.toContain('Goal: ')
+    expect(first).toContain('Distance from a point to a plane')
+    expect(first).toContain(LESSON_LENGTH_LINE)
+
+    await runner.answer(s.id, repo.pendingCheck(s.id)!.id, { choiceIndex: 0 })
+    const second = backend.calls[1]
+    expect(second.resumeId).toBe('sdk1')
+    expect(second.text).toContain('Goal: Distance from a point to a plane')
+    expect(second.text).not.toContain(LESSON_LENGTH_LINE)
+    expect(second.text).toContain(LESSON_LENGTH_AGAIN)
+    // The saved input keeps the whole header, for a retry or a fresh conversation.
+    expect(repo.getLastInput(s.id)!.text).toContain(LESSON_LENGTH_LINE)
+
+    // A conversation that starts afresh (its copy was lost) gets the request in full again.
+    repo.updateSession(s.id, { sdkSessionId: null })
+    await runner.answer(s.id, repo.pendingCheck(s.id)!.id, { choiceIndex: 0 })
+    const third = backend.calls[2]
+    expect(third.resumeId).toBeNull()
+    expect(third.text).toContain(LESSON_LENGTH_LINE)
   })
 })

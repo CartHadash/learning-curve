@@ -4,6 +4,7 @@ import {
   CHECK_WAITING_ERROR,
   type ToolContext
 } from '../../src/core/engine/validate-tools'
+import { WORDS_MISSING } from '../../src/core/engine/tool-schemas'
 
 const probing: ToolContext = {
   phase: 'probing',
@@ -18,11 +19,35 @@ const teaching: ToolContext = {
   planIds: ['n1', 'n2']
 }
 
+describe('the words he reads with a check or question (token fix round 2)', () => {
+  const check = { kind: 'math', prompt: 'Find $x$.', expectedLatex: '4' }
+  it('refuses a check or question without words, saying what to put there', () => {
+    for (const words of [undefined, '', '   ']) {
+      expect(validateToolCall('ask_check', { ...check, words }, probing)).toEqual({
+        ok: false,
+        error: WORDS_MISSING
+      })
+      expect(validateToolCall('ask_question', { words, question: 'Why?' }, probing)).toEqual({
+        ok: false,
+        error: WORDS_MISSING
+      })
+    }
+  })
+
+  it('trims the words and puts back the backslashes JSON swallowed', () => {
+    const r = validateToolCall('ask_check', { ...check, words: ' As $h \to 0$, ' }, probing)
+    expect(r.ok && r.value.name === 'ask_check' && r.value.args.words).toBe('As $h \\to 0$,')
+    const q = validateToolCall('ask_question', { words: '$\theta$?', question: 'Q' }, probing)
+    expect(q.ok && q.value.name === 'ask_question' && q.value.args.words).toBe('$\\theta$?')
+  })
+})
+
 describe('ask_check', () => {
   it('accepts a valid choice check', () => {
     const r = validateToolCall(
       'ask_check',
       {
+        words: 'Here is the next one.',
         kind: 'choice',
         prompt: 'Which?',
         options: ['A', 'B', 'C'],
@@ -38,27 +63,48 @@ describe('ask_check', () => {
     expect(
       validateToolCall(
         'ask_check',
-        { kind: 'choice', prompt: 'Q', options: ['A'], correctIndex: 0 },
+        {
+          words: 'Here is the next one.',
+          kind: 'choice',
+          prompt: 'Q',
+          options: ['A'],
+          correctIndex: 0
+        },
         probing
       ).ok
     ).toBe(false)
     expect(
       validateToolCall(
         'ask_check',
-        { kind: 'choice', prompt: 'Q', options: ['A', ' a '], correctIndex: 0 },
+        {
+          words: 'Here is the next one.',
+          kind: 'choice',
+          prompt: 'Q',
+          options: ['A', ' a '],
+          correctIndex: 0
+        },
         probing
       ).ok
     ).toBe(false)
     expect(
       validateToolCall(
         'ask_check',
-        { kind: 'choice', prompt: 'Q', options: ['A', 'B'], correctIndex: 2 },
+        {
+          words: 'Here is the next one.',
+          kind: 'choice',
+          prompt: 'Q',
+          options: ['A', 'B'],
+          correctIndex: 2
+        },
         probing
       ).ok
     ).toBe(false)
     expect(
-      validateToolCall('ask_check', { kind: 'choice', prompt: 'Q', options: ['A', 'B'] }, probing)
-        .ok
+      validateToolCall(
+        'ask_check',
+        { words: 'Here is the next one.', kind: 'choice', prompt: 'Q', options: ['A', 'B'] },
+        probing
+      ).ok
     ).toBe(false)
   })
 
@@ -66,42 +112,65 @@ describe('ask_check', () => {
     expect(
       validateToolCall(
         'ask_check',
-        { kind: 'math', prompt: 'Differentiate', expectedLatex: '2x' },
+        {
+          words: 'Here is the next one.',
+          kind: 'math',
+          prompt: 'Differentiate',
+          expectedLatex: '2x'
+        },
         teaching
       ).ok
     ).toBe(true)
-    expect(validateToolCall('ask_check', { kind: 'math', prompt: 'Prove it' }, teaching).ok).toBe(
-      true
-    )
     expect(
       validateToolCall(
         'ask_check',
-        { kind: 'math', prompt: 'Q', expectedLatex: '\\frac{1}{2' },
+        { words: 'Here is the next one.', kind: 'math', prompt: 'Prove it' },
+        teaching
+      ).ok
+    ).toBe(true)
+    expect(
+      validateToolCall(
+        'ask_check',
+        { words: 'Here is the next one.', kind: 'math', prompt: 'Q', expectedLatex: '\\frac{1}{2' },
         teaching
       ).ok
     ).toBe(false)
     expect(
       validateToolCall(
         'ask_check',
-        { kind: 'math', prompt: 'Q', expectedLatex: '2', sigFigs: 0 },
+        {
+          words: 'Here is the next one.',
+          kind: 'math',
+          prompt: 'Q',
+          expectedLatex: '2',
+          sigFigs: 0
+        },
         teaching
       ).ok
     ).toBe(false)
   })
 
   it('refuses explain checks while probing, allows them while teaching', () => {
-    expect(validateToolCall('ask_check', { kind: 'explain', prompt: 'Why?' }, probing).ok).toBe(
-      false
-    )
-    expect(validateToolCall('ask_check', { kind: 'explain', prompt: 'Why?' }, teaching).ok).toBe(
-      true
-    )
+    expect(
+      validateToolCall(
+        'ask_check',
+        { words: 'Here is the next one.', kind: 'explain', prompt: 'Why?' },
+        probing
+      ).ok
+    ).toBe(false)
+    expect(
+      validateToolCall(
+        'ask_check',
+        { words: 'Here is the next one.', kind: 'explain', prompt: 'Why?' },
+        teaching
+      ).ok
+    ).toBe(true)
   })
 
   it('refuses a second check while one is waiting, with the exact message', () => {
     const r = validateToolCall(
       'ask_check',
-      { kind: 'explain', prompt: 'Why?' },
+      { words: 'Here is the next one.', kind: 'explain', prompt: 'Why?' },
       { ...teaching, pendingCheckId: 'c1' }
     )
     expect(r).toEqual({ ok: false, error: CHECK_WAITING_ERROR })
@@ -112,13 +181,16 @@ describe('ask_check', () => {
 describe('ask_question', () => {
   it('accepts a question with optional options, refuses while a check waits', () => {
     expect(
-      validateToolCall('ask_question', { question: 'Which level?', options: ['SL', 'HL'] }, probing)
-        .ok
+      validateToolCall(
+        'ask_question',
+        { words: 'Here is the next one.', question: 'Which level?', options: ['SL', 'HL'] },
+        probing
+      ).ok
     ).toBe(true)
     expect(
       validateToolCall(
         'ask_question',
-        { question: 'Which level?' },
+        { words: 'Here is the next one.', question: 'Which level?' },
         { ...probing, pendingCheckId: 'c' }
       ).ok
     ).toBe(false)
@@ -200,9 +272,29 @@ describe('set_current_node and lesson_done', () => {
     expect(validateToolCall('set_current_node', { id: 'n2' }, teaching).ok).toBe(true)
     expect(validateToolCall('set_current_node', { id: 'n9' }, teaching).ok).toBe(false)
   })
+  const recap = { summary: 'You can now find the distance from a point to a plane.' }
   it('lesson_done is only accepted while teaching', () => {
-    expect(validateToolCall('lesson_done', { summary: 'done' }, teaching).ok).toBe(true)
-    expect(validateToolCall('lesson_done', { summary: 'done' }, probing).ok).toBe(false)
+    expect(validateToolCall('lesson_done', recap, teaching).ok).toBe(true)
+    expect(validateToolCall('lesson_done', recap, probing).ok).toBe(false)
+  })
+  // A real lesson (2026-12-15): the tutor posed a new check, then ended the lesson in the same
+  // turn with the recap "x", so he never got to answer and the closing card showed "x".
+  it('lesson_done is refused while a check posed this turn waits for him', () => {
+    const r = validateToolCall('lesson_done', recap, { ...teaching, pendingCheckId: 'c1' })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toMatch(/check is waiting/i)
+  })
+  it('lesson_done needs a real recap, not a stray placeholder', () => {
+    for (const summary of ['x', '  x  ', '...', 'Done.', 'ok ok'])
+      expect(validateToolCall('lesson_done', { summary }, teaching).ok, summary).toBe(false)
+    expect(
+      validateToolCall('lesson_done', { summary: 'Fourier sums now make sense.' }, teaching).ok
+    ).toBe(true)
+  })
+  it('lesson_done is refused while plan steps are still to do', () => {
+    const r = validateToolCall('lesson_done', recap, { ...teaching, openSteps: ['n2'] })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toContain('n2')
   })
 })
 
@@ -228,14 +320,28 @@ describe('ask_check: purpose and plan node', () => {
   const choice = { kind: 'choice', prompt: 'p', options: ['a', 'b'], correctIndex: 0 }
   it('accepts a prediction tied to a plan node while teaching', () => {
     expect(
-      validateToolCall('ask_check', { ...choice, purpose: 'predict', nodeId: 'n1' }, teaching).ok
+      validateToolCall(
+        'ask_check',
+        { words: 'Here is the next one.', ...choice, purpose: 'predict', nodeId: 'n1' },
+        teaching
+      ).ok
     ).toBe(true)
   })
   it('refuses a prediction while probing', () => {
-    expect(validateToolCall('ask_check', { ...choice, purpose: 'predict' }, probing).ok).toBe(false)
+    expect(
+      validateToolCall(
+        'ask_check',
+        { words: 'Here is the next one.', ...choice, purpose: 'predict' },
+        probing
+      ).ok
+    ).toBe(false)
   })
   it('refuses a node that is not in the plan', () => {
-    const r = validateToolCall('ask_check', { ...choice, nodeId: 'zz' }, teaching)
+    const r = validateToolCall(
+      'ask_check',
+      { words: 'Here is the next one.', ...choice, nodeId: 'zz' },
+      teaching
+    )
     expect(r.ok).toBe(false)
   })
 })
@@ -338,6 +444,16 @@ describe('library tools', () => {
     expect(
       validateToolCall('search_library', { query: 'x' }, { ...teaching, pendingCheckId: 'c' }).ok
     ).toBe(false)
+  })
+  it('find_sections takes topic codes and title words, and nothing too long', () => {
+    expect(validateToolCall('find_sections', { topics: ['T1'], query: 'waves' }, teaching).ok).toBe(
+      true
+    )
+    expect(validateToolCall('find_sections', {}, probing).ok).toBe(true)
+    expect(validateToolCall('find_sections', { query: 'x'.repeat(101) }, teaching).ok).toBe(false)
+    expect(validateToolCall('find_sections', {}, { ...teaching, pendingCheckId: 'c' }).ok).toBe(
+      false
+    )
   })
 })
 
@@ -508,7 +624,13 @@ describe('practice tools', () => {
   })
 
   it('lesson tools are refused in practice and practice tools in lessons', () => {
-    expect(validateToolCall('ask_check', { kind: 'explain', prompt: 'Why?' }, idle).ok).toBe(false)
+    expect(
+      validateToolCall(
+        'ask_check',
+        { words: 'Here is the next one.', kind: 'explain', prompt: 'Why?' },
+        idle
+      ).ok
+    ).toBe(false)
     expect(validateToolCall('pose_problem', pose, teaching).ok).toBe(false)
   })
 })

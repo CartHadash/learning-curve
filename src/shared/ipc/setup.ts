@@ -1,5 +1,6 @@
 /** IPC channels for sign-in, first-run setup, the profile and tutor personas. Combined into IpcContract in ../ipc.ts. */
 import type { PersonaList } from '../../core/personas/persona'
+import type { VisualSkillEntry } from '../../core/engine/visual-skill'
 import type { SignInState } from '../../core/setup/sign-in-plan'
 import type { Session } from '../../core/types'
 
@@ -44,4 +45,6 @@ export interface SetupChannels {
   'setup:open': { req: { which: 'sign-in' | 'plans' }; res: void }
   /** Opens his personas folder in Finder. */
   'personas:open-folder': { req: void; res: void }
+  'visual-skills:list': { req: void; res: VisualSkillEntry[] }
+  'visual-skills:open-folder': { req: void; res: void }
 }

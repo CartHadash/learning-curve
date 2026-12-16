@@ -25,6 +25,7 @@ export const JOB_USE: Readonly<Record<JobKind, AiUse>> = {
   'paper-write': 'papers',
   'paper-mark': 'papers',
   'file-label': 'papers',
+  'file-read': 'papers',
   setup: 'setup',
   'subject-draft': 'setup'
 }

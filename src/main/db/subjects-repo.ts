@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import type { Db } from './connection'
 import type { CatalogSubject } from '../../core/subjects/catalog'
 import type { Subject, Topic } from '../../core/subjects/types'
-import type { BoundaryRow } from '../../core/marks/boundaries'
 import type { Boundary } from '../../core/marks/types'
 import type { SessionTag } from '../../core/subjects/types'
 import type { TopicEvidence } from '../../core/subjects/proficiency'
@@ -37,7 +36,6 @@ const toTopic = (r: Row): Topic => ({
   edited: r.edited === 1
 })
 
-const TIMEZONE_KEY = 'exam_timezone'
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** His subjects and topic lists. The built-in catalogue seeds them; his edits always win. */
@@ -414,62 +412,6 @@ export class SubjectsRepo {
     return n
   }
 
-  /** Saves the boundaries for his subjects in his time zone (core subjects have one set). Rows he
-   * edited are kept. Returns the subjects saved and those the PDF didn't have. */
-  importBoundaries(
-    rows: BoundaryRow[],
-    timezone: number,
-    source: string
-  ): { saved: string[]; missing: string[] } {
-    const saved: string[] = []
-    const missing: string[] = []
-    if ([1, 2, 3].includes(timezone))
-      this.db
-        .prepare(
-          `INSERT INTO settings (key, value) VALUES (?, ?)
-           ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-        )
-        .run(TIMEZONE_KEY, String(timezone))
-    const upsert = this.db.prepare(
-      `INSERT INTO grade_boundaries (subject_id, component, max, bounds, source, timezone)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(subject_id, component) DO UPDATE SET max = excluded.max, bounds = excluded.bounds,
-         source = excluded.source, timezone = excluded.timezone
-       WHERE grade_boundaries.source <> 'edited'`
-    )
-    for (const s of this.subjects()) {
-      if (s.track || !s.pdfName) continue
-      const want = s.pdfName.toLowerCase()
-      const mine = rows.filter(
-        (r) =>
-          r.subject.toLowerCase() === want &&
-          (s.level === 'core' ? r.level === 'core' : r.level === s.level && r.timezone === timezone)
-      )
-      if (!mine.length) {
-        missing.push(s.id)
-        continue
-      }
-      for (const r of mine)
-        upsert.run(
-          s.id,
-          r.component.toLowerCase(),
-          r.max,
-          JSON.stringify(r.lower),
-          source,
-          r.timezone
-        )
-      saved.push(s.id)
-    }
-    return { saved, missing }
-  }
-
-  /** His exam time zone (1–3), remembered from the last boundaries import; null before one. */
-  timezone(): number | null {
-    const r = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(TIMEZONE_KEY) as
-      { value: string } | undefined
-    return r ? Number(r.value) : null
-  }
-
   boundaries(subjectId: string): Boundary[] {
     return (
       this.db
@@ -488,7 +430,7 @@ export class SubjectsRepo {
     }))
   }
 
-  /** His edit of one component's boundaries; a later import never overwrites it. */
+  /** His edit of one component's boundaries. */
   setBoundary(subjectId: string, component: string, lower: number[]): void {
     const s = this.subject(subjectId)
     if (!s) throw new Error(tMain('main.data.topics.unknown_subject'))

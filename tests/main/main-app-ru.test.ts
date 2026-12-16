@@ -77,7 +77,7 @@ describe('attaching a file the window names', () => {
     for (const path of ['notes.pdf', '/made-up/missing.pdf', '/made-up/../etc/hosts.txt'])
       await expect(
         Promise.resolve().then(() => add(null, { sessionId: 's1', paths: [path] }))
-      ).rejects.toThrow('Only PDFs and code or text files can be attached.')
+      ).rejects.toThrow('Only PDFs, slides (.pptx), photos and code or text files can be attached.')
   })
 
   it('setup refuses it too, before the library sees it', async () => {
@@ -86,7 +86,7 @@ describe('attaching a file the window names', () => {
     const add = handlers.get('setup:add-file')!
     await expect(
       Promise.resolve().then(() => add(null, { path: '/made-up/Downloads/guide.pdf' }))
-    ).rejects.toThrow('Only PDFs and code or text files')
+    ).rejects.toThrow('Only PDFs, slides (.pptx), photos and code or text files')
     expect(addFile).not.toHaveBeenCalled()
   })
 })

@@ -10,6 +10,7 @@ import {
   createSdkMcpServer,
   query,
   tool,
+  type HookCallback,
   type Options,
   type SDKUserMessage,
   type SpawnOptions
@@ -31,6 +32,7 @@ import { providerVars } from '../../core/ai/provider-errors'
 import type { ProcessRegistry } from '../processes/process-registry'
 import { tMain } from '../language/i18n'
 import { toolContent } from './lesson-tools'
+import { WordsWatcher } from '../../core/engine/partial-words'
 
 /** The registry's part the backend needs: start Claude for a job, and tell a Stop from a fault. */
 export type ClaudeSpawner = Pick<ProcessRegistry, 'spawn' | 'stopped'> &
@@ -76,6 +78,22 @@ export function isolatedEnv(
   return env
 }
 
+/**
+ * The note Claude Code keeps in the conversation when a turn is ended after a tool (it reads
+ * "… hook stopped continuation: <this>"), so the next turn finds nothing that looks like a fault.
+ */
+export const TURN_OVER = "Your turn ends here; the learner's reply comes next."
+
+/**
+ * Ends the run right after a tool whose result asked for it (ToolResult.endTurn), so Claude Code
+ * makes no further model call that would only re-read the whole lesson to write text nobody sees.
+ * Checked with the installed Claude Code on 2026-12-15: the run ends as a success (terminal reason
+ * hook_stopped) and the resumed conversation carries on normally.
+ */
+export function endTurnHook(shouldEnd: () => boolean): HookCallback {
+  return async () => (shouldEnd() ? { continue: false, stopReason: TURN_OVER } : {})
+}
+
 export class AgentSdkBackend implements ModelBackend {
   constructor(
     private readonly opts: {
@@ -117,11 +135,15 @@ export class AgentSdkBackend implements ModelBackend {
         tMain('main.engine.errors.claude_missing')
       )
 
+    /** A tool call in this run asked for the turn to end (see endTurnHook). */
+    let ended = false
     const server = createSdkMcpServer({
       name: SERVER,
       tools: (req.tools ?? LESSON_TOOLS).map((name) =>
         tool(name, TOOL_DESCRIPTIONS[name], TOOL_SHAPES[name] as ZodRawShape, async (args) => {
-          return toolContent(await req.onToolCall(name, args))
+          const result = await req.onToolCall(name, args)
+          if (result.endTurn && !result.isError) ended = true
+          return toolContent(result)
         })
       )
     })
@@ -164,8 +186,15 @@ export class AgentSdkBackend implements ModelBackend {
     let streaming = false
     // How full the context was at Claude's last reply, and the window it has.
     let contextTokens: number | undefined
+    let baseTokens: number | undefined
     let contextWindow: number | undefined
+    // The input of each tool call in the reply being streamed, by its block's index.
+    const inputs = new Map<number, { tool: string; json: string }>()
+    const words = new WordsWatcher(req.onWords)
     const reported: Array<{ id: string; usage: MessageUsage }> = []
+    /** Each streamed reply's final output tokens, by message id. */
+    const finalOutput = new Map<string, number>()
+    let streamedId: string | undefined
     const models = new Set<string>()
 
     try {
@@ -181,7 +210,9 @@ export class AgentSdkBackend implements ModelBackend {
             : {
                 mcpServers: { [SERVER]: server },
                 allowedTools: allowedTools(req.tools ?? LESSON_TOOLS),
-                maxTurns: 12
+                maxTurns: 12,
+                // Passed in code, so it works with no settings files loaded (ISOLATION).
+                hooks: { PostToolUse: [{ hooks: [endTurnHook(() => ended)] }] }
               }),
           includePartialMessages: true,
           cwd: this.opts.cwd,
@@ -207,6 +238,27 @@ export class AgentSdkBackend implements ModelBackend {
         if (m.type === 'stream_event') {
           streaming = true
           const ev = m.event
+          // The assistant message carries the usage from the start of the reply, when only a
+          // token or two is written; the final output count comes in the reply's message_delta.
+          if (ev.type === 'message_start') {
+            streamedId = ev.message.id
+            inputs.clear()
+            words.reset()
+          }
+          if (ev.type === 'content_block_start' && ev.content_block.type === 'tool_use')
+            inputs.set(ev.index, {
+              tool: ev.content_block.name.replace(`mcp__${SERVER}__`, ''),
+              json: ''
+            })
+          if (ev.type === 'content_block_delta' && ev.delta.type === 'input_json_delta') {
+            const call = inputs.get(ev.index)
+            if (call) {
+              call.json += ev.delta.partial_json
+              words.update(ev.index, call.tool, call.json)
+            }
+          }
+          if (ev.type === 'message_delta' && streamedId && ev.usage?.output_tokens)
+            finalOutput.set(streamedId, ev.usage.output_tokens)
           if (ev.type === 'content_block_start' && ev.content_block.type === 'text' && wroteText)
             req.onText('\n\n')
           if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') {
@@ -227,12 +279,15 @@ export class AgentSdkBackend implements ModelBackend {
             | undefined
           if (used) reported.push({ id: m.message.id, usage: used })
           if (m.message.model && !m.message.model.startsWith('<')) models.add(m.message.model)
-          if (used)
-            contextTokens =
+          if (used) {
+            const read =
               (used.input_tokens ?? 0) +
-              (used.output_tokens ?? 0) +
               (used.cache_read_input_tokens ?? 0) +
               (used.cache_creation_input_tokens ?? 0)
+            contextTokens = read + (used.output_tokens ?? 0)
+            // A new conversation's first call reads only the instructions, tools and first message.
+            if (!req.resumeId && baseTokens === undefined && read > 0) baseTokens = read
+          }
           if (m.error) {
             sdkError = m.error
             continue // a synthetic error message: never show its text as teaching
@@ -272,9 +327,23 @@ export class AgentSdkBackend implements ModelBackend {
     return {
       sessionId,
       ...(contextTokens ? { contextTokens } : {}),
+      ...(baseTokens ? { baseTokens } : {}),
       ...(contextWindow ? { contextWindow } : {}),
-      ...(reported.length ? { usage: sumUsage(reported) } : {}),
+      ...(reported.length ? { usage: sumUsage(withFinalOutput(reported, finalOutput)) } : {}),
       ...(models.size ? { models: [...models] } : {})
     }
   }
+}
+
+/** Each reply's usage with its final output count from the stream, where one came. */
+export function withFinalOutput(
+  reported: Array<{ id: string; usage: MessageUsage }>,
+  finalOutput: ReadonlyMap<string, number>
+): Array<{ id: string; usage: MessageUsage }> {
+  return reported.map((r) => {
+    const final = finalOutput.get(r.id)
+    return final && final > (r.usage.output_tokens ?? 0)
+      ? { id: r.id, usage: { ...r.usage, output_tokens: final } }
+      : r
+  })
 }

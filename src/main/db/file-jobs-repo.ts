@@ -1,5 +1,5 @@
 import type { Db } from './connection'
-import type { FileJob, FileKind, JobStage } from '../../core/pipeline/types'
+import type { FileJob, FileKind, JobStage, LabellerName } from '../../core/pipeline/types'
 
 type Row = Record<string, unknown>
 export type FileJobPatch = Partial<Omit<FileJob, 'fileId' | 'updatedAt'>>
@@ -18,6 +18,7 @@ const toJob = (r: Row): FileJob => ({
   unsplitPages: JSON.parse((r.unsplit_pages as string) || '[]') as number[],
   unlabelled: r.unlabelled as number,
   estimate: typeof r.estimate === 'string' ? (JSON.parse(r.estimate) as FileJob['estimate']) : null,
+  labelledBy: (r.labelled_by as LabellerName | null) ?? null,
   updatedAt: r.updated_at as string
 })
 
@@ -34,7 +35,8 @@ const BLANK: Omit<FileJob, 'fileId' | 'updatedAt'> = {
   pastPaperId: null,
   unsplitPages: [],
   unlabelled: 0,
-  estimate: null
+  estimate: null,
+  labelledBy: null
 }
 
 /** One stored job per library file: what the file is and how far its preparation got. */
@@ -72,13 +74,14 @@ export class FileJobsRepo {
     this.db
       .prepare(
         `INSERT INTO file_jobs (file_id, subject_id, kind, kind_chosen, stage, done, total, error,
-           scheme_file_id, past_paper_id, unsplit_pages, unlabelled, estimate, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           scheme_file_id, past_paper_id, unsplit_pages, unlabelled, estimate, labelled_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(file_id) DO UPDATE SET subject_id = excluded.subject_id, kind = excluded.kind,
            kind_chosen = excluded.kind_chosen, stage = excluded.stage, done = excluded.done,
            total = excluded.total, error = excluded.error, scheme_file_id = excluded.scheme_file_id,
            past_paper_id = excluded.past_paper_id, unsplit_pages = excluded.unsplit_pages,
            unlabelled = excluded.unlabelled, estimate = excluded.estimate,
+           labelled_by = excluded.labelled_by,
            updated_at = excluded.updated_at`
       )
       .run(
@@ -95,6 +98,7 @@ export class FileJobsRepo {
         JSON.stringify(j.unsplitPages),
         j.unlabelled,
         j.estimate ? JSON.stringify(j.estimate) : null,
+        j.labelledBy,
         at
       )
     return this.get(fileId)!

@@ -790,6 +790,100 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
       CREATE INDEX slips_message ON slips(message_id);
     `
+  },
+  {
+    // Question history import 2026-12-15: each history row that added a use, by its key, so
+    // importing the same file again does not count those uses twice.
+    version: 40,
+    sql: `
+      CREATE TABLE history_imports (
+        key         TEXT PRIMARY KEY,
+        question_id INTEGER NOT NULL REFERENCES past_questions(id) ON DELETE CASCADE,
+        imported_at TEXT NOT NULL
+      );
+    `
+  },
+  {
+    // Apple's on-device model 2026-12-15: which model gave a file's topics, shown on its row.
+    version: 41,
+    sql: `
+      ALTER TABLE file_jobs ADD COLUMN labelled_by TEXT;
+    `
+  },
+  {
+    // File pipeline run 5 (2026-12-15): notes, slides and photos split into sections with topics,
+    // for the tutor's find_sections. A section is a page range of a library file.
+    version: 42,
+    sql: `
+      CREATE TABLE file_sections (
+        id         INTEGER PRIMARY KEY,
+        file_id    INTEGER NOT NULL REFERENCES library_files(id) ON DELETE CASCADE,
+        subject_id TEXT,
+        ord        INTEGER NOT NULL,
+        title      TEXT NOT NULL,
+        from_page  INTEGER NOT NULL,
+        to_page    INTEGER NOT NULL,
+        topic      TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX file_sections_file ON file_sections(file_id, ord);
+      CREATE INDEX file_sections_subject ON file_sections(subject_id, topic);
+    `
+  },
+  {
+    // Sittings, the rest (2026-12-15): whether he started the lesson from his own words (the box
+    // or a floating idea), and the tutor's suggestion of a better style while the plan waits.
+    version: 43,
+    sql: `
+      ALTER TABLE sessions ADD COLUMN own_start INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sessions ADD COLUMN style_tip TEXT;
+    `
+  },
+  {
+    // Generated papers: a paper's scope, marks he types himself, his photographed answers as
+    // read (checked by him before marking), and his corrections to readings, kept on his Mac.
+    version: 44,
+    sql: `
+      ALTER TABLE papers ADD COLUMN scope TEXT NOT NULL DEFAULT 'full';
+      ALTER TABLE paper_attempts ADD COLUMN self_marks TEXT NOT NULL DEFAULT '{}';
+      ALTER TABLE paper_attempts ADD COLUMN reading TEXT;
+      CREATE TABLE reading_corrections (
+        id         INTEGER PRIMARY KEY,
+        subject    TEXT NOT NULL,
+        read_as    TEXT NOT NULL,
+        corrected  TEXT NOT NULL,
+        reported   INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+    `
+  },
+  {
+    // Picture slides (2026-12-15): how each page of a picture-heavy file was read, so a page is
+    // recognised (and sent to the vision model) once only. The text itself is in library_pages.
+    version: 45,
+    sql: `
+      CREATE TABLE page_reads (
+        file_id INTEGER NOT NULL REFERENCES library_files(id) ON DELETE CASCADE,
+        page    INTEGER NOT NULL,
+        status  TEXT NOT NULL,
+        PRIMARY KEY (file_id, page)
+      );
+    `
+  },
+  {
+    // Token fix round 2 (2026-12-15): how full the context was at a lesson conversation's first
+    // call (instructions, tools, first message), so compaction counts only what the lesson adds.
+    version: 46,
+    sql: `
+      ALTER TABLE sessions ADD COLUMN context_base INTEGER;
+    `
+  },
+  {
+    // More code languages (2026-12-15): the programming language a lesson teaches, from its plan,
+    // so every code box in it opens in that language.
+    version: 47,
+    sql: `
+      ALTER TABLE sessions ADD COLUMN code_language TEXT;
+    `
   }
 ]
 

@@ -12,6 +12,7 @@ import { useSession } from '../lesson/useSession'
 import { useStickToBottom } from '../lesson/useStickToBottom'
 import { ProblemCard } from './ProblemCard'
 import './practice.css'
+import { lessonLanguage } from '../../../core/code/languages'
 
 /** The retest arithmetic only reads verdicts and hints, never the hidden solution. */
 const asProblems = (ps: ProblemView[]): Problem[] => ps as Problem[]
@@ -115,6 +116,7 @@ export function PracticeView({ sessionId }: { sessionId: string }): JSX.Element 
                 <ProblemCard
                   key={p.id}
                   problem={p}
+                  codeLanguage={lessonLanguage(session)}
                   disabled={running}
                   onAnswer={(a) => practice.answer(p.id, a)}
                   onHint={practice.hint}

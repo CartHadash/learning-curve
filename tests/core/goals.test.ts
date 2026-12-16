@@ -16,9 +16,9 @@ describe('goals the app writes for him', () => {
   })
 
   it('in Russian, with the right number forms', () => {
-    expect(practiceIdeasGoal(1, ru)).toBe('Практика по одной идее из вашего графа знаний')
-    expect(practiceIdeasGoal(3, ru)).toBe('Практика по 3 идеям из вашего графа знаний')
-    expect(practiceIdeasGoal(21, ru)).toBe('Практика по 21 идее из вашего графа знаний')
+    expect(practiceIdeasGoal(1, ru)).toBe('Практика по одной идее из Вашего графа знаний')
+    expect(practiceIdeasGoal(3, ru)).toBe('Практика по 3 идеям из Вашего графа знаний')
+    expect(practiceIdeasGoal(21, ru)).toBe('Практика по 21 идее из Вашего графа знаний')
     expect(reviewGoal(1, ru)).toBe('Повторение одной идеи')
     expect(reviewGoal(3, ru)).toBe('Повторение 3 угасающих идей')
     expect(reviewGoal(5, ru)).toBe('Повторение 5 угасающих идей')

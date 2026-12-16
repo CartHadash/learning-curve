@@ -88,4 +88,9 @@ describe('cleanAnswer: trace without a real table', () => {
       trace: { rows: [['1']], variables: ['i'], stopped: 'Too long.' }
     })
   })
+
+  it('keeps up to ten photos of working per answer', () => {
+    const paths = Array.from({ length: 12 }, (_, i) => `/u/2026-12/p${i}.jpg`)
+    expect(cleanAnswer({ photoPaths: [...paths, 3] }).photoPaths).toEqual(paths.slice(0, 10))
+  })
 })

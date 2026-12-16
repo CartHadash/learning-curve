@@ -64,6 +64,7 @@ const JOBS: Record<JobKind, true> = {
   'paper-write': true,
   'paper-mark': true,
   'file-label': true,
+  'file-read': true,
   compact: true,
   sheet: true,
   tidy: true,

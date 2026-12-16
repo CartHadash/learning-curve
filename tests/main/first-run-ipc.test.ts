@@ -48,7 +48,8 @@ describe('first-run IPC', () => {
       papers: false,
       boundaries: false,
       resume: true,
-      corner: true
+      corner: true,
+      time: true
     })
   })
 
@@ -59,6 +60,13 @@ describe('first-run IPC', () => {
       corner: false
     })
     expect(store.get('show_corner')).toBe('0')
+    // Study time is on until switched off, and back on again.
+    expect(await call('firstrun:get')).toMatchObject({ time: true })
+    expect(await call('firstrun:set-tab', { tab: 'time', on: false })).toMatchObject({
+      time: false
+    })
+    expect(store.get('show_time')).toBe('0')
+    expect(await call('firstrun:set-tab', { tab: 'time', on: true })).toMatchObject({ time: true })
     await call('firstrun:set-tab', { tab: 'corner', on: true })
     expect(await call('firstrun:get')).toMatchObject({ corner: true })
   })

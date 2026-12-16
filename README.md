@@ -79,11 +79,12 @@ Every lesson adds the ideas it taught to your graph, linked to the ones they bui
 
 There's more when you need it:
 
+- **Sittings.** Say how long you have before the plan is made. The tutor plans to fit, and tells you where the lesson will pause if it doesn't.
 - **Dictation.** Speak instead of typing. It runs on your Mac with Apple's speech engine, in English or Russian.
-- **Files.** Add notes, slides or PDFs to a lesson. Question banks are split into single questions the tutor can use.
-- **Exam papers.** Practice papers written in the style of real past papers, with deadlines and marks, for students who follow a programme such as the IB. They stay hidden until you turn them on.
-- **Math and Code editors.** Write mathematical equations and program in available languages so that the tutor can test your understanding directly (Python, SQL and Git are available so far).
-- **Visuals.** The tutor can draw diagrams and build small interactive demos inside the lesson.
+- **Files.** Add notes, slides, photos or PDFs to a lesson. Each file is prepared once when you add it: question banks are split into single questions, and notes and slides into sections the tutor can find. Slides that are mostly pictures are read too: your Mac reads their text, and pages with maths or a graph go once to a small AI model that writes the formulas out.
+- **Exam papers.** Practice papers made for you: a full mock, your weak spots or one topic. Sit them on screen, or print them and mark your own work with the mark scheme. Made for students who follow a programme such as the IB, with deadlines and marks, and hidden until you turn them on.
+- **Math and Code editors.** Write mathematical equations and program so that the tutor can test your understanding directly. Python, SQL, Git, C, C++, C#, Java, JavaScript, TypeScript and Rust are available. The app uses your Mac's own tools when it has them, and otherwise downloads what a language needs the first time you use it.
+- **Visuals.** The tutor can draw diagrams, build small hands-on demos and play short animations inside the lesson. It sees what you tried in a demo, but none of it is graded. You can also add your own visual skills: one Markdown file that tells the tutor how to draw for your field.
 
 ## Yours, on your Mac
 

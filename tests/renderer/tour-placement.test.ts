@@ -104,3 +104,9 @@ describe('placeCard', () => {
     })
   })
 })
+
+describe('the sidebar during the tour', () => {
+  it('stays in on the lesson stops, where it would cover the plan tree', () => {
+    for (const stop of STOPS) expect(stop.sidebar, stop.id).toBe(stop.screen !== 'lesson')
+  })
+})

@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html data-opening="wait">
   <head>
     <meta charset="UTF-8" />
     <title>Learning Curve</title>
@@ -9,11 +9,11 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: lc-page: lc-photo:; font-src 'self' data:; frame-src lc-demo:"
     />
     <!--
-      The opening (new look design 2026-12-10, "Opening animation"). The window opens in the app
-      icon's colour with the glass logo in the middle, while the app loads behind it. Then the
-      colour draws into the logo's dot as the logo goes to its place at the top of the sidebar,
-      and the page is clear. The styles are here, not in a stylesheet, so the very first frame
-      has them. src/renderer/src/app/opening.ts starts the second half when the app is ready.
+      The opening (his pick 2026-12-12, "the l writes itself"). On his own ground the l of the mark
+      writes itself in one stroke, the dot drops onto its foot and settles, then the mark travels
+      to the sidebar's mark while the app rises in. src/renderer/src/app/opening.ts runs it and
+      sets the --opening-* durations; the styles are here so the very first frame has them.
+      html[data-opening] is the app's side: 'wait' hides it, 'rise' and 'fade' bring it in.
     -->
     <style>
       #opening {
@@ -22,77 +22,171 @@
         z-index: 100;
         display: grid;
         place-items: center;
-        pointer-events: none;
-        color: var(--text, #f6f4ff);
-        /* If the app never says it is ready, the opening still goes away. */
+        color: var(--text);
+        /* If the script never runs, the opening still goes away. */
         animation: opening-give-up 300ms 6s forwards;
       }
 
-      /* The icon's ground, over the whole window. */
-      .opening-ground {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(160deg, #5e59bb, #002a68);
+      /* Until the look is applied, the window's own backdrop (his look's flat colour) shows. */
+      html:has(#opening:not([data-phase])) body {
+        background: none;
       }
 
-      .opening-logo {
-        position: relative;
-        width: 104px;
-        height: 104px;
-        overflow: visible;
-      }
-
-      .opening-flat {
+      /* The app waits unseen behind the opening (portals on the body included). */
+      html[data-opening='wait'] body > :not(#opening) {
         opacity: 0;
+        animation: opening-reveal 300ms 6s forwards;
       }
 
-      /* The glass letter turns into the flat mark over the second half of the way, once the
-         colour has drawn in past it and the page's own ground is behind it. */
-      /* Leaving for the sidebar's mark: opening.ts measures where that is. Each move has keyframes
-         of its own name: a second animation under a name already running would not start afresh. */
-      #opening[data-leaving] {
-        animation: opening-end 140ms var(--opening-ms) forwards;
+      html[data-opening='rise'] body > :not(#opening) {
+        animation: opening-rise var(--opening-rise) var(--ease-out) backwards;
       }
 
-      #opening[data-leaving] .opening-ground {
-        clip-path: circle(var(--opening-from-r) at var(--opening-from-x) var(--opening-from-y));
-        animation: opening-gather var(--opening-ms) cubic-bezier(0.55, 0, 0.15, 1) forwards;
+      html[data-opening='fade'] body > :not(#opening) {
+        animation: opening-show var(--opening-fade) ease-out backwards;
       }
 
-      #opening[data-leaving] .opening-logo {
-        animation: opening-travel var(--opening-ms) cubic-bezier(0.55, 0, 0.15, 1) forwards;
+      /* The travelling mark stands in for the app's own until it has landed. */
+      html[data-opening] #root .app-mark {
+        visibility: hidden;
       }
 
-      #opening[data-leaving] .opening-glass {
-        animation: opening-fade calc(var(--opening-ms) * 0.5) calc(var(--opening-ms) * 0.5) forwards;
+      .opening-mark {
+        width: clamp(96px, 15vmin, 150px);
+        height: clamp(96px, 15vmin, 150px);
+        overflow: visible;
+        transform-origin: center;
       }
 
-      #opening[data-leaving] .opening-flat {
-        animation: opening-in calc(var(--opening-ms) * 0.5) calc(var(--opening-ms) * 0.5) forwards;
+      /* Not yet written: the line's one dash lies just before its start. */
+      .opening-mark path {
+        stroke-dasharray: 1 2;
+        stroke-dashoffset: 1.01;
       }
 
-      /* With no mark in sight to go to (the sidebar is hidden), it clears where it stands. */
-      #opening[data-leaving='here'] {
-        animation: opening-end var(--opening-ms) forwards;
+      .opening-mark circle {
+        opacity: 0;
+        transform-box: fill-box;
+        transform-origin: center;
       }
 
-      #opening[data-leaving='here'] .opening-ground,
-      #opening[data-leaving='here'] .opening-logo,
-      #opening[data-leaving='here'] .opening-glass,
-      #opening[data-leaving='here'] .opening-flat {
-        clip-path: none;
-        animation: none;
+      #opening[data-phase='write'] path {
+        animation: opening-write var(--opening-write) cubic-bezier(0.65, 0, 0.35, 1) forwards;
       }
 
-      @keyframes opening-gather {
+      #opening[data-phase='write'] circle {
+        animation: opening-drop var(--opening-drop) var(--opening-drop-at)
+          cubic-bezier(0.23, 1, 0.32, 1) forwards;
+      }
+
+      /* Reduce Motion: the finished mark, still. */
+      #opening[data-phase='still'] path {
+        stroke-dashoffset: 0;
+      }
+
+      #opening[data-phase='still'] circle {
+        opacity: 1;
+      }
+
+      /* Once it leaves, a press goes to the app showing under it. */
+      #opening[data-leave] {
+        pointer-events: none;
+      }
+
+      #opening[data-leave='mark'] .opening-mark {
+        animation: opening-travel var(--opening-travel) cubic-bezier(0.77, 0, 0.175, 1) forwards;
+      }
+
+      /* The sidebar is away: the mark goes to its place in it and fades as it arrives. */
+      #opening[data-leave='away'] .opening-mark {
+        animation:
+          opening-travel var(--opening-travel) cubic-bezier(0.77, 0, 0.175, 1) forwards,
+          opening-away calc(var(--opening-travel) * 0.45) calc(var(--opening-travel) * 0.55) ease-in
+            forwards;
+      }
+
+      /*
+        The mark is drawn at the big icon's weight (line 94, dot 58) and lands as the sidebar's
+        heavier one (126, 78): on its way the line and the dot ease there with it, so nothing jumps
+        as the two swap. scripts/icon/draw.mjs (openingWeights) holds the same numbers.
+      */
+      #opening:is([data-leave='mark'], [data-leave='away']) path {
+        stroke-dashoffset: 0;
+        animation: opening-line-lands var(--opening-travel) cubic-bezier(0.77, 0, 0.175, 1) forwards;
+      }
+
+      #opening:is([data-leave='mark'], [data-leave='away']) circle {
+        opacity: 1;
+        animation: opening-dot-lands var(--opening-travel) cubic-bezier(0.77, 0, 0.175, 1) forwards;
+      }
+
+      /* Nowhere to go (or Reduce Motion): it fades where it is. */
+      #opening[data-leave='here'] .opening-mark {
+        animation: opening-out var(--opening-fade) ease-out forwards;
+      }
+
+      @keyframes opening-write {
         to {
-          clip-path: circle(var(--opening-to-r) at var(--opening-to-x) var(--opening-to-y));
+          stroke-dashoffset: 0;
+        }
+      }
+
+      /* The dot falls onto the foot, sinks a touch and settles. */
+      @keyframes opening-drop {
+        0% {
+          opacity: 0;
+          transform: translateY(-260px) scale(0.6);
+        }
+        70% {
+          opacity: 1;
+          transform: translateY(12px) scale(1.05);
+        }
+        100% {
+          opacity: 1;
+          transform: none;
         }
       }
 
       @keyframes opening-travel {
         to {
           transform: translate(var(--opening-dx), var(--opening-dy)) scale(var(--opening-scale));
+        }
+      }
+
+      @keyframes opening-line-lands {
+        to {
+          stroke-width: 126px;
+        }
+      }
+
+      @keyframes opening-dot-lands {
+        to {
+          transform: scale(calc(78 / 58));
+        }
+      }
+
+      @keyframes opening-away {
+        to {
+          opacity: 0;
+        }
+      }
+
+      @keyframes opening-out {
+        to {
+          opacity: 0;
+        }
+      }
+
+      @keyframes opening-rise {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+
+      @keyframes opening-show {
+        from {
+          opacity: 0;
         }
       }
 
@@ -103,29 +197,9 @@
         }
       }
 
-      @keyframes opening-end {
-        to {
-          opacity: 0;
-          visibility: hidden;
-        }
-      }
-
-      @keyframes opening-fade {
-        to {
-          opacity: 0;
-        }
-      }
-
-      @keyframes opening-in {
+      @keyframes opening-reveal {
         to {
           opacity: 1;
-        }
-      }
-
-      /* Reduce Motion: no opening at all. */
-      @media (prefers-reduced-motion: reduce) {
-        #opening {
-          display: none;
         }
       }
     </style>
@@ -134,30 +208,11 @@
   <body>
     <div id="root"></div>
     <div id="opening" aria-hidden="true">
-      <div class="opening-ground"></div>
       <!-- opening-logo:start -->
       <!-- prettier-ignore -->
-      <svg class="opening-logo" viewBox="246 217 586 586" aria-hidden="true">
-        <defs>
-          <linearGradient id="opening-glass" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfb1ff"/></linearGradient>
-          <radialGradient id="opening-bead" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ece4ff"/><stop offset="0.45" stop-color="#a78bfa"/><stop offset="1" stop-color="#6f4ddb"/></radialGradient>
-          <filter id="opening-lift" x="-30%" y="-20%" width="170%" height="150%"><feDropShadow dx="8" dy="18" stdDeviation="16" flood-color="#0b0a2a" flood-opacity="0.45"/></filter>
-        </defs>
-        <g class="opening-flat">
-          <path d="M388 292 V598 Q388 728 518 728" fill="none" stroke="currentColor" stroke-width="126" stroke-linecap="round" stroke-linejoin="round" />
-          <circle cx="676" cy="714" r="78" fill="#a78bfa" />
-        </g>
-        <g class="opening-glass">
-          <g filter="url(#opening-lift)">
-            <path d="M388 292 V598 Q388 728 518 728" fill="none" stroke="url(#opening-glass)" stroke-width="126" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M388 306 V598 Q388 728 510 728" fill="none" stroke="#7d68e6" stroke-opacity="0.45" stroke-width="20" stroke-linecap="round" transform="translate(30 30)"/>
-            <path d="M388 312 V598 Q388 728 500 728" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round" transform="translate(-30 -30)"/>
-          </g>
-          <ellipse cx="680" cy="785.8" rx="62.4" ry="15.6" fill="#0b0a2a" opacity="0.3"/>
-          <circle cx="676" cy="714" r="78" fill="url(#opening-bead)"/>
-          <ellipse cx="652.6" cy="684.4" rx="23.4" ry="14.8" fill="#fff" opacity="0.9" transform="rotate(-32 652.6 684.4)"/>
-          <circle cx="676" cy="714" r="75" fill="none" stroke="#fff" stroke-opacity="0.4" stroke-width="5"/>
-        </g>
+      <svg class="opening-mark" viewBox="246 217 586 586" aria-hidden="true">
+        <path d="M388 292 V598 Q388 728 518 728" pathLength="1" fill="none" stroke="currentColor" stroke-width="94" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="676" cy="714" r="58" fill="var(--mark-dot)"/>
       </svg>
       <!-- opening-logo:end -->
     </div>

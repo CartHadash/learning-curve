@@ -66,37 +66,11 @@ describe('SubjectsRepo', () => {
       ]
     }
     repo.seed([gone, ...CATALOG.slice(1), extra])
-    repo.importBoundaries(
-      [
-        {
-          subject: 'BUSINESS MANAGEMENT',
-          level: 'HL',
-          timezone: 2,
-          component: 'OVERALL',
-          max: 100,
-          lower: [0, 1, 2, 3, 4, 5, 6]
-        }
-      ],
-      2,
-      'May 2026'
-    )
+    // Boundaries an older import saved for the subject (not his edit), so they go with it.
     db.prepare(
-      "UPDATE subjects SET pdf_name = 'BUSINESS MANAGEMENT' WHERE id = 'old-subject'"
+      `INSERT INTO grade_boundaries (subject_id, component, max, bounds, source, timezone)
+       VALUES ('old-subject', 'overall', 100, '[0,1,2,3,4,5,6]', 'May 2026', 2)`
     ).run()
-    repo.importBoundaries(
-      [
-        {
-          subject: 'BUSINESS MANAGEMENT',
-          level: 'HL',
-          timezone: 2,
-          component: 'OVERALL',
-          max: 100,
-          lower: [0, 1, 2, 3, 4, 5, 6]
-        }
-      ],
-      2,
-      'May 2026'
-    )
     addSession('s1')
     repo.setTags('s1', [{ subjectId: 'math-aa-hl', topicId: 'n_kept' }])
     repo.seed(CATALOG)
@@ -155,65 +129,21 @@ describe('SubjectsRepo', () => {
 })
 
 describe('grade boundaries', () => {
-  const row = (
-    subject: string,
-    level: string,
-    timezone: number,
-    component: string,
-    base: number
-  ): import('../../src/core/marks/boundaries').BoundaryRow => ({
-    subject,
-    level,
-    timezone,
-    component,
-    max: 100,
-    lower: [0, 10, 20, 30, 40, 50, base]
-  })
-
-  it('importBoundaries saves his subjects for his time zone, reports the missing, and keeps his edits', () => {
+  it('saves his edit of a component as edited, keeping the top mark', () => {
     repo.seed(CATALOG)
-    const rows = [
-      row('PHYSICS', 'SL', 1, 'OVERALL', 61),
-      row('PHYSICS', 'SL', 2, 'OVERALL', 62),
-      row('PHYSICS', 'SL', 2, 'PAPER TWO', 63),
-      row('PHYSICS', 'HL', 2, 'OVERALL', 99),
-      row('MATHEMATICS ANALYSIS AND APPROACHES', 'HL', 2, 'OVERALL', 70),
-      {
-        subject: 'EXTENDED ESSAY',
-        level: 'core',
-        timezone: 0,
-        component: 'OVERALL',
-        max: 34,
-        lower: [0, 6, 13, 20, 26]
-      }
-    ]
-    const r = repo.importBoundaries(rows, 2, 'May 2026')
-    expect(r.saved).toEqual(expect.arrayContaining(['math-aa-hl', 'physics-sl']))
-    expect(r.missing).toEqual(expect.arrayContaining(['business-hl', 'cs-sl']))
-    const physics = repo.boundaries('physics-sl')
-    expect(physics.map((b) => b.component).sort()).toEqual(['overall', 'paper two'])
-    expect(physics.find((b) => b.component === 'overall')!.lower[6]).toBe(62)
-
-    repo.setBoundary('physics-sl', 'overall', [0, 1, 2, 3, 4, 5, 77])
-    repo.importBoundaries(rows, 2, 'May 2026')
-    const again = repo.boundaries('physics-sl')
-    expect(again).toHaveLength(2)
-    expect(again.find((b) => b.component === 'overall')!).toMatchObject({
-      source: 'edited',
-      lower: [0, 1, 2, 3, 4, 5, 77]
-    })
-  })
-
-  it('remembers his exam time zone from the last import', () => {
-    repo.seed(CATALOG)
-    expect(repo.timezone()).toBeNull()
-    repo.importBoundaries([row('PHYSICS', 'SL', 2, 'OVERALL', 62)], 2, 'May 2026')
-    expect(repo.timezone()).toBe(2)
+    repo.setBoundary('physics-sl', 'overall', [0, 10, 20, 30, 40, 50, 62])
+    expect(repo.boundaries('physics-sl')).toEqual([
+      expect.objectContaining({
+        component: 'overall',
+        max: 100,
+        lower: [0, 10, 20, 30, 40, 50, 62],
+        source: 'edited'
+      })
+    ])
   })
 
   it('refuses a boundary edit with the wrong number of grades or out of order', () => {
     repo.seed(CATALOG)
-    repo.importBoundaries([row('PHYSICS', 'SL', 2, 'OVERALL', 62)], 2, 'May 2026')
     expect(() => repo.setBoundary('physics-sl', 'overall', [0, 1, 2])).toThrow(/7 grades/)
     expect(() => repo.setBoundary('physics-sl', 'overall', [0, 10, 5, 30, 40, 50, 60])).toThrow(
       /order/

@@ -88,7 +88,7 @@ describe('parseTidy in Russian', () => {
     })
     expect(parseTidy(block({ concepts: [concept([9])] }), known, ru)).toEqual({
       ok: false,
-      error: 'При наведении порядка названа идея, которой нет в вашем графе знаний.'
+      error: 'При наведении порядка названа идея, которой нет в Вашем графе знаний.'
     })
     expect(parseTidy(block({ concepts: [concept([1]), concept([1])] }), known, ru)).toEqual({
       ok: false,

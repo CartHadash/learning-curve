@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import type { LibraryRepo, StoredPage } from '../db/library-repo'
 import { sectionFor, type OutlineEntry, type OutlineSource } from '../../core/library/contents'
 import { looksScanned, type PageText } from '../../core/library/pages'
+import { betterText } from '../../core/library/pictures'
 import type { Hit } from '../../core/library/format'
 import type { TurnImage } from '../engine/model-backend'
 
@@ -92,7 +93,9 @@ export class LibraryReader {
           if (!looksScanned(p.text)) out.push({ ...p, scanned: false })
           else {
             const [ocr] = await pdf.ocr(file.path, p.page, p.page)
-            if (ocr?.text.trim()) out.push({ ...ocr, scanned: true })
+            // A title-only page keeps its own title unless the picture held clearly more.
+            const text = betterText(p.text, ocr?.text ?? '')
+            if (text) out.push({ page: p.page, text, scanned: text !== p.text.trim() })
           }
         }
       } catch {

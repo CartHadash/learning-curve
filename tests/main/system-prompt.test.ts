@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildSystemPrompt } from '../../src/main/engine/build-system-prompt'
 import { LESSON_TOOLS } from '../../src/core/engine/tool-schemas'
-import { visualSkillLines } from '../../src/main/engine/visual-skills'
+import { VISUAL_KINDS, visualSkillLines } from '../../src/main/engine/visual-skills'
 
 describe('buildSystemPrompt', () => {
   const prompt = buildSystemPrompt()
@@ -32,7 +32,19 @@ describe('buildSystemPrompt', () => {
   it('lists the visual skills in the teaching section, with no marker left over', () => {
     const teach = prompt.slice(prompt.indexOf('# Phase 3: Teaching'))
     expect(teach).toContain(visualSkillLines())
+    expect(teach).toContain(VISUAL_KINDS)
+    expect(VISUAL_KINDS).toContain('"A watch:"')
     expect(prompt).not.toContain('{{')
+  })
+
+  it('treats what he did inside a visual as low-weight exploration, never as a result', () => {
+    const teach = prompt.slice(prompt.indexOf('# Phase 3: Teaching'))
+    expect(teach).toContain('In the visuals, so far')
+    expect(teach).toMatch(/exploration, and give it little weight/)
+    expect(teach).toMatch(/Never take it as evidence that they understand or misunderstand/)
+    expect(teach).toMatch(/never changes what you think they have mastered/)
+    expect(teach).toContain('I saw you tried n = 20. What did you notice?')
+    expect(prompt).toMatch(/never let the visual's own marking decide a verdict/)
   })
 
   it('mentions every tool a lesson offers', () => {
@@ -49,9 +61,19 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toMatch(/code and text files come as numbered lines/i)
     expect(prompt).toContain(':::more')
     expect(prompt).toMatch(/about 150 words/)
-    // Moving on: a sentence on the answer first, then the node change, then the new step.
+    // Moving on (token fix round 2): the node change first, then the check, whose words open
+    // with a sentence on his answer and then teach the new step.
     const teach = prompt.slice(prompt.indexOf('# Phase 3: Teaching'))
-    expect(teach).toMatch(/one short sentence[^.]*answer[^.]*`set_current_node`/i)
+    expect(teach).toMatch(/`set_current_node`[^.]*words open with one short sentence[^.]*answer/i)
+  })
+
+  it('puts everything he reads with a check or question inside its words (token fix round 2)', () => {
+    expect(prompt).toMatch(/Everything they read with a check or question goes in its `words`/)
+    expect(prompt).toMatch(/your turn ends with the call/)
+    const teach = prompt.slice(prompt.indexOf('# Phase 3: Teaching'))
+    expect(teach).toMatch(/Its `words` hold the whole turn/)
+    // The JSON rule for backslashes covers the words too.
+    expect(prompt).toMatch(/double every LaTeX backslash in a check's `words`/)
   })
 
   it('teaches with plots when a graph helps, and no longer says to describe graphs in words', () => {
@@ -67,5 +89,37 @@ describe('buildSystemPrompt', () => {
   it('tells the teacher to vary the checks', () => {
     expect(prompt).toContain('## Vary the checks')
     expect(prompt).toContain('about half')
+  })
+})
+
+describe('buildSystemPrompt by phase (token fix 2026-12-15)', () => {
+  const probing = buildSystemPrompt('probing')
+  const later = buildSystemPrompt('teaching')
+
+  it('a conversation that starts while probing gets every section, as before', () => {
+    expect(probing).toBe(buildSystemPrompt())
+  })
+
+  it('one that starts later leaves out only the probing section', () => {
+    expect(later).not.toContain('# Phase 1: Probing')
+    for (const h of [
+      '# Your role',
+      '# Voice',
+      '# How to write',
+      '# Questions and checks',
+      '# Phase 2: Planning',
+      '# Phase 3: Teaching'
+    ])
+      expect(later).toContain(h)
+    expect(later.length).toBeLessThan(probing.length)
+    expect(buildSystemPrompt('planning')).toBe(later)
+    expect(buildSystemPrompt('done')).toBe(later)
+  })
+
+  it('still describes every tool a later phase offers', async () => {
+    const { lessonTools } = await import('../../src/core/engine/phase-tools')
+    for (const phase of ['planning', 'teaching', 'done'] as const)
+      for (const name of lessonTools(phase, { holdPlan: false, styleWanted: true }))
+        expect(later, `${phase}: ${name}`).toContain(`\`${name}\``)
   })
 })

@@ -15,6 +15,7 @@ export type JobKind =
   | 'paper-write'
   | 'paper-mark'
   | 'file-label'
+  | 'file-read'
   | 'compact'
   | 'sheet'
   | 'tidy'
@@ -63,6 +64,7 @@ const JobSchema = z.object({
     'paper-write',
     'paper-mark',
     'file-label',
+    'file-read',
     'compact',
     'sheet',
     'tidy',

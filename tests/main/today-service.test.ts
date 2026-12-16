@@ -9,6 +9,7 @@ import { SessionsRepo } from '../../src/main/db/sessions-repo'
 import { CATALOG } from '../../src/core/subjects/catalog'
 import { TodayService } from '../../src/main/today/today-service'
 import { DeadlinesRepo } from '../../src/main/db/deadlines-repo'
+import { addTrackerRows } from '../fixtures/tracker-rows'
 
 let db: Db
 let today: TodayService
@@ -34,20 +35,7 @@ beforeEach(() => {
   migrate(db)
   subjects = new SubjectsRepo(db)
   subjects.seed(CATALOG)
-  subjects.importBoundaries(
-    [
-      {
-        subject: 'MATHEMATICS ANALYSIS AND APPROACHES',
-        level: 'HL',
-        timezone: 2,
-        component: 'OVERALL',
-        max: 100,
-        lower: [0, 10, 20, 34, 48, 61, 74]
-      }
-    ],
-    2,
-    'Made-up'
-  )
+  subjects.setBoundary('math-aa-hl', 'overall', [0, 10, 20, 34, 48, 61, 74])
   marks = new MarksRepo(db)
   sessions = new SessionsRepo(db)
   settings = new Map()
@@ -175,7 +163,7 @@ describe('TodayService: Toddle and weak topics', () => {
   })
 
   it('a topic flagged weak in his notes is recommended even when it scores above the grade-5 line', () => {
-    marks.importTracker({
+    addTrackerRows(db, {
       papers: [
         {
           sourceId: 'P',
@@ -183,18 +171,11 @@ describe('TodayService: Toddle and weak topics', () => {
           date: '2026-11-01',
           got: 7,
           max: 10,
-          tAllowed: null,
-          tUsed: null,
-          calc: null,
-          timed: null,
-          well: null,
-          improve: null,
           topics: [{ topicId: 'n_seq', got: 7, max: 10 }]
         }
       ],
       notes: [{ topicId: 'n_seq', note: null, may: 'weak', severity: 2, suggestion: null }],
-      assessments: [],
-      skipped: []
+      assessments: []
     })
     const r = today.get('2026-11-19')
     expect(r.plan.some((x) => x.kind === 'weak' && x.title.startsWith('Sequences'))).toBe(true)

@@ -5,37 +5,187 @@
  */
 import type { Answer } from '../types'
 
+/**
+ * Where a language's tools come from (code languages design 2026-12-15):
+ * - python: Learning Curve's own Python environment or the Mac's python3 (SQL runs through it);
+ * - node: the app's own Node.js (JavaScript, and TypeScript after its type check); nothing to install;
+ * - xcode: clang from Xcode or Apple's Command Line Tools, installed by Apple's own window;
+ * - rust, java, dotnet: the Mac's own if it has a suitable one, else the app's own download.
+ */
+export type KitId = 'python' | 'node' | 'xcode' | 'rust' | 'java' | 'dotnet'
+
+export type LanguageId =
+  'python' | 'sql' | 'git' | 'c' | 'cpp' | 'csharp' | 'java' | 'javascript' | 'typescript' | 'rust'
+
 export interface Language {
-  id: 'python' | 'sql' | 'git'
+  id: LanguageId
   label: string
   /** The fence name for Markdown code blocks. */
   fence: string
+  /** Other fence names the tutor may write for it (```js, ```c++…), lower case. */
+  aliases: string[]
   /**
    * Whether his Mac runs it when he presses Run. Git answers are terminal commands, and the app
    * never runs a shell command from an answer: the tutor reads them like an explanation instead.
    */
   runnable: boolean
+  /** The tools that run it (none for Git). */
+  kit: KitId | null
+  /** Words in a lesson goal that say the lesson teaches this language (the auto-select guess). */
+  goalWords: RegExp[]
 }
 
 export const LANGUAGES: Language[] = [
-  { id: 'python', label: 'Python', fence: 'python', runnable: true },
-  { id: 'sql', label: 'SQL', fence: 'sql', runnable: true },
-  { id: 'git', label: 'Git', fence: 'sh', runnable: false }
+  {
+    id: 'python',
+    label: 'Python',
+    fence: 'python',
+    aliases: ['py', 'python3'],
+    runnable: true,
+    kit: 'python',
+    goalWords: [/\bpython\b/i, /\bpandas\b/i, /\bnumpy\b/i, /(?<!\p{L})(питон|пайтон)/iu]
+  },
+  {
+    id: 'sql',
+    label: 'SQL',
+    fence: 'sql',
+    aliases: ['sqlite', 'mysql', 'postgresql', 'postgres'],
+    runnable: true,
+    kit: 'python',
+    goalWords: [/\b(sql|sqlite|mysql|postgres(ql)?)\b/i]
+  },
+  {
+    id: 'git',
+    label: 'Git',
+    fence: 'sh',
+    aliases: ['bash', 'shell', 'zsh', 'console', 'git'],
+    runnable: false,
+    kit: null,
+    goalWords: [/\bgit(hub)?\b/i]
+  },
+  {
+    id: 'c',
+    label: 'C',
+    fence: 'c',
+    aliases: ['h'],
+    runnable: true,
+    kit: 'xcode',
+    // A bare "C" is too often a grade, a part or a vitamin: it counts only beside a code word.
+    goalWords: [
+      /\b(in|learn|learning|using|with|write|writing|program|programming)\s+C(?![\w+#])/,
+      /(?<![\w+#])C\s+(programming|language|code|pointers?|arrays?|structs?)\b/i,
+      /(?<!\p{L})(язык[аеу]?|на)\s+(C|Си)(?![\p{L}+#])/u,
+      /(?<!\p{L})Си(?![\p{L}+#])/u
+    ]
+  },
+  {
+    id: 'cpp',
+    label: 'C++',
+    fence: 'cpp',
+    aliases: ['c++', 'cxx', 'cc', 'hpp'],
+    runnable: true,
+    kit: 'xcode',
+    goalWords: [/(?<![\w+#])c\+\+/i, /\bcpp\b/i, /(?<!\p{L})си\s*\+\+/iu]
+  },
+  {
+    id: 'csharp',
+    label: 'C#',
+    fence: 'csharp',
+    aliases: ['cs', 'c#', 'dotnet'],
+    runnable: true,
+    kit: 'dotnet',
+    goalWords: [/(?<![\w+#])c#/i, /\bc[\s-]?sharp\b/i, /\.net\b/i, /(?<!\p{L})си\s*шарп/iu]
+  },
+  {
+    id: 'java',
+    label: 'Java',
+    fence: 'java',
+    aliases: [],
+    runnable: true,
+    kit: 'java',
+    goalWords: [/\bjava\b(?!\s*script)/i, /(?<!\p{L})джав[аеуы](?!\s*скрипт)(?!\p{L})/iu]
+  },
+  {
+    id: 'javascript',
+    label: 'JavaScript',
+    fence: 'javascript',
+    aliases: ['js', 'jsx', 'mjs', 'cjs', 'node'],
+    runnable: true,
+    kit: 'node',
+    goalWords: [/\bjava\s*script\b/i, /\bnode(\.?js)?\b/i, /\bjs\b/i, /джаваскрипт/iu]
+  },
+  {
+    id: 'typescript',
+    label: 'TypeScript',
+    fence: 'typescript',
+    aliases: ['ts', 'tsx', 'mts'],
+    runnable: true,
+    kit: 'node',
+    goalWords: [/\btype\s*script\b/i, /тайпскрипт/iu]
+  },
+  {
+    id: 'rust',
+    label: 'Rust',
+    fence: 'rust',
+    aliases: ['rs'],
+    runnable: true,
+    kit: 'rust',
+    // Lower-case "rust" is what iron does: only the capitalised name or a code word counts.
+    goalWords: [/\bRust\b/, /\brust\s+(programming|language|code)\b/i, /\brustlang\b/i]
+  }
 ]
 
-/** The language ids as the tutor reads them in tool wording: "python, sql or git". */
+/** The language ids as the tutor reads them in tool wording: "python, sql, git… or rust". */
 export function languageNames(): string {
   const ids = LANGUAGES.map((l) => l.id)
   return ids.length < 2 ? ids.join('') : `${ids.slice(0, -1).join(', ')} or ${ids[ids.length - 1]}`
 }
 
-export const isLanguage = (id: unknown): id is Language['id'] => LANGUAGES.some((l) => l.id === id)
+export const isLanguage = (id: unknown): id is LanguageId => LANGUAGES.some((l) => l.id === id)
 
 export const languageOf = (id: string | undefined): Language =>
   LANGUAGES.find((l) => l.id === id) ?? LANGUAGES[0]
 
 /** Whether the app may run code in this language on his Mac (never Git, never an unknown id). */
 export const isRunnable = (id: unknown): boolean => LANGUAGES.some((l) => l.id === id && l.runnable)
+
+/** The language a Markdown fence names (```cpp, ```js, ```c#…), or null for any other fence. */
+export function languageOfFence(fence: string | undefined): Language | null {
+  const f = (fence ?? '').trim().toLowerCase()
+  if (!f) return null
+  return LANGUAGES.find((l) => l.fence === f || l.id === f || l.aliases.includes(f)) ?? null
+}
+
+/** Words that mean the goal is about iron rusting, not the Rust language. */
+const RUSTING = /\b(iron|oxid|corro|redox)|желез|ржав|окисл|корроз/iu
+
+/**
+ * The language a lesson goal's own words name, or null (the auto-select guess, used when the
+ * tutor's plan names none). The language named first wins: "SQL from Python" is a SQL lesson.
+ */
+export function guessLanguage(goal: string): LanguageId | null {
+  let best: { id: LanguageId; at: number } | null = null
+  for (const l of LANGUAGES) {
+    if (l.id === 'rust' && RUSTING.test(goal)) continue
+    for (const w of l.goalWords) {
+      const m = w.exec(goal)
+      if (!m) continue
+      if (!best || m.index < best.at) best = { id: l.id, at: m.index }
+    }
+  }
+  return best?.id ?? null
+}
+
+/**
+ * The language every code box in a lesson opens in: the one its plan named, else the one its
+ * goal's words name, else none (the box then opens in Python, as before).
+ */
+export function lessonLanguage(s: {
+  codeLanguage?: string | null
+  goal: string
+}): LanguageId | null {
+  return isLanguage(s.codeLanguage) ? s.codeLanguage : guessLanguage(s.goal)
+}
 
 /**
  * Whether a question asks him to write, paste or fix code ("Paste your two lines of code here…").
@@ -79,6 +229,11 @@ export interface CodeRun {
   output: string
   ok: boolean
   timedOut?: boolean
+  /**
+   * The language's tools are missing on his Mac and could not be installed, so nothing ran; the
+   * output is the one plain line he saw about it.
+   */
+  missing?: boolean
   /** With Run tests: each test's result. */
   tests?: TestResult[]
 }
@@ -96,6 +251,10 @@ export function codeAnswerLines(a: Answer): string[] {
     ]
   const lines = [`His code (${lang.label}):`, ...code]
   if (!a.run) lines.push("He didn't run it before submitting.")
+  else if (a.run.missing)
+    lines.push(
+      `It could not run: the ${lang.label} tools are not installed on his Mac. Read the code and judge it without output.`
+    )
   else {
     const out = a.run.output.replace(/\n+$/, '') || '(nothing printed)'
     lines.push(

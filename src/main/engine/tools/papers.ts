@@ -1,5 +1,8 @@
-/** The papers tool family: find_questions looks up real exam questions from his files. */
-import type { FindQuestionsArgs } from '../../../core/engine/tool-schemas'
+/**
+ * The papers tool family: find_questions looks up real exam questions from his files, and
+ * find_sections the sections of his notes, slides and photos.
+ */
+import type { FindQuestionsArgs, FindSectionsArgs } from '../../../core/engine/tool-schemas'
 import type { ToolResult } from '../model-backend'
 import { ENOUGH_LOOKUPS, MAX_LIBRARY_CALLS, type LookupBudget } from './budget'
 
@@ -21,6 +24,27 @@ export function questionsAnswerer(
       text:
         found ??
         'This lesson has no subject yet, so there are no exam questions to look in. Carry on without them.'
+    }
+  }
+}
+
+/** Sections of his notes, slides and photos, as find_sections answers them. */
+export interface SectionLookup {
+  find(sessionId: string, args: FindSectionsArgs): string
+}
+
+/** Answers find_sections for one turn. */
+export function sectionsAnswerer(
+  sections: SectionLookup | undefined,
+  sessionId: string,
+  budget: LookupBudget
+): (args: FindSectionsArgs) => ToolResult {
+  return (args) => {
+    if (++budget.calls > MAX_LIBRARY_CALLS) return { text: ENOUGH_LOOKUPS }
+    return {
+      text:
+        sections?.find(sessionId, args) ??
+        'He has no notes, slides or photos prepared yet. Carry on without them.'
     }
   }
 }

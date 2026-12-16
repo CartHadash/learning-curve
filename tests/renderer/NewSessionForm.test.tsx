@@ -106,6 +106,7 @@ describe('NewSessionForm', () => {
       boundaries: false,
       resume: false,
       corner: true,
+      time: true,
       setTab: async () => undefined,
       startTour: () => undefined
     }

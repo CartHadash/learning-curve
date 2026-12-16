@@ -1,5 +1,6 @@
 import { SittingSetting } from './SittingSetting'
 import { DictationSetting } from './DictationSetting'
+import { CodeLanguagesSetting } from './CodeLanguagesSetting'
 import { useContext, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '../components/ErrorBoundary'
@@ -8,6 +9,7 @@ import { TelegramCard } from '../inbox/TelegramCard'
 import { LanguageSettings } from '../library/LanguageSettings'
 import { LibraryFolders } from '../library/LibraryFolders'
 import { PersonaSettings } from '../library/PersonaSettings'
+import { VisualSkillSettings } from '../library/VisualSkillSettings'
 import { ToddleSettings } from '../library/ToddleSettings'
 import { YourData } from '../library/YourData'
 import { AiChooser } from '../ai/AiChooser'
@@ -15,6 +17,7 @@ import { AppearanceSettings } from './AppearanceSettings'
 import { Guide } from '../guide/Guide'
 import { FirstRunContext } from '../first-run/FirstRunContext'
 import { ExtrasSetting } from './ExtrasSetting'
+import { PictureSetting } from './PictureSetting'
 import { TourSetting } from './TourSetting'
 import { Glyph } from '../components/icons'
 import type { GlyphName } from '../components/glyphShapes'
@@ -99,6 +102,7 @@ function Section(props: { section: SettingsSection; inbox: ReactNode }): JSX.Ele
           <SittingSetting />
           <DictationSetting />
           <ExtrasSetting />
+          <CodeLanguagesSetting />
           <TourSetting />
         </>
       )
@@ -107,7 +111,12 @@ function Section(props: { section: SettingsSection; inbox: ReactNode }): JSX.Ele
     case 'appearance':
       return <AppearanceSettings />
     case 'personas':
-      return <PersonaSettings />
+      return (
+        <>
+          <PersonaSettings />
+          <VisualSkillSettings />
+        </>
+      )
     case 'inbox':
       return <>{props.inbox}</>
     case 'connections':
@@ -115,7 +124,12 @@ function Section(props: { section: SettingsSection; inbox: ReactNode }): JSX.Ele
     case 'brief':
       return <BriefSettings />
     case 'folders':
-      return <LibraryFolders />
+      return (
+        <>
+          <LibraryFolders />
+          <PictureSetting />
+        </>
+      )
     case 'data':
       return <YourData />
     case 'guide':

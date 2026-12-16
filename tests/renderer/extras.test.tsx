@@ -332,6 +332,7 @@ describe('Settings › General', () => {
             boundaries: false,
             resume: true,
             corner: true,
+            time: true,
             setTab,
             startTour: () => undefined
           }}
@@ -356,6 +357,7 @@ describe('Settings › General', () => {
           boundaries: false,
           resume: true,
           corner: true,
+          time: true,
           setTab,
           startTour: () => undefined
         }}

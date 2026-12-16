@@ -75,20 +75,29 @@ describe('AttachPopover', () => {
     expect(baseElement.querySelector('.menu-option-note')).not.toBeNull()
   })
 
-  it('lists up to six recent Inbox PDFs, newest first, no photos and nothing older than 14 days', async () => {
+  it('on home lists up to six recent Inbox files, photos too, newest first, nothing older than 14 days', async () => {
     mount()
     render(<Harness onPickFiles={vi.fn()} onClose={vi.fn()} />)
-    const items = await screen.findAllByRole('menuitem', { name: /\.pdf/ })
+    await screen.findAllByRole('menuitem', { name: /\.pdf/ })
+    const items = screen.getAllByRole('menuitem').slice(0, 6)
     expect(items.map((b) => b.textContent)).toEqual([
       expect.stringContaining('Sheet 0.pdf'),
+      expect.stringContaining('1 photo'),
       expect.stringContaining('Sheet 1.pdf'),
       expect.stringContaining('Used.pdf'),
       expect.stringContaining('Sheet 2.pdf'),
-      expect.stringContaining('Sheet 3.pdf'),
-      expect.stringContaining('Sheet 4.pdf')
+      expect.stringContaining('Sheet 3.pdf')
     ])
     expect(screen.queryByText(/Old notes/)).toBeNull()
-    expect(screen.queryByText(/a\.jpg/)).toBeNull()
+  })
+
+  it('on home, picking Inbox photos attaches them as lesson files', async () => {
+    const invoke = mount()
+    const onPickFiles = vi.fn()
+    render(<Harness onPickFiles={onPickFiles} onClose={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('menuitem', { name: /1 photo/ }))
+    await waitFor(() => expect(onPickFiles).toHaveBeenCalledWith(['/inbox/a.jpg']))
+    expect(invoke).toHaveBeenCalledWith('inbox:use', { id: 1 })
   })
 
   it('picking an Inbox PDF marks it used and attaches it', async () => {

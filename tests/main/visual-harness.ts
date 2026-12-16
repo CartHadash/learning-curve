@@ -7,6 +7,7 @@ import { withLook } from '../../src/main/visuals/demo-protocol'
 
 export interface VisualProbe {
   ready: boolean
+  kind: 'hands-on' | 'watch'
   steps: number
   controls: Array<{ name: string; values: Array<number | string | boolean> }>
   errors: string[]
@@ -30,7 +31,15 @@ export interface OpenVisual {
 /** `js` is the builder's script; `before` runs first, for a test's own hooks. */
 export function openVisual(
   js: string,
-  o: { language?: Language; css?: string; look?: KitLook } = {}
+  o: {
+    language?: Language
+    css?: string
+    look?: KitLook
+    /** Runs before the page's scripts, for a test's own clock or observers. */
+    before?: (w: Window & typeof globalThis) => void
+    /** Where the page seems to be opened from, e.g. with ?full. */
+    url?: string
+  } = {}
 ): OpenVisual {
   const page = visualPage({
     title: 'Test',
@@ -42,7 +51,11 @@ export function openVisual(
   const window = new JSDOM(html, {
     runScripts: 'dangerously',
     pretendToBeVisual: true,
-    beforeParse: (w: { log: unknown[] }) => (w.log = [])
+    ...(o.url ? { url: o.url } : {}),
+    beforeParse: (w: Window & typeof globalThis & { log: unknown[] }) => {
+      w.log = []
+      o.before?.(w)
+    }
   }).window as OpenVisual['window']
   const document = window.document
   return {
@@ -65,6 +78,62 @@ export function openVisual(
       const copy = document.body.cloneNode(true) as HTMLElement
       copy.querySelectorAll('script, style, [hidden]').forEach((n) => n.remove())
       return (copy.textContent ?? '').replace(/\s+/g, ' ').trim()
+    }
+  }
+}
+
+/**
+ * A clock the test moves by hand: animation frames, timers and whether the page is in view.
+ * Installed before the page's scripts run, so the kit only ever sees this one.
+ */
+export interface HandClock {
+  install(w: Window & typeof globalThis): void
+  advance(ms: number): void
+  see(inView: boolean): void
+}
+
+export function handClock(o: { reduce?: boolean } = {}): HandClock {
+  let now = 0
+  let ids = 0
+  const frames = new Map<number, (t: number) => void>()
+  const timers = new Map<number, { at: number; fn: () => void }>()
+  let seen: ((entries: Array<{ isIntersecting: boolean }>) => void) | null = null
+  return {
+    install(w: Window & typeof globalThis) {
+      w.requestAnimationFrame = (cb) => (frames.set(++ids, cb), ids)
+      w.cancelAnimationFrame = (id) => void frames.delete(id)
+      w.setTimeout = ((fn: () => void, ms = 0) => (
+        timers.set(++ids, { at: now + ms, fn }),
+        ids
+      )) as never
+      w.clearTimeout = ((id: number) => void timers.delete(id)) as never
+      w.matchMedia = ((q: string) => ({
+        matches: !!o.reduce && q.includes('reduce')
+      })) as never
+      w.IntersectionObserver = class {
+        constructor(cb: typeof seen) {
+          seen = cb
+        }
+        observe = (): void => undefined
+      } as never
+    },
+    /** Moves time on in frames of 16 ms. */
+    advance(ms: number) {
+      const end = now + ms
+      while (now < end) {
+        now = Math.min(end, now + 16)
+        for (const [id, t] of [...timers])
+          if (t.at <= now) {
+            timers.delete(id)
+            t.fn()
+          }
+        const due = [...frames]
+        frames.clear()
+        for (const [, cb] of due) cb(now)
+      }
+    },
+    see(inView: boolean) {
+      seen?.([{ isIntersecting: inView }])
     }
   }
 }

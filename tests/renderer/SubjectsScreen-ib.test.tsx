@@ -51,6 +51,7 @@ const mount = (ib: boolean): void => {
         boundaries: ib,
         resume: true,
         corner: true,
+        time: true,
         setTab: async () => undefined,
         startTour: () => undefined
       }}

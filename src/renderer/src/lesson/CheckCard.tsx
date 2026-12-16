@@ -56,9 +56,12 @@ export function CheckCard({
   onPhotosTaken,
   socratic = false,
   tapToAnswer = false,
-  presetConfidence
+  presetConfidence,
+  codeLanguage
 }: {
   check: Check
+  /** The language the lesson teaches: code boxes open in it unless the check names its own. */
+  codeLanguage?: string | null
   onSubmit: (answer: Answer) => void
   disabled?: boolean
   /**
@@ -92,6 +95,7 @@ export function CheckCard({
       socratic={socratic}
       tapToAnswer={tapToAnswer}
       presetConfidence={presetConfidence}
+      codeLanguage={codeLanguage}
     />
   )
 }
@@ -104,8 +108,11 @@ function OpenCheck({
   onPhotosTaken,
   socratic,
   tapToAnswer,
-  presetConfidence
+  presetConfidence,
+  codeLanguage
 }: {
+  /** The language the lesson teaches: code boxes open in it unless the check names its own. */
+  codeLanguage?: string | null
   socratic: boolean
   tapToAnswer: boolean
   check: Check
@@ -120,7 +127,7 @@ function OpenCheck({
   const [choice, setChoice] = useState<number | null>(null)
   const [text, setText] = useState(check.kind === 'code' ? (check.code?.starter ?? '') : '')
   // Code checks: the language he writes in, and what his last Run printed.
-  const [language, setLanguage] = useState(check.code?.language ?? 'python')
+  const [language, setLanguage] = useState(check.code?.language ?? codeLanguage ?? 'python')
   const [lastRun, setLastRun] = useState<LastRun | null>(null)
   // Explain checks can carry code too: the editor opens by itself when the question asks for
   // code (Claude sometimes wants code and a sentence in one check), or when he adds it.

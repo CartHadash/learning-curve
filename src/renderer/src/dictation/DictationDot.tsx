@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDictation } from './useDictation'
-import { useDictationPrefs } from './prefs'
 import { addBox, pickBox, useBoxInUse } from './boxInUse'
 
 interface DotProps {
@@ -60,7 +59,6 @@ export function DictationDot(props: DotProps): JSX.Element {
 
 function Dot({ text, onText, corner }: DotProps): JSX.Element {
   const { t } = useTranslation()
-  const { place } = useDictationPrefs()
   const { state, problem, toggle, dot } = useDictation(text, onText)
   const on = state !== 'idle'
   const label = t(on ? 'lesson.dictation.stop' : 'lesson.dictation.start')
@@ -104,12 +102,7 @@ function Dot({ text, onText, corner }: DotProps): JSX.Element {
     el.style.setProperty('--dent-y', `${(at.y - drop.top).toFixed(1)}px`)
   }
   return (
-    <span
-      className="dictate"
-      data-place={place}
-      data-corner={corner || undefined}
-      data-state={state}
-    >
+    <span className="dictate" data-corner={corner || undefined} data-state={state}>
       <button
         ref={dot}
         type="button"

@@ -292,3 +292,45 @@ describe('Git code checks', () => {
     expect(runs).toEqual([])
   })
 })
+
+describe("the lesson's code language", () => {
+  it('an explain check asking for code opens in the language the lesson teaches', async () => {
+    render(
+      <CheckCard
+        check={check({
+          kind: 'explain',
+          code: undefined,
+          prompt: 'Write the function and say why it works.'
+        })}
+        codeLanguage="rust"
+        onSubmit={vi.fn()}
+      />
+    )
+    await editorText()
+    expect((screen.getByLabelText('Language') as HTMLSelectElement).value).toBe('rust')
+  })
+
+  it("a check's own language still wins", async () => {
+    render(<CheckCard check={check()} codeLanguage="rust" onSubmit={vi.fn()} />)
+    await editorText()
+    expect((screen.getByLabelText('Language') as HTMLSelectElement).value).toBe('python')
+  })
+
+  it('the picker offers every language', async () => {
+    render(<CheckCard check={check()} onSubmit={vi.fn()} />)
+    await editorText()
+    const options = [...(screen.getByLabelText('Language') as HTMLSelectElement).options]
+    expect(options.map((o) => o.textContent)).toEqual([
+      'Python',
+      'SQL',
+      'Git',
+      'C',
+      'C++',
+      'C#',
+      'Java',
+      'JavaScript',
+      'TypeScript',
+      'Rust'
+    ])
+  })
+})

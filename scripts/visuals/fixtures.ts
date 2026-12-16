@@ -114,6 +114,125 @@ visual({
       ui.nodes('self', { layout: 'row', nodes: lamp, links: [link('a', 'b', '1'), link('b', 'b', '0, 1')] })
       ui.nodes('vote', { layout: 'layers', nodes: lamp, links: [link('a', 'b', 'most members agree')] })
     }, ${fine} })`
+  },
+  {
+    // Like the tutor's "Adding circles to build a square wave" (2026-12-15): turning circles in a
+    // scene beside the graph they draw, with a dashed height carried across and a dragged point.
+    name: 'square wave beside its circles',
+    facts: 1,
+    js: `
+const odd = (k) => 2 * k + 1
+const terms = (n) => Array.from({ length: n }, (_, k) => ({ freq: odd(k), r: 4 / (Math.PI * odd(k)) }))
+const S = (n, t) => terms(n).reduce((s, c) => s + c.r * Math.sin(c.freq * t), 0)
+const square = (t) => (Math.sin(t) >= 0 ? 1 : -1)
+const chainAt = (n, t) => {
+  const chain = [[0, 0]]
+  let [x, y] = [0, 0]
+  for (const c of terms(n)) {
+    x += c.r * Math.cos(c.freq * t)
+    y += c.r * Math.sin(c.freq * t)
+    chain.push([x, y])
+  }
+  return chain
+}
+
+visual({
+  layout: 'side',
+  params: {
+    n: { type: 'slider', label: 'Circles', min: 1, max: 8, step: 1, value: 1 },
+    t: { type: 'slider', label: 'Time t', min: 0, max: 6.28, step: 0.01, value: 1 }
+  },
+  compute: (p) => {
+    const chain = chainAt(p.n, p.t)
+    return { n: p.n, t: p.t, chain, tip: chain[chain.length - 1] }
+  },
+  draw: (ui, s) => {
+    const ts = terms(s.n)
+    ui.scene('height', {
+      x: [-1.5, 1.5],
+      y: [-1.5, 1.5],
+      alt: s.n + ' circles; the tip is at height ' + s.tip[1].toFixed(2),
+      items: [
+        ...ts.map((c, k) => ({ circle: s.chain[k], r: c.r, look: 'faint' })),
+        { curve: s.chain, look: 'second' },
+        { line: [s.tip, [1.5, s.tip[1]]], dash: true, look: 'faint' },
+        { dot: s.tip, label: 'S_' + s.n + '(t)' }
+      ]
+    })
+    ui.plane('graph', {
+      x: [0, 6.3],
+      y: [-1.5, 1.5],
+      pi: true,
+      labels: ['t', 'S_' + s.n + '(t)'],
+      items: [
+        { fn: square, look: 'faint', dash: true },
+        { fn: (x) => S(s.n, x), look: 'second' },
+        { fn: (x) => S(s.n, x), to: s.t },
+        { dot: [s.t, S(s.n, s.t)], drag: ['t', null], label: 'S_' + s.n + '(t)' }
+      ]
+    })
+  },
+  readout: (s) => [['height', s.tip[1].toFixed(2)], ['circles', String(s.n)]],
+  tests: [
+    {
+      fact: 'The tip height is the sum of the sines',
+      run: (c) => {
+        const s = c({ n: 5, t: 0.7 })
+        return Math.abs(s.tip[1] - S(5, 0.7)) < 1e-9
+      }
+    }
+  ]
+})
+`
+  },
+  {
+    name: 'a surface in space, turning round and round',
+    facts: 1,
+    js: `
+const f = (x, y) => Math.sin(x) * Math.cos(y)
+visual({
+  kind: 'watch',
+  loop: true,
+  steps: [{ say: 'The surface z = sin x cos y, seen from all round.', ms: 6000, hold: 0 }],
+  compute: () => ({ top: f(Math.PI / 2, 0) }),
+  draw: (ui, s, p, step, t) =>
+    ui.canvas('space', {
+      x: [-4.4, 4.4],
+      y: [-3, 3],
+      alt: 'The surface z = sin x cos y, turning.',
+      draw: (pen) => {
+        const v = pen.view({ turn: 0.6 + t * Math.PI * 2, tilt: 0.5, size: 4 })
+        v.surface(f, { x: [-3, 3], y: [-3, 3] }).axes(3.6)
+        v.dots([[Math.PI / 2, 0, 1]], { color: 0.08, r: 5 })
+        pen.key({ title: 'height z', from: '−1', to: '1' })
+      }
+    }),
+  tests: [{ fact: 'The top is at height 1', run: (c) => c({}).top === 1 }]
+})
+`
+  },
+  {
+    name: 'a heat map with specks drifting on it',
+    facts: 1,
+    js: `
+visual({
+  params: { k: { type: 'slider', label: 'Spin', min: -2, max: 2, step: 0.5, value: 1 } },
+  compute: (p) => ({ flow: (x, y) => [-p.k * y + 0.3 * x, p.k * x + 0.3 * y] }),
+  draw: (ui, s) =>
+    ui.canvas('heat', {
+      x: [-3, 3],
+      y: [-2, 2],
+      alt: 'A spiral flow over a map of its speed.',
+      draw: (pen) => {
+        pen.heatmap((x, y) => Math.hypot(...s.flow(x, y)), { alpha: 0.35 })
+        pen.swarm('specks', s.flow, { count: 1500 })
+        pen.text('speed', [0, 1.7], { size: 14 })
+        pen.key({ title: 'speed', from: 'slow', to: 'fast' })
+      }
+    }),
+  tests: [{ fact: 'The middle is still', run: (c) => c({ k: 2 }).flow(0, 0).every((v) => v === 0) }]
+})
+`
   }
 ]
 
@@ -156,9 +275,30 @@ export const BAD: Fixture[] = [
     problem: /^On step 3: .*nope/
   },
   {
+    name: 'watch with an error half way through its second scene',
+    facts: 1,
+    js: `visual({ kind: 'watch', steps: [{ say: 'a', ms: 400 }, { say: 'b', ms: 400 }],
+      compute: (p, i) => i,
+      draw: (ui, i, p, step, t) => { ui.text('t', 'x'); if (i === 1 && t === 0.5) nope() }, ${fine} })`,
+    problem: /^On step 2: .*nope/
+  },
+  {
     name: 'blank',
     facts: 1,
     js: `visual({ compute: () => 1, draw: () => {}, ${fine} })`,
+    problem: /blank/
+  },
+  {
+    name: 'a canvas left blank',
+    facts: 1,
+    js: `visual({ compute: () => 1, draw: (ui) => ui.canvas('c', { draw: () => {} }), ${fine} })`,
+    problem: /blank/
+  },
+  {
+    name: 'a canvas of its own left blank',
+    facts: 1,
+    js: `visual({ compute: () => 1, draw: (ui) => ui.box('b', (el) => {
+      if (!el.firstChild) el.append(document.createElement('canvas')) }), ${fine} })`,
     problem: /blank/
   },
   {

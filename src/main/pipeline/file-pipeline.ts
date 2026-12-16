@@ -1,6 +1,6 @@
 /**
- * The file pipeline runner: takes each file he adds through its stages (read → kind → split →
- * label → done), one file at a time. The job row is written before each stage starts, so a quit
+ * The file pipeline runner: takes each file he adds through its stages (read → pictures → kind →
+ * split → label → done), one file at a time. The job row is written before each stage starts, so a quit
  * mid-way resumes at the stored stage. A stage that fails keeps its stage with the error, so a
  * retry (or the next start) runs it again.
  */
@@ -8,9 +8,12 @@ import { basename, dirname } from 'node:path'
 import type { FileJobsRepo, FileJobPatch } from '../db/file-jobs-repo'
 import type { PapersRepo } from '../db/papers-repo'
 import type { LibraryRepo } from '../db/library-repo'
+import type { SectionsRepo } from '../db/sections-repo'
 import type { NewPastQuestion } from '../../core/papers/types'
 import type { FileJob, FileKind } from '../../core/pipeline/types'
 import { guessKind } from '../../core/pipeline/kind'
+import { splitSections } from '../../core/pipeline/sections'
+import { isImageFile, isSlidesFile } from '../../core/library/text-files'
 import { pairSchemes } from '../../core/pipeline/pairing'
 import { matchSchemePages, splitByRules, type RuleQuestion } from '../../core/pipeline/split-rules'
 import {
@@ -20,13 +23,16 @@ import {
   type LabelItem,
   type TopicRef
 } from '../../core/pipeline/labels'
-import type { Labeller } from './labeller'
+import { PaidNotAllowed, type Labeller } from './labeller'
+import type { PictureReader } from './picture-reader'
 import { tMain } from '../language/i18n'
 
 export interface FilePipelineDeps {
   jobs: FileJobsRepo
   papers: PapersRepo
   library: LibraryRepo
+  /** Sections of files that are not questions (notes, slides, photos). */
+  sections: Pick<SectionsRepo, 'replace' | 'list' | 'setTopics'>
   sources: {
     addFileQueued(path: string): Promise<number>
     whenIndexed(fileId: number): Promise<void>
@@ -40,6 +46,8 @@ export interface FilePipelineDeps {
     name?(subjectId: string): string | null
   }
   labeller: Labeller
+  /** Reads a picture-heavy file's pages from their pictures (picture slides); left out, skipped. */
+  pictures?: Pick<PictureReader, 'read'>
   emit: (job: FileJob) => void
   now: () => string
   /** Labelling that needs more requests than this waits for his approval. */
@@ -105,7 +113,8 @@ export class FilePipeline {
       // A file that is no longer questions keeps its row and history, hidden; changing it back
       // shows them again.
       if (job.pastPaperId !== null) this.deps.papers.setPastPaperKind(job.pastPaperId, patch.kind)
-      if (job.stage !== 'read') next.stage = 'kind'
+      // Reading (and reading the pictures) carries on first; the new kind applies after it.
+      if (job.stage !== 'read' && job.stage !== 'pictures') next.stage = 'kind'
     } else if (AFTER_SPLIT.has(job.stage) || job.stage === 'failed') next.stage = 'split'
     if (job.stage === 'failed') next.stage = 'read'
     this.revs.set(fileId, this.rev(fileId) + 1)
@@ -215,7 +224,10 @@ export class FilePipeline {
             return
           }
           if (changed()) return
-          this.save(fileId, { stage: 'kind' })
+          this.save(fileId, { stage: this.deps.pictures ? 'pictures' : 'kind' })
+          break
+        case 'pictures':
+          if (!(await this.picturesStage(job, changed))) return
           break
         case 'kind':
           if (!this.kindStage(job)) return
@@ -252,6 +264,31 @@ export class FilePipeline {
       )
         out.set(f.path, f.id)
     return out
+  }
+
+  /**
+   * Picture slides: a picture-heavy PDF's pages read from their pictures before anything uses its
+   * text, so the kind, the sections and their topics see it. Never fails the job: a page that
+   * could not be read keeps its text. False when a change he made ended this run.
+   */
+  private async picturesStage(job: FileJob, changed: () => boolean): Promise<boolean> {
+    const { pictures } = this.deps
+    if (pictures) {
+      let finished = true
+      try {
+        finished = await pictures.read(
+          job.fileId,
+          ({ done, total }) => this.save(job.fileId, { done, total }),
+          changed
+        )
+      } catch (e) {
+        // The helper could not read the file again: its text from the first read is kept.
+        console.warn('[pipeline] pictures not read:', message(e))
+      }
+      if (!finished || changed()) return false
+    }
+    this.save(job.fileId, { stage: 'kind', done: 0, total: 0 })
+    return true
   }
 
   /** Kind, subject and pairing. False when the job stops here (a scheme, or no subject). */
@@ -315,7 +352,24 @@ export class FilePipeline {
     const { papers, library } = this.deps
     const pages = this.pagesOf(job.fileId)
     this.save(job.fileId, { done: 0, total: pages.length })
-    if (job.kind === 'other' || job.kind === 'scheme') {
+    if (job.kind === 'other') {
+      // Notes, slides and photos: sections a lesson can use, labelled next.
+      const path = library.getFile(job.fileId)?.path ?? ''
+      this.deps.sections.replace(
+        job.fileId,
+        job.subjectId,
+        splitSections({
+          pages,
+          outline: library.getOutline(job.fileId).outline,
+          units: isSlidesFile(path) || isImageFile(path)
+        })
+      )
+      this.save(job.fileId, { stage: 'label', done: pages.length, unlabelled: 0, estimate: null })
+      return true
+    }
+    // A file that is questions (or a scheme) has no sections, also after a change of kind.
+    this.deps.sections.replace(job.fileId, job.subjectId, [])
+    if (job.kind === 'scheme') {
       this.save(job.fileId, { stage: 'done', done: pages.length })
       return true
     }
@@ -363,7 +417,8 @@ export class FilePipeline {
 
   /** False when the job stops to wait for his approval, or a change he made ended this run. */
   private async labelStage(job: FileJob, changed: () => boolean): Promise<boolean> {
-    const { papers, labeller } = this.deps
+    const { papers } = this.deps
+    if (job.kind === 'other') return this.labelSections(job, changed)
     if (job.pastPaperId === null) {
       this.save(job.fileId, { stage: 'split' })
       return true
@@ -398,26 +453,101 @@ export class FilePipeline {
         ? (groupIds[Number(itemId.slice(1)) - 1] ?? [])
         : [Number(itemId.slice(1))]
 
-    const est = estimate(items)
-    if (job.estimate === null && est.requests > (this.deps.askAbove ?? 3)) {
-      this.save(job.fileId, { stage: 'waiting', estimate: est, done: 0, total: todo.length })
-      return false
-    }
-    let done = 0
-    this.save(job.fileId, { done, total: todo.length })
-    for (const batch of batchItems(items)) {
-      const found = await labeller.label(batch, topics)
-      const codes = new Map<number, string>()
-      for (const [itemId, code] of found) for (const id of questionsOf(itemId)) codes.set(id, code)
-      // Topics already paid for are kept (a re-split keeps them); a change made meanwhile wins.
-      papers.setQuestionTopics(codes)
-      if (changed()) return false
-      done += batch.reduce((n, i) => n + questionsOf(i.id).length, 0)
-      this.save(job.fileId, { done })
-    }
+    const finished = await this.label(job, changed, {
+      items,
+      topics,
+      total: todo.length,
+      count: (itemId) => questionsOf(itemId).length,
+      apply: (labels) => {
+        const codes = new Map<number, string>()
+        for (const [itemId, code] of labels)
+          for (const id of questionsOf(itemId)) codes.set(id, code)
+        // Topics already given are kept (a re-split keeps them); a change made meanwhile wins.
+        papers.setQuestionTopics(codes)
+      }
+    })
+    if (!finished) return false
     const left = papers.pastQuestions(job.pastPaperId).filter((q) => q.topic === '').length
     this.save(job.fileId, { stage: 'done', unlabelled: left })
     return false
+  }
+
+  /** Topics for a file's sections; sections with no text, or a file with no subject, keep none. */
+  private async labelSections(job: FileJob, changed: () => boolean): Promise<boolean> {
+    const { sections } = this.deps
+    const topics = this.deps.subjects.topics(job.subjectId ?? '')
+    const todo = sections.list(job.fileId).filter((s) => s.topic === '')
+    const items: LabelItem[] = []
+    for (const s of todo) {
+      const text = this.deps.library
+        .readPages(
+          job.fileId,
+          [s.from, s.from + 1].filter((p) => p <= s.to)
+        )
+        .map((p) => p.text.replace(/^\s*\d+ \| ?/gm, ''))
+        .join('\n')
+      const snippet = `${s.title}. ${text}`.replace(/\s+/g, ' ').trim().slice(0, SNIPPET_MAX)
+      if (text.trim()) items.push({ id: `s${s.id}`, snippet })
+    }
+    if (topics.length && items.length) {
+      const finished = await this.label(job, changed, {
+        items,
+        topics,
+        total: items.length,
+        count: () => 1,
+        apply: (labels) =>
+          sections.setTopics(
+            new Map([...labels].map(([itemId, code]) => [Number(itemId.slice(1)), code]))
+          )
+      })
+      if (!finished) return false
+    }
+    const left = sections.list(job.fileId).filter((s) => s.topic === '').length
+    this.save(job.fileId, { stage: 'done', unlabelled: left })
+    return false
+  }
+
+  /**
+   * Sends items to the labeller in batches. False when the job waits for his approval or a change
+   * he made ended this run; true when every batch is through.
+   */
+  private async label(
+    job: FileJob,
+    changed: () => boolean,
+    w: {
+      items: LabelItem[]
+      topics: TopicRef[]
+      total: number
+      count: (itemId: string) => number
+      apply: (labels: Map<string, string>) => void
+    }
+  ): Promise<boolean> {
+    const { labeller } = this.deps
+    const est = estimate(w.items)
+    // The paid model may run when he allowed it (a kept estimate) or the file is small; a free
+    // labeller (Apple's on-device model) goes ahead either way and asks only if it has to fall back.
+    const paidAllowed = job.estimate !== null || est.requests <= (this.deps.askAbove ?? 3)
+    const wait = (done: number): false => {
+      this.save(job.fileId, { stage: 'waiting', estimate: est, done, total: w.total })
+      return false
+    }
+    if (!paidAllowed && !(await labeller.free?.())) return wait(0)
+    let done = 0
+    this.save(job.fileId, { done, total: w.total })
+    for (const batch of batchItems(w.items)) {
+      let found
+      try {
+        found = await labeller.label(batch, w.topics, undefined, paidAllowed)
+      } catch (e) {
+        if (e instanceof PaidNotAllowed) return wait(done)
+        throw e
+      }
+      w.apply(found.labels)
+      if (changed()) return false
+      done += batch.reduce((n, i) => n + w.count(i.id), 0)
+      this.save(job.fileId, { done, labelledBy: found.by })
+    }
+    return true
   }
 }
 

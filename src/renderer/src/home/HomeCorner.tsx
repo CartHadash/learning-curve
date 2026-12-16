@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useContext, useEffect, useRef, useState, type JSX } from 'react'
+import { FirstRunContext } from '../first-run/FirstRunContext'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { DeadlineRow } from '../../../shared/ipc'
@@ -49,7 +50,9 @@ export function HomeCorner(props: {
     if (focusMark) mark.current?.focus()
   }, [focusMark])
 
-  const week = Array.isArray(props.week) && props.week.length === 7 ? props.week : null
+  // With study time off (Settings › General) the week and every minute leave the panel.
+  const { time } = useContext(FirstRunContext)
+  const week = time && Array.isArray(props.week) && props.week.length === 7 ? props.week : null
   const fading = review && review.count > 0 ? review : null
   if (!week && !fading && !nextDue) return null
   const waiting = !!fading || (!!nextDue && daysUntil(nextDue.due, props.today) <= 1)
@@ -97,9 +100,11 @@ export function HomeCorner(props: {
                     <span className="home-what">
                       {t('app.home_lines.fading_ideas', { count: fading.count })}
                     </span>
-                    <span className="home-when">
-                      {t('app.home_lines.about_minutes', { minutes: fading.minutes })}
-                    </span>
+                    {time && (
+                      <span className="home-when">
+                        {t('app.home_lines.about_minutes', { minutes: fading.minutes })}
+                      </span>
+                    )}
                   </span>
                 </button>
                 {fading.onFlip && (

@@ -43,6 +43,8 @@ const poseStep =
     req.onText('A warm-up.')
     const r = await req.onToolCall('pose_problem', { ...posed, ...o })
     expect(r.isError).toBeFalsy()
+    // The turn ends the usual way after a problem (token fix 2026-12-15, turn-end.ts).
+    expect(r.endTurn).toBeFalsy()
     return { sessionId: 'sdk' }
   }
 const verdictStep =
@@ -50,6 +52,7 @@ const verdictStep =
   async (req) => {
     const r = await req.onToolCall('problem_verdict', args)
     expect(r.isError).toBeFalsy()
+    expect(r.endTurn).toBeFalsy()
     req.onText('Next one coming.')
     return { sessionId: 'sdk' }
   }

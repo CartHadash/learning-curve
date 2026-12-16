@@ -1,6 +1,6 @@
 /**
  * The Papers screen's requests: his papers and past papers, writing and printing a paper,
- * importing past papers into the bank, and the tracker file.
+ * past papers in the bank, and the tracker file.
  */
 import { dialog, ipcMain, shell } from 'electron'
 import { basename, join } from 'node:path'
@@ -8,13 +8,19 @@ import type { Channel, Req, Res, TurnUpdate } from '../../shared/ipc'
 import type { PapersRepo } from '../db/papers-repo'
 import type { LibraryRepo } from '../db/library-repo'
 import type { PaperWriter } from '../engine/paper-writer'
-import type { PaperImporter } from '../engine/paper-importer'
 import type { TrackerWriter } from './tracker-writer'
 import { TRACKER_NAME } from './tracker-writer'
 import { paperHtml } from './paper-html'
 import { confirmMarking, type ConfirmedAttempt } from './confirm'
 import { lostTopics } from '../../core/papers/marking'
 import type { PaperMarker } from '../engine/paper-marker'
+import type { PaperReader } from '../engine/paper-reader'
+import {
+  CORRECTION_MAX,
+  cleanSelfMarks,
+  questionsToRead,
+  readingCorrections
+} from '../../core/papers/reading'
 import { printHtmlToPdf } from './print'
 import { isPattern, type MistakePattern } from '../../core/marks/mistakes'
 import { parseLessonOptions } from '../../core/lesson/lesson-options'
@@ -38,8 +44,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /** What a missing field asks for, one whole sentence each. */
 const GIVE = {
   subject: 'main.app.papers.give_subject',
-  paper: 'main.app.papers.give_paper',
-  session: 'main.app.papers.give_session'
+  paper: 'main.app.papers.give_paper'
 } as const
 const text = (v: unknown, max: number, what: keyof typeof GIVE): string => {
   if (typeof v !== 'string' || !v.trim()) throw new Error(tMain(GIVE[what]))
@@ -56,9 +61,10 @@ export function registerPapersHandlers(deps: {
   /** One page band of a library file as a JPEG (null when it cannot be drawn), for printing. */
   drawBand?: (fileId: number, crop: QuestionCrop) => Promise<Buffer | null>
   writer: PaperWriter
-  importer: PaperImporter
   tracker: TrackerWriter
   marker: PaperMarker
+  /** Reads his photographed answers before marking (absent: photos go straight to the marker). */
+  reader?: PaperReader
   /** Starts a practice session on these topics (graph ideas as targets); returns its id. */
   startPractice: (goal: string, topics: string[]) => Promise<string>
   addFile: (path: string) => Promise<number>
@@ -68,10 +74,20 @@ export function registerPapersHandlers(deps: {
   /** Counts a feature for the usage report (never throws). */
   count?: (feature: FeatureName) => void
 }): void {
-  const { papers, library, writer, importer, tracker } = deps
+  const { papers, library, writer, tracker } = deps
 
   const schemeOpen = (paperId: string): boolean =>
     papers.attemptsFor(paperId).some((a) => a.confirmed)
+  /** The scheme may be printed once marked, or once he chose to sit the paper on paper. */
+  const schemePrintable = (paperId: string): boolean =>
+    papers.attemptsFor(paperId).some((a) => a.confirmed || a.mode === 'print')
+  /** Reads his photos first when there are any to read; otherwise marks at once. */
+  const readOrMark = (a: PaperAttempt): void => {
+    const toRead = questionsToRead(a, papers.paperQuestions(a.paperId))
+    if (toRead.length && deps.reader && !a.reading)
+      void deps.reader.read(a.id).catch(() => undefined)
+    else void deps.marker.mark(a.id).catch(() => undefined)
+  }
   /** Questions with their schemes taken out (until a marking is confirmed). */
   const hideSchemes = (qs: PaperQuestion[]): PaperQuestion[] =>
     qs.map((q) => ({
@@ -123,8 +139,7 @@ export function registerPapersHandlers(deps: {
         questions: qs.length,
         marks: qs.reduce((n, q) => n + q.marks, 0),
         done: qs.filter((q) => q.doneAt).length,
-        toCheck: qs.filter((q) => q.needsCheck).length,
-        progress: importer.progressOf(p.id)
+        toCheck: qs.filter((q) => q.needsCheck).length
       }
     })
     return {
@@ -135,7 +150,7 @@ export function registerPapersHandlers(deps: {
         return {
           ...p,
           marks,
-          waiting: attempts.some((a) => a.status === 'draft'),
+          waiting: attempts.some((a) => a.status === 'draft' || a.status === 'read'),
           latest: last
             ? { awarded: last.confirmed!.reduce((n, m) => n + m.awarded, 0), marks }
             : null
@@ -161,6 +176,7 @@ export function registerPapersHandlers(deps: {
       questions: open ? qs : hideSchemes(qs),
       attempts: papers.attemptsFor(paper.id),
       schemeOpen: open,
+      schemePrintable: schemePrintable(paper.id),
       past: pastViews(qs)
     }
   })
@@ -191,6 +207,8 @@ export function registerPapersHandlers(deps: {
           .slice(0, 12)
       : []
     const mix = p.mix === 'mixed' || p.mix === 'past' ? p.mix : 'new'
+    // A weak-spots or one-topic paper needs its topics; without them it is a full mock.
+    const scope = (p.scope === 'weak' || p.scope === 'topic') && topics.length ? p.scope : 'full'
     const options = parseLessonOptions(p, parseLessonOptions(deps.defaults()))
     const description = typeof p.description === 'string' ? p.description.trim().slice(0, 1000) : ''
     const title =
@@ -205,6 +223,7 @@ export function registerPapersHandlers(deps: {
       minutes,
       calculator: p.calculator === true,
       mix,
+      scope,
       model: options.model,
       effort: options.effort
     })
@@ -240,7 +259,8 @@ export function registerPapersHandlers(deps: {
     const paper = papers.getPaper(p.id)
     if (!paper || paper.status !== 'ready') throw new Error(tMain('main.app.papers.not_ready'))
     const withScheme = p.which === 'markscheme'
-    if (withScheme && !schemeOpen(paper.id)) throw new Error(tMain('main.app.papers.scheme_locked'))
+    if (withScheme && !schemePrintable(paper.id))
+      throw new Error(tMain('main.app.papers.scheme_locked'))
     const path = join(deps.dir, `${paper.id}-${withScheme ? 'markscheme' : 'paper'}.pdf`)
     const qs = papers.paperQuestions(paper.id)
     await printHtmlToPdf(paperHtml(paper, qs, { withScheme, pictures: await pictures(qs) }), path)
@@ -248,21 +268,11 @@ export function registerPapersHandlers(deps: {
     return { path }
   })
 
-  handle('papers:retry-past', (p) => {
-    const past = isObject(p) && typeof p.id === 'number' ? papers.getPastPaper(p.id) : null
-    if (!past) throw new Error(tMain('main.app.papers.choose_past_paper'))
-    if (past.status === 'failed')
-      void importer.read(past.id).then(
-        () => tracker.refresh(),
-        () => undefined
-      )
-  })
-
   handle('papers:remove-past', (p) => {
     const past = isObject(p) && typeof p.id === 'number' ? papers.getPastPaper(p.id) : null
     if (!past) return
-    // One being read now is left alone; a stopped or failed one, or one still waiting, can go.
-    if (importer.progressOf(past.id)) throw new Error(tMain('main.app.papers.still_reading'))
+    // One the file pipeline is still filling is left alone; a failed one can go.
+    if (past.status === 'pending') throw new Error(tMain('main.app.papers.still_reading'))
     papers.removePastPaper(past.id)
     tracker.refresh()
     deps.emit({ sessionId: '', kind: 'paper', data: { pastPaperId: past.id } })
@@ -337,9 +347,16 @@ export function registerPapersHandlers(deps: {
     }
   })
 
+  /** Keeps the marks he typed, when he sent any. */
+  const keepSelfMarks = (a: PaperAttempt, v: unknown): void => {
+    if (v !== undefined)
+      papers.saveSelfMarks(a.id, cleanSelfMarks(v, papers.paperQuestions(a.paperId)))
+  }
+
   handle('papers:save-answers', (p) => {
     if (!isObject(p)) throw new Error(tMain('main.app.papers.missing_attempt'))
     const a = sitting(p.id)
+    keepSelfMarks(a, p.selfMarks)
     papers.saveAttempt(a.id, {
       answers: cleanAnswers(p.answers),
       photos: cleanPhotos(p.photos),
@@ -357,10 +374,12 @@ export function registerPapersHandlers(deps: {
       photos: cleanPhotos(p.photos),
       secondsUsed: typeof p.secondsUsed === 'number' ? Math.max(0, Math.round(p.secondsUsed)) : 0
     })
+    keepSelfMarks(a, p.selfMarks)
     papers.setAttemptStatus(a.id, 'submitted')
     deps.emit({ sessionId: '', kind: 'paper', data: { attemptId: a.id } })
-    // Marking starts at once; he reviews the draft when it is ready.
-    void deps.marker.mark(a.id).catch(() => undefined)
+    // Photos are read first and wait for his check; the rest is marked at once. He reviews the
+    // draft when it is ready, and nothing counts before he confirms it.
+    readOrMark(papers.getAttempt(a.id)!)
     deps.count?.('paper-marked')
     return papers.getAttempt(a.id)!
   })
@@ -375,8 +394,75 @@ export function registerPapersHandlers(deps: {
     const a = attemptOf(p)
     if (a.status === 'sitting') throw new Error(tMain('main.app.papers.hand_in_first'))
     if (a.status === 'confirmed') throw new Error(tMain('main.app.papers.already_confirmed'))
-    void deps.marker.mark(a.id).catch(() => undefined)
+    if (a.status === 'read') throw new Error(tMain('main.app.papers.check_reading_first'))
+    readOrMark(a)
     deps.count?.('paper-marked')
+  })
+
+  handle('papers:mark-question', (p) => {
+    const a = attemptOf(p)
+    const questionId = (p as Record<string, unknown>).questionId
+    if (a.status !== 'sitting' || a.mode !== 'app' || typeof questionId !== 'string') return
+    void deps.marker.markQuestion(a.id, questionId)
+  })
+
+  /** His version of each part he checked: only parts of the reading, text kept short. */
+  const cleanReading = (
+    a: PaperAttempt,
+    v: unknown
+  ): Array<{ questionId: string; label: string; text: string }> => {
+    const read = a.reading ?? []
+    if (!Array.isArray(v)) return []
+    return v.flatMap((r) =>
+      isObject(r) &&
+      typeof r.questionId === 'string' &&
+      typeof r.label === 'string' &&
+      typeof r.text === 'string' &&
+      read.some((x) => x.questionId === r.questionId && x.label === r.label)
+        ? [{ questionId: r.questionId, label: r.label, text: r.text.slice(0, 4000) }]
+        : []
+    )
+  }
+
+  handle('papers:approve-reading', (p) => {
+    const a = attemptOf(p)
+    if (a.status !== 'read' || !a.reading) throw new Error(tMain('main.app.papers.no_reading'))
+    const paper = papers.getPaper(a.paperId)!
+    const mine = new Map(
+      cleanReading(a, (p as Record<string, unknown>).reading).map((r) => [
+        `${r.questionId}:${r.label}`,
+        r.text.trim()
+      ])
+    )
+    const before = a.reading
+    const checked = before.map((r) => {
+      const text = mine.get(`${r.questionId}:${r.label}`)
+      // A part he rewrote is no longer in doubt.
+      return text === undefined || text === r.text ? r : { ...r, text, unsure: [] }
+    })
+    // What he changed stays on his Mac and shows the reader how his writing reads next time.
+    papers.addReadingCorrections(paper.subject, readingCorrections(before, checked))
+    papers.setReading(a.id, checked, 'submitted')
+    deps.emit({ sessionId: '', kind: 'paper', data: { attemptId: a.id } })
+    void deps.marker.mark(a.id).catch(() => undefined)
+  })
+
+  handle('papers:report-reading', (p) => {
+    const a = attemptOf(p)
+    const r = p as Record<string, unknown>
+    const read = a.reading?.find((x) => x.questionId === r.questionId && x.label === r.label)
+    if (!read || typeof r.text !== 'string') throw new Error(tMain('main.app.papers.no_reading'))
+    const paper = papers.getPaper(a.paperId)!
+    papers.addReadingCorrections(
+      paper.subject,
+      [
+        {
+          readAs: read.text.slice(0, CORRECTION_MAX),
+          corrected: r.text.trim().slice(0, CORRECTION_MAX)
+        }
+      ],
+      true
+    )
   })
 
   handle('papers:edit-mark', (p) => {

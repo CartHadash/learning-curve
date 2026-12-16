@@ -6,7 +6,9 @@ import type {
   Paper,
   PaperAttempt,
   PaperQuestion,
+  PaperScope,
   PartMark,
+  PartReading,
   PastPaper,
   PastQuestion,
   QuestionCrop,
@@ -26,7 +28,9 @@ export type { NewPastQuestion }
 const PAST_KINDS: readonly PastPaper['kind'][] = ['paper', 'bank', 'scheme', 'other']
 /** Rows marked as a markscheme or not questions are kept (with their history) but not offered. */
 const SHOWN = `kind IN ('paper', 'bank')`
-export type NewPaper = Omit<Paper, 'id' | 'status' | 'error' | 'createdAt'>
+export type NewPaper = Omit<Paper, 'id' | 'status' | 'error' | 'createdAt' | 'scope'> & {
+  scope?: PaperScope
+}
 export type NewPaperQuestion = Omit<PaperQuestion, 'id' | 'paperId' | 'position'>
 
 const toPastPaper = (r: Row): PastPaper => ({
@@ -78,6 +82,7 @@ const toPaper = (r: Row): Paper => ({
   minutes: r.minutes as number,
   calculator: r.calculator === 1,
   mix: r.mix as Paper['mix'],
+  scope: ((r.scope as string | undefined) ?? 'full') as PaperScope,
   model: r.model as string,
   effort: r.effort as string,
   status: r.status as Paper['status'],
@@ -105,6 +110,8 @@ const toAttempt = (r: Row): PaperAttempt => ({
   photos: json(r.photos, {}),
   draft: json<PartMark[] | null>(r.draft, null),
   confirmed: json<PartMark[] | null>(r.confirmed, null),
+  selfMarks: json<Record<string, number>>(r.self_marks, {}),
+  reading: json<PartReading[] | null>(r.reading, null),
   status: r.status as PaperAttempt['status'],
   error: (r.error as string | null) ?? null
 })
@@ -178,7 +185,7 @@ export class PapersRepo {
       .run(why)
     this.db
       .prepare(
-        `UPDATE paper_attempts SET status = 'failed', error = ? WHERE status IN ('submitted', 'marking')`
+        `UPDATE paper_attempts SET status = 'failed', error = ? WHERE status IN ('submitted', 'marking', 'reading')`
       )
       .run(why)
     this.db
@@ -493,6 +500,26 @@ export class PapersRepo {
     })
   }
 
+  /**
+   * Uses from his imported history: each new key adds one use (the date stays, since the history
+   * has none). Keys seen before add nothing. Returns how many uses were added.
+   */
+  addHistoryUses(entries: Array<{ key: string; questionId: number }>, at: string): number {
+    const remember = this.db.prepare(
+      'INSERT OR IGNORE INTO history_imports (key, question_id, imported_at) VALUES (?, ?, ?)'
+    )
+    const bump = this.db.prepare('UPDATE past_questions SET use_count = use_count + 1 WHERE id = ?')
+    let added = 0
+    this.transaction(() => {
+      for (const e of entries) {
+        if (remember.run(e.key, e.questionId, at).changes === 0) continue
+        bump.run(e.questionId)
+        added++
+      }
+    })
+    return added
+  }
+
   markDone(questionId: number, score: number, at: string): void {
     this.db
       .prepare('UPDATE past_questions SET done_at = ?, score = ? WHERE id = ?')
@@ -506,8 +533,8 @@ export class PapersRepo {
     this.db
       .prepare(
         `INSERT INTO papers (id, title, description, subject, paper, topics, minutes, calculator,
-           mix, model, effort, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'writing', ?)`
+           mix, scope, model, effort, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'writing', ?)`
       )
       .run(
         id,
@@ -519,6 +546,7 @@ export class PapersRepo {
         p.minutes,
         p.calculator ? 1 : 0,
         p.mix,
+        p.scope ?? 'full',
         p.model,
         p.effort,
         now()
@@ -674,6 +702,56 @@ export class PapersRepo {
         a.secondsUsed ?? cur.secondsUsed,
         id
       )
+  }
+
+  /** Marks he typed himself for a printed paper (while he is still adding his answers). */
+  saveSelfMarks(id: string, marks: Record<string, number>): void {
+    this.db
+      .prepare('UPDATE paper_attempts SET self_marks = ? WHERE id = ?')
+      .run(JSON.stringify(marks), id)
+  }
+
+  /** His photographed answers as read (or as he corrected them), with the attempt's status. */
+  setReading(id: string, reading: PartReading[], status: PaperAttempt['status']): void {
+    this.db
+      .prepare('UPDATE paper_attempts SET reading = ?, status = ?, error = NULL WHERE id = ?')
+      .run(JSON.stringify(reading), status, id)
+  }
+
+  /** Adds or replaces marks in the draft without changing the status (marked as he goes). */
+  mergeDraft(id: string, marks: PartMark[]): void {
+    const a = this.getAttempt(id)
+    if (!a) return
+    const key = (m: PartMark): string => `${m.questionId}:${m.label}`
+    const next = new Map((a.draft ?? []).map((m) => [key(m), m]))
+    for (const m of marks) next.set(key(m), m)
+    this.db
+      .prepare('UPDATE paper_attempts SET draft = ? WHERE id = ?')
+      .run(JSON.stringify([...next.values()]), id)
+  }
+
+  /** Keeps what he changed in a reading (reported: he flagged it as a bad reading). */
+  addReadingCorrections(
+    subject: string,
+    cs: Array<{ readAs: string; corrected: string }>,
+    reported = false
+  ): void {
+    const add = this.db.prepare(
+      'INSERT INTO reading_corrections (subject, read_as, corrected, reported, created_at) VALUES (?, ?, ?, ?, ?)'
+    )
+    for (const c of cs) add.run(subject, c.readAs, c.corrected, reported ? 1 : 0, now())
+  }
+
+  /** His latest corrections to readings, this subject's first. */
+  readingCorrections(subject: string, limit: number): Array<{ readAs: string; corrected: string }> {
+    return (
+      this.db
+        .prepare(
+          `SELECT read_as, corrected FROM reading_corrections
+           ORDER BY (subject = ?) DESC, id DESC LIMIT ?`
+        )
+        .all(subject, limit) as Array<{ read_as: string; corrected: string }>
+    ).map((r) => ({ readAs: r.read_as, corrected: r.corrected }))
   }
 
   setAttemptStatus(id: string, status: PaperAttempt['status'], error: string | null = null): void {

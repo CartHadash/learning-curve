@@ -26,10 +26,10 @@ export interface PapersChannels {
   'papers:retry': { req: { id: string }; res: void }
   /** Prints the paper (or, once marked, its markscheme) to a PDF and opens it. */
   'papers:print': { req: { id: string; which: 'paper' | 'markscheme' }; res: { path: string } }
-  /** Reads a failed or stopped past paper again from its stored file. */
-  'papers:retry-past': { req: { id: number }; res: void }
   /** Adds files to the file pipeline (read, sorted and split in the background). */
   'pipeline:add': { req: { paths: string[] }; res: FileJob[] }
+  /** The picker for files to prepare: papers and banks, notes, slides and photos. */
+  'pipeline:pick': { req: void; res: string[] }
   /** Every file job, with the file's name, page count, subject name and questions for its row. */
   'pipeline:list': {
     req: void
@@ -39,6 +39,8 @@ export interface PapersChannels {
         pages: number | null
         subjectName: string | null
         questions: number
+        /** Sections of a file that is not questions (notes, slides, photos). */
+        sections: number
       }
     >
   }
@@ -50,6 +52,21 @@ export interface PapersChannels {
   /** Allows the labelling step a job waits on. */
   'pipeline:approve': { req: { fileId: number }; res: void }
   'pipeline:retry': { req: { fileId: number }; res: void }
+  /**
+   * Imports his question history from a CSV he picks (null when he cancels): rows matched to bank
+   * questions add their uses once; rows that fit nothing are listed by row number.
+   */
+  'pipeline:import-history': {
+    req: void
+    res: {
+      matched: number
+      uses: number
+      unmatched: Array<{ row: number; reason: 'no-file' | 'no-question' }>
+    } | null
+  }
+  /** Whether hard slide pages (maths, graphs) may go to the vision model (on by default). */
+  'pipeline:vision': { req: void; res: boolean }
+  'pipeline:set-vision': { req: { on: boolean }; res: boolean }
   /** Shows a real question from his files as text or as a picture (null: the automatic choice). */
   'papers:show-as': { req: { id: number; showAs: 'text' | 'picture' | null }; res: void }
   /** Removes a past paper and its questions. */
@@ -65,10 +82,25 @@ export interface PapersChannels {
       answers: Record<string, Answer>
       photos: Record<string, string[]>
       secondsUsed?: number
+      /** Marks he typed himself for a printed paper, by "<questionId>:<label>". */
+      selfMarks?: Record<string, number>
     }
     res: void
   }
+  /** Marks a handed-in attempt; one whose photos were never read is read first. */
   'papers:mark': { req: { id: string }; res: void }
+  /** Marks one question while he sits the paper on screen (marked as he goes). */
+  'papers:mark-question': { req: { id: string; questionId: string }; res: void }
+  /** His check of the reading of his photos, as he corrected it; marking starts after it. */
+  'papers:approve-reading': {
+    req: { id: string; reading: Array<{ questionId: string; label: string; text: string }> }
+    res: void
+  }
+  /** Keeps a bad reading on his Mac with his own version of the part (sent nowhere). */
+  'papers:report-reading': {
+    req: { id: string; questionId: string; label: string; text: string }
+    res: void
+  }
   /** Changes one mark in the draft before he confirms it. */
   'papers:edit-mark': {
     req: {
@@ -93,6 +125,7 @@ export interface PapersChannels {
       answers: Record<string, Answer>
       photos: Record<string, string[]>
       secondsUsed: number
+      selfMarks?: Record<string, number>
     }
     res: PaperAttempt
   }

@@ -11,7 +11,14 @@ function handle<C extends Channel>(channel: C, fn: (p: Req<C>) => Res<C> | Promi
 }
 
 const KEY: Record<ExtraTab, string> = { deadlines: 'show_deadlines', papers: 'show_papers' }
-const SWITCHES: readonly ExtraSwitch[] = ['deadlines', 'papers', 'boundaries', 'resume', 'corner']
+const SWITCHES: readonly ExtraSwitch[] = [
+  'deadlines',
+  'papers',
+  'boundaries',
+  'resume',
+  'corner',
+  'time'
+]
 
 const flag = (raw: string | null): boolean | null =>
   raw === '1' ? true : raw === '0' ? false : null
@@ -23,6 +30,11 @@ const flag = (raw: string | null): boolean | null =>
  */
 export function tabChoice(settings: Settings, tab: ExtraTab): boolean | null {
   return flag(settings.get(KEY[tab])) ?? flag(settings.get('exam_tools'))
+}
+
+/** Study time is on until he switches it off in Settings › General. */
+export function studyTimeOn(settings: Settings): boolean {
+  return settings.get('show_time') !== '0'
 }
 
 /** Whether a tab shows: his choice, else the default for his programme. */
@@ -38,7 +50,8 @@ function state(profile: ProfileRepo, settings: Settings): FirstRunState {
     boundaries: settings.get('show_boundaries') === '1',
     // The start screen's parts show until he switches them off.
     resume: settings.get('show_resume') !== '0',
-    corner: settings.get('show_corner') !== '0'
+    corner: settings.get('show_corner') !== '0',
+    time: studyTimeOn(settings)
   }
 }
 
@@ -49,7 +62,7 @@ export function registerFirstRunHandlers(deps: { profile: ProfileRepo; settings:
   })
   handle('firstrun:set-tab', (p) => {
     if (!p || !SWITCHES.includes(p.tab))
-      throw new Error('tab must be deadlines, papers, boundaries, resume or corner')
+      throw new Error('tab must be deadlines, papers, boundaries, resume, corner or time')
     if (typeof p.on !== 'boolean') throw new Error('on must be true or false')
     deps.settings.set(
       p.tab === 'deadlines' || p.tab === 'papers' ? KEY[p.tab] : `show_${p.tab}`,

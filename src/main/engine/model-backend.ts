@@ -20,6 +20,11 @@ export interface ToolResult {
   isError?: boolean
   /** A picture for the model to look at (a library page drawn by view_page). */
   image?: TurnImage
+  /**
+   * The turn is over after this call (core/engine/turn-end.ts): the backend stops the run without
+   * another model call. Ignored on an error, which the model must be able to put right.
+   */
+  endTurn?: boolean
 }
 
 export interface TurnRequest {
@@ -34,6 +39,11 @@ export interface TurnRequest {
   effort?: string
   /** Called with each piece of teacher text as it streams in. */
   onText(delta: string): void
+  /**
+   * The words of a check or question while its call streams in: the whole text so far, each time
+   * it grows (core/engine/partial-words.ts). The call itself still brings the finished words.
+   */
+  onWords?(words: string): void
   /** Called for each tool call; the result text (and picture, if any) is returned to the model. */
   onToolCall(name: string, args: unknown): Promise<ToolResult>
   signal?: AbortSignal
@@ -71,6 +81,12 @@ export function failureText(e: unknown, t: TFunction = tMain): { code: ErrorCode
 export interface TurnResult {
   sessionId: string
   contextTokens?: number
+  /**
+   * When the run started a new conversation: how full the context was at its first call, before
+   * any reply (the instructions, the tools and the first message). Compaction counts only what
+   * the conversation adds to this (core/engine/compaction.ts).
+   */
+  baseTokens?: number
   contextWindow?: number
   /** Tokens summed over every model call in the run, each message counted once. */
   usage?: TokenTotals

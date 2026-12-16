@@ -98,4 +98,31 @@ describe('DemoCard', () => {
     rerender(<DemoCard demo={failed} />)
     expect(again().disabled).toBe(false)
   })
+
+  it('passes on what he did in it, heard only from its own frame, and then says so quietly', () => {
+    const invoke = vi.fn(async () => true)
+    ;(window as unknown as { lc: unknown }).lc = { invoke }
+    render(<DemoCard demo={{ ...demo, status: 'done' }} />)
+    const frame = screen.getByTitle('Gradient descent') as HTMLIFrameElement
+    const post = (data: unknown, source: unknown = frame.contentWindow): void =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', { data, source: source as Window }))
+      })
+    const told = { type: 'lc-visual-activity', run: 'r1', activity: { replays: 1 } }
+    expect(screen.queryByText(/can see what you tried/)).toBeNull()
+    post(told, window) // not its frame
+    post({ type: 'lc-visual-activity', run: 'r1', activity: { replays: 0 } }) // nothing done
+    post({ type: 'lc-visual-height', height: 300 })
+    expect(invoke).not.toHaveBeenCalled()
+    post(told)
+    expect(invoke.mock.calls).toEqual([['demo:activity', { id: 'd1', message: told }]])
+    expect(
+      screen.getByText('Your tutor can see what you tried here. None of it is graded.')
+    ).toBeTruthy()
+  })
+
+  it('says so from the start when he tried something in it before', () => {
+    render(<DemoCard demo={{ ...demo, status: 'done', tried: true }} />)
+    expect(screen.getByText(/can see what you tried/)).toBeTruthy()
+  })
 })

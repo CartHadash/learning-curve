@@ -3,9 +3,19 @@ import { SummarySheet } from './SummarySheet'
 import { displayTitle } from '../../../core/lesson/lesson-name'
 import { contextPercent } from '../../../core/usage/usage'
 import { TagChips } from '../subjects/TagChips'
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type JSX
+} from 'react'
+import { FirstRunContext } from '../first-run/FirstRunContext'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { MAX_PHOTOS } from './photos'
 import { useLearnerLabel } from '../app/language'
 import type { Check, Demo, Message } from '../../../core/types'
 import type { GraphRun, Proposition } from '../../../core/graph/types'
@@ -22,6 +32,7 @@ import { useReadyVisual } from './useReadyVisual'
 import { PageCards } from './PageCards'
 import { SourceStrip } from './SourceStrip'
 import { PlanReady, ProbeSummaryCard } from './PhaseBlocks'
+import { SittingPause } from '../study/SittingPause'
 import { LessonTopBar } from './LessonTopBar'
 import { useLessonSize } from './useLessonSize'
 import { AttachPopover } from '../components/AttachPopover'
@@ -35,6 +46,7 @@ import { useSession } from './useSession'
 import { useStickToBottom } from './useStickToBottom'
 import { useShortcut } from '../keyboard/useShortcut'
 import { notePour } from '../home/pour'
+import { lessonLanguage } from '../../../core/code/languages'
 
 /** One list for every render before the lesson has loaded. */
 const NO_DEMOS: readonly Demo[] = []
@@ -65,6 +77,8 @@ export function LessonView({
   // His sitting time is up: the tutor stops at the end of a step and suggests a break. Nothing
   // new waits behind "Next step" then, so the button asks the tutor to go on (fix round 3).
   const { sitting } = useClock()
+  // Study time switched off: no sitting screen, no time up (Settings › General).
+  const { time } = useContext(FirstRunContext)
   const { t } = useTranslation()
   const learnerLabel = useLearnerLabel()
   const {
@@ -74,6 +88,8 @@ export function LessonView({
     retry,
     send,
     jump,
+    plan,
+    answerTip,
     stop,
     queued,
     askSide,
@@ -97,6 +113,15 @@ export function LessonView({
   // Earlier steps he has unfolded.
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const closeAttach = useCallback(() => setAttaching(false), [])
+  // The language this lesson teaches (its plan's, else its goal's words): every code box opens
+  // in it, and its tools start installing now if they are missing and can be (2026-12-15).
+  const codeLanguage = view ? lessonLanguage(view.session) : null
+  useEffect(() => {
+    if (!codeLanguage) return
+    void Promise.resolve(window.lc.invoke('code:prepare', { language: codeLanguage })).catch(
+      () => undefined
+    )
+  }, [codeLanguage])
 
   // Steps given to replies without a check: kept, so a reply being written never moves when the
   // plan changes under it.
@@ -333,6 +358,7 @@ export function LessonView({
             }}
             disabled={running}
             socratic={session.persona === 'socratic'}
+            codeLanguage={codeLanguage}
             onSubmit={(a) => answer(c.id, a)}
           />
         ))}
@@ -454,6 +480,7 @@ export function LessonView({
             </div>
           )}
           {!waiting &&
+            time &&
             sitting?.over &&
             session.kind === 'lesson' &&
             session.phase === 'teaching' &&
@@ -471,9 +498,29 @@ export function LessonView({
             )}
           {later.length > 0 && <div className="past-steps">{later.map(stepLine)}</div>}
 
+          {session.kind === 'lesson' &&
+            session.phase === 'planning' &&
+            !session.plan &&
+            turn.status === 'idle' &&
+            (time ? (
+              <SittingPause need={session.probe?.minutes} disabled={running} onGo={plan} />
+            ) : (
+              <PlanNow sessionId={sessionId} disabled={running} onGo={plan} />
+            ))}
           {session.phase === 'planning' && session.plan && turn.status === 'idle' && (
             <PlanReady
               disabled={running}
+              tip={
+                session.styleTip
+                  ? {
+                      name:
+                        personas?.entries.find((p) => p.id === session.styleTip!.voice)?.name ??
+                        session.styleTip.voice,
+                      reason: session.styleTip.reason
+                    }
+                  : null
+              }
+              onTip={(choice) => answerTip(choice, t('lesson.view.start_message'))}
               onStart={() => send(t('lesson.view.start_message'))}
               onOpenPlan={() => document.querySelector<HTMLButtonElement>('.lesson-tree')?.click()}
             />
@@ -556,7 +603,7 @@ export function LessonView({
                       ) {
                         setPickedPhotos(uploads)
                         setShown(latest)
-                      } else setMessagePhotos((was) => [...was, ...uploads].slice(0, 4))
+                      } else setMessagePhotos((was) => [...was, ...uploads].slice(0, MAX_PHOTOS))
                     }
                   }}
                 />
@@ -588,6 +635,31 @@ export function LessonView({
  * What a finished lesson added to his graph, named idea by idea, or that it is being added. One
  * note for the whole lesson: the graph keeps no record of which finished part an idea came from.
  */
+/** Lessons already sent on to their plan by `PlanNow`, so each is asked once. */
+const planAsked = new Set<string>()
+
+/**
+ * With study time off there is no sitting screen: a lesson that stopped after the probe (just now,
+ * or before the switch was turned off) goes straight on to its plan. The button stays in case
+ * that ask did not get through.
+ */
+function PlanNow(props: { sessionId: string; disabled: boolean; onGo: () => void }): JSX.Element {
+  const { t } = useTranslation()
+  const { sessionId, disabled, onGo } = props
+  useEffect(() => {
+    if (disabled || planAsked.has(sessionId)) return
+    planAsked.add(sessionId)
+    onGo()
+  }, [sessionId, disabled, onGo])
+  return (
+    <div className="next-step">
+      <button className="btn btn-primary" disabled={disabled} onClick={onGo}>
+        {t('lesson.sitting_pause.go')}
+      </button>
+    </div>
+  )
+}
+
 function GraphNote({
   run,
   sessionId,

@@ -55,13 +55,6 @@ describe('the icon (new look, logo C1: Glass)', () => {
     expect(iconSvg({ heavy: false })).toBe(iconSvg({ heavy: false }))
     expect(markShape()).toEqual(markShape())
   })
-
-  it('can sit in a page beside other drawings: its gradients take a name of their own', () => {
-    const glyph: string = glassGlyph({ heavy: true, ids: 'opening-' })
-    expect(glyph).toContain('url(#opening-glass)')
-    expect(glyph).toContain('url(#opening-bead)')
-    expect(glyph).toContain('url(#opening-lift)')
-  })
 })
 
 describe('the sidebar mark', () => {

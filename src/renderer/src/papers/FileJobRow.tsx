@@ -31,6 +31,8 @@ export function FileJobRow({
   const choice = job.error === 'no-subject' || job.error === 'no-paper'
   const stopped = job.stage === 'failed' || (!!job.error && !choice)
 
+  // Notes, slides and photos are split into sections rather than questions.
+  const other = job.kind === 'other'
   let line: JSX.Element | string
   if (stopped) line = job.error ?? t('papers.jobs.failed')
   else if (job.error === 'no-subject') line = t('papers.jobs.no_subject')
@@ -40,31 +42,61 @@ export function FileJobRow({
       case 'read':
         line = t('papers.jobs.reading')
         break
+      case 'pictures':
+        line = job.total
+          ? t('papers.jobs.pictures', { done: job.done, total: job.total })
+          : t('papers.jobs.pictures_start')
+        break
       case 'kind':
         line = t('papers.jobs.kind')
         break
       case 'split':
-        line = job.total
-          ? t('papers.jobs.splitting', { done: job.done, total: job.total })
-          : t('papers.jobs.splitting_start')
+        line = other
+          ? t('papers.jobs.sections_split')
+          : job.total
+            ? t('papers.jobs.splitting', { done: job.done, total: job.total })
+            : t('papers.jobs.splitting_start')
         break
       case 'label':
-        line = t('papers.jobs.sorting', { count: job.questions || job.total })
+        line = other
+          ? t('papers.jobs.sections_sorting', { count: job.sections || job.total })
+          : t('papers.jobs.sorting', { count: job.questions || job.total })
         break
       case 'waiting':
-        line = `${t('papers.jobs.found', { count: job.questions })} ${t('papers.jobs.ask', {
+        line = `${t(other ? 'papers.jobs.sections_found' : 'papers.jobs.found', {
+          count: other ? job.sections : job.questions
+        })} ${t('papers.jobs.ask', {
           count: job.estimate?.requests ?? 1
         })}`
         break
       default:
-        line =
-          job.kind === 'other' || job.kind === 'scheme'
+        line = other
+          ? [
+              t('papers.jobs.sections', { count: job.sections }),
+              job.unlabelled
+                ? t(
+                    job.subjectId
+                      ? 'papers.jobs.sections_unlabelled'
+                      : 'papers.jobs.sections_no_subject',
+                    { count: job.unlabelled }
+                  )
+                : '',
+              job.labelledBy === 'apple' || job.labelledBy === 'paid'
+                ? t(`papers.jobs.by_${job.labelledBy}`)
+                : ''
+            ]
+              .filter(Boolean)
+              .join(' ')
+          : job.kind === 'scheme'
             ? t('papers.jobs.kept')
             : [
                 `${t('papers.jobs.questions', { count: job.questions })}${
                   job.schemeFileId !== null ? t('papers.jobs.paired') : ''
                 }.`,
                 job.unlabelled ? t('papers.jobs.unlabelled', { count: job.unlabelled }) : '',
+                job.labelledBy === 'apple' || job.labelledBy === 'paid'
+                  ? t(`papers.jobs.by_${job.labelledBy}`)
+                  : '',
                 job.unsplitPages.length
                   ? t('papers.jobs.unsplit', { count: job.unsplitPages.length })
                   : ''

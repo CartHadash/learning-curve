@@ -6,6 +6,7 @@ import { clean } from '../subjects/errors'
 import { SettingRow } from '../settings/SettingRow'
 import { UsageReport } from './UsageReport'
 import { TutorMistakes } from './TutorMistakes'
+import { HistoryImport } from './HistoryImport'
 
 /**
  * Where the app keeps his data, the usage report and the tutor's mistakes (each opened as its own
@@ -68,6 +69,7 @@ export function YourData(): JSX.Element | null {
             </button>
           )}
         </SettingRow>
+        <HistoryImport />
         <SettingRow
           title={t('settings.data.start_fresh')}
           description={t('settings.data.start_fresh_text')}

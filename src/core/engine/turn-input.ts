@@ -6,7 +6,39 @@ import { checkVarietyLine } from './check-variety'
 import { codeAnswerLines } from '../code/languages'
 import { traceAnswerLines } from '../code/trace'
 import type { Answer, Check, Session, Verdict } from '../types'
-import { sittingLine, type Sitting } from '../study/sitting'
+import { LESSON_LENGTH_LINE, sittingLine, type Sitting } from '../study/sitting'
+
+/** Stands in for the lesson-length request once a conversation has seen it in full. */
+export const LESSON_LENGTH_AGAIN = 'Lesson length: still wanted with probe_done, as asked earlier.'
+
+/** The header line naming the files he attached to the lesson (none: no line). */
+export function sourcesLine(
+  files: ReadonlyArray<{ fileId: number | string; name: string }>
+): string {
+  if (!files.length) return ''
+  const list = files.map((f) => `file ${f.fileId}, ${f.name}`).join('; ')
+  return `Files he attached to this lesson (his main material; search_library looks in them first): ${list}.`
+}
+
+/** The header without its goal line, for the first turn, whose text gives the goal in full. */
+export function withoutGoal(header: string, goal: string): string {
+  return header.replace(`\nGoal: ${goal}`, '')
+}
+
+/**
+ * The header for a turn that continues the same conversation (token fix 2026-12-15): the long
+ * lesson-length request, once the conversation has had it in full, becomes a short reminder.
+ * Every other line is sent each turn as before, the goal and the attached files included, since
+ * they keep the tutor pointed at what he asked for (the 2026-12-15 bench tutor, without the goal
+ * line, twice passed over the diagram he had asked for). `known`: the previous turn's full header.
+ */
+export function resumedHeader(known: string, header: string): string {
+  if (!known.split('\n').includes(LESSON_LENGTH_LINE)) return header
+  return header
+    .split('\n')
+    .map((line) => (line === LESSON_LENGTH_LINE ? LESSON_LENGTH_AGAIN : line))
+    .join('\n')
+}
 
 /** Reminds the teacher of a visual made with the plan, when its step comes. */
 export const visualWaiting = (title: string): string =>
@@ -19,7 +51,11 @@ export function turnHeader(
   /** The title of the visual made for the current step, while it waits to be shown. */
   visual?: string,
   /** The sitting he is in, once the clock has run (run 3). */
-  sitting?: Pick<Sitting, 'minutes' | 'usedSeconds' | 'over'> | null
+  sitting?: Pick<Sitting, 'minutes' | 'usedSeconds' | 'over'> | null,
+  /** He is back after more than a day away (core/lesson/look-back.ts). */
+  lookBack?: string | null,
+  /** Study time is on: the probe ends with a guess at the lesson's length. */
+  askLength?: boolean
 ): string {
   const lines = [`[Phase: ${session.phase}]`, `Goal: ${session.goal}`]
   const node = session.plan?.find((n) => n.id === session.currentNodeId)
@@ -38,8 +74,11 @@ export function turnHeader(
     if (variety) lines.push(variety)
     if (visual) lines.push(visualWaiting(visual))
   }
+  if (session.kind === 'lesson' && session.phase === 'probing' && askLength)
+    lines.push(LESSON_LENGTH_LINE)
   if (session.kind === 'lesson' && sitting && session.phase !== 'done')
     lines.push(sittingLine(sitting))
+  if (session.kind === 'lesson' && session.phase === 'teaching' && lookBack) lines.push(lookBack)
   return lines.join('\n')
 }
 

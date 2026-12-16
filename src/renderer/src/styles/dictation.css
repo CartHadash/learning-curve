@@ -244,49 +244,6 @@
   height: 32px;
 }
 
-/* His other choice: the dot travels the edge of the box, slowly, and stops where it is the
-   moment he reaches for it or speaks. */
-.dictate[data-place='orbit'] .dictate-dot {
-  position: absolute;
-  top: 0;
-  right: auto;
-  bottom: auto;
-  left: 0;
-  z-index: 1;
-  width: 28px;
-  height: 28px;
-  offset-path: inset(0 round var(--dictate-round, var(--radius-box)));
-  offset-rotate: 0deg;
-  offset-distance: 50%;
-  animation: dictate-orbit 70s linear infinite;
-}
-
-.dictate-wrap {
-  --dictate-round: var(--radius-control);
-}
-
-.dictate[data-place='orbit'] .dictate-dot:is(:hover, :focus-visible),
-.dictate[data-place='orbit']:not([data-state='idle']) .dictate-dot {
-  animation-play-state: paused;
-}
-
-/* Riding the line, the drop needs the box's own colour behind it so the line does not show
-   through its lit edge. */
-.dictate[data-place='orbit'] .dictate-drop {
-  outline: 3px solid var(--sheet);
-}
-
-/* 50% of the way round is the bottom right corner: one lap starts and ends there. */
-@keyframes dictate-orbit {
-  from {
-    offset-distance: 50%;
-  }
-
-  to {
-    offset-distance: 150%;
-  }
-}
-
 /* What went wrong, said once above the box's right end. */
 .dictate-note {
   position: absolute;
@@ -311,7 +268,6 @@
   }
 
   .dictate[data-state] .dictate-drop,
-  .dictate[data-place='orbit'] .dictate-dot,
   .dictate-wave,
   .dictate-wave::after {
     animation: none;

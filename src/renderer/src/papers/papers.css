@@ -444,30 +444,6 @@
   font-size: 13.5px;
 }
 
-/* An example paper being read: "part 3 of 12" over a thin bar. */
-.past-progress {
-  display: grid;
-  gap: 6px;
-}
-
-.past-progress progress {
-  appearance: none;
-  width: 100%;
-  max-width: 160px;
-  height: 2px;
-  border: 0;
-  background: var(--line);
-}
-
-.past-progress progress::-webkit-progress-bar {
-  background: var(--line);
-}
-
-.past-progress progress::-webkit-progress-value {
-  background: var(--text-2);
-  transition: width var(--dur-2) var(--ease-out);
-}
-
 .past-actions {
   white-space: nowrap;
 }
@@ -536,4 +512,285 @@
   background: #fff;
   border: 1px solid var(--line);
   border-radius: var(--radius-option);
+}
+
+/* What a new paper covers: three quiet rows, the suggested one tagged, its reason under them. */
+.paper-scope {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.paper-scope legend {
+  margin-bottom: 6px;
+}
+
+.paper-form .paper-scope-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.paper-scope-row:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+
+.paper-scope-row input {
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin: 0;
+}
+
+.paper-scope-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.paper-scope-row[data-on] .paper-scope-name {
+  color: var(--text);
+}
+
+.paper-scope-tip {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.paper-scope-note {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.paper-scope-why,
+.paper-scope-covers {
+  margin: 10px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.paper-scope-covers {
+  margin-top: -6px;
+}
+
+/* A paper's two ways to sit it: on screen, marked as he goes, or printed with its scheme. */
+.paper-ways {
+  display: flex;
+  flex-direction: column;
+}
+
+.paper-way {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.paper-way:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+
+.paper-way h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.paper-way p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.paper-way .btn {
+  flex: none;
+}
+
+.paper-way-scheme {
+  align-self: flex-start;
+  margin-top: 12px;
+}
+
+/* Marked as he goes: a marked question's dot, and its mark under each part. */
+.attempt-dot[data-marked]:not([aria-current='true']) {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.attempt-given {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.attempt-given-score {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.attempt-marking {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* On paper: print links, then per question its photos or the marks he gave himself. */
+.attempt-print-links {
+  display: flex;
+  gap: 20px;
+  margin-top: -8px;
+}
+
+.own-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.own-mark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.own-mark input {
+  width: 56px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Read first, mark second: each photo beside its write-out, which is the approval screen. */
+.reading-review {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: min(960px, 100%);
+  margin-inline: auto;
+}
+
+.reading-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: calc(24px * var(--font-title-scale));
+  font-weight: var(--font-title-weight);
+  letter-spacing: var(--font-title-tracking);
+}
+
+.reading-intro {
+  margin: -10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.reading-question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.reading-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reading-photos img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.reading-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reading-parts h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.reading-part label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reading-part textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.reading-unsure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reading-unsure li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warning-text);
+  font-size: 12.5px;
+}
+
+.reading-report,
+.reading-reported {
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+
+.reading-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.reading-actions .muted {
+  font-size: 12.5px;
+}
+
+@media (max-width: 720px) {
+  .reading-question {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

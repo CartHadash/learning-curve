@@ -10,8 +10,12 @@
 //                                        draws one page to a JPEG; prints {"width":w,"height":h}
 //   lc-pdftext lines <file> <page>       one JSON object per text line, top to bottom:
 //                                        {"text":"…","top":t,"bottom":b} (0 = page top, 1 = page bottom)
+//   lc-pdftext ocr-image <file>          a photo (PNG, JPEG, HEIC, WebP) read as one page: {"page":1,"text":"…"}
+//   lc-pdftext render-image <file> <out.jpg> [longSide]
+//                                        draws a photo, the right way up, to a JPEG; prints {"width":w,"height":h}
 //
-// Exit codes: 0 ok, 2 not a readable PDF, 3 password-protected, 4 could not write the picture, 64 bad usage.
+// Exit codes: 0 ok, 2 not a readable PDF or picture, 3 password-protected, 4 could not write the picture,
+// 64 bad usage.
 import Foundation
 import ImageIO
 import PDFKit
@@ -57,6 +61,26 @@ func recognise(_ image: CGImage, fast: Bool) -> String {
   return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
 }
 
+/// A photo, turned the way its camera says (EXIF orientation), its longer side at most `longSide`.
+func loadImage(_ path: String, longSide: Int) -> CGImage? {
+  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil) else { return nil }
+  let options: [CFString: Any] = [
+    kCGImageSourceCreateThumbnailFromImageAlways: true,
+    kCGImageSourceCreateThumbnailWithTransform: true,
+    kCGImageSourceThumbnailMaxPixelSize: longSide,
+  ]
+  return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+}
+
+func writeJPEG(_ image: CGImage, to path: String) -> Bool {
+  guard let dest = CGImageDestinationCreateWithURL(
+    URL(fileURLWithPath: path) as CFURL, "public.jpeg" as CFString, 1, nil)
+  else { return false }
+  CGImageDestinationAddImage(
+    dest, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+  return CGImageDestinationFinalize(dest)
+}
+
 func pageRange(_ doc: PDFDocument, _ args: [String]) -> ClosedRange<Int>? {
   guard args.count == 5 || (args.count == 6 && args[1] == "ocr"), let from = Int(args[3]), let to = Int(args[4]) else {
     fail("usage: lc-pdftext \(args[1]) <file> <from> <to>", 64)
@@ -65,9 +89,27 @@ func pageRange(_ doc: PDFDocument, _ args: [String]) -> ClosedRange<Int>? {
   return first <= last ? first...last : nil
 }
 
-let usage = "usage: lc-pdftext info|pages|ocr|render|lines <file> …"
+let usage = "usage: lc-pdftext info|pages|ocr|render|lines|ocr-image|render-image <file> …"
 let args = CommandLine.arguments
 guard args.count >= 3 else { fail(usage, 64) }
+
+// Photos are not PDFs: they are handled before a PDF is opened.
+switch args[1] {
+case "ocr-image":
+  // The same size a PDF page is read at: enough for handwriting and small print.
+  guard let image = loadImage(args[2], longSide: 2000) else { fail("not a readable picture", 2) }
+  printJSON(["page": 1, "text": recognise(image, fast: false)])
+  exit(0)
+case "render-image":
+  guard args.count >= 4 else { fail("usage: lc-pdftext render-image <file> <out.jpg> [longSide]", 64) }
+  let longSide = args.count >= 5 ? Int(args[4]) ?? 1400 : 1400
+  guard let image = loadImage(args[2], longSide: longSide) else { fail("not a readable picture", 2) }
+  guard writeJPEG(image, to: args[3]) else { fail("could not write the picture", 4) }
+  printJSON(["width": image.width, "height": image.height])
+  exit(0)
+default:
+  break
+}
 guard let doc = PDFDocument(url: URL(fileURLWithPath: args[2])) else { fail("not a readable PDF", 2) }
 if doc.isLocked { fail("password-protected", 3) }
 

@@ -5,6 +5,10 @@
 import { isLanguage } from '../code/languages'
 import type { Answer } from '../types'
 
+/** Photos of working one answer can carry: a few pages, each kept small enough that ten fit in
+ * one message to the tutor (uploads.ts). */
+export const MAX_PHOTOS_PER_ANSWER = 10
+
 const MAX_CODE = 100_000
 const MAX_OUTPUT = 64 * 1024
 
@@ -17,7 +21,9 @@ export function cleanAnswer(v: unknown): Answer {
   if (typeof v.latex === 'string') a.latex = v.latex
   if (typeof v.text === 'string') a.text = v.text
   if (Array.isArray(v.photoPaths))
-    a.photoPaths = v.photoPaths.filter((p): p is string => typeof p === 'string')
+    a.photoPaths = v.photoPaths
+      .filter((p): p is string => typeof p === 'string')
+      .slice(0, MAX_PHOTOS_PER_ANSWER)
   if (typeof v.confidence === 'number') a.confidence = v.confidence
   if (v.dontKnow === true) a.dontKnow = true
   if (v.justTell === true) a.justTell = true
@@ -56,6 +62,7 @@ export function cleanAnswer(v: unknown): Answer {
     else if (isObject(r) && typeof r.output === 'string' && typeof r.ok === 'boolean') {
       a.run = { output: r.output.slice(0, MAX_OUTPUT), ok: r.ok }
       if (typeof r.timedOut === 'boolean') a.run.timedOut = r.timedOut
+      if (r.missing === true) a.run.missing = true
       if (Array.isArray(r.tests))
         a.run.tests = r.tests
           .filter((t): t is Record<string, unknown> => isObject(t))

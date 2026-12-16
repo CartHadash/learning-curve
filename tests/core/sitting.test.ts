@@ -5,6 +5,7 @@ import {
   beat,
   newSitting,
   retime,
+  sittingFit,
   sittingLine,
   stopAt,
   stopPlace
@@ -39,5 +40,15 @@ describe('sittings (run 3)', () => {
       'about 12 studied'
     )
     expect(sittingLine({ minutes: 25, usedSeconds: 1500, over: true })).toContain('are up')
+  })
+})
+
+describe('sittingFit', () => {
+  it('fits up to the time left plus a quarter, and says where it pauses otherwise', () => {
+    expect(sittingFit(undefined, 25)).toBeNull()
+    expect(sittingFit(30, 25)).toEqual({ fits: true, need: 30, left: 25 })
+    expect(sittingFit(32, 25)).toEqual({ fits: false, need: 32, left: 25 })
+    // Time already studied in the sitting comes off what is left.
+    expect(sittingFit(30, 25, 10 * 60)).toEqual({ fits: false, need: 30, left: 15 })
   })
 })

@@ -14,6 +14,7 @@ const SubjectsScreen = (props: ComponentProps<typeof Screen>): JSX.Element => (
       boundaries: true,
       resume: true,
       corner: true,
+      time: true,
       setTab: async () => undefined,
       startTour: () => undefined
     }}

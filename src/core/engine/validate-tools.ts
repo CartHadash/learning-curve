@@ -5,6 +5,7 @@
  */
 import { isLanguage, languageNames, type CodeSpec } from '../code/languages'
 import { z } from 'zod'
+import { BUILT_IN_PERSONA_IDS } from '../personas/persona'
 import { repairLatexEscapes } from './latex-escapes'
 import type { Problem } from '../practice/types'
 import type { Phase } from '../types'
@@ -20,6 +21,7 @@ import {
   type ViewPageArgs,
   type SearchGraphArgs,
   type FindQuestionsArgs,
+  type FindSectionsArgs,
   type PoseProblemArgs,
   type GiveHintArgs,
   type ProblemVerdictArgs,
@@ -30,23 +32,37 @@ import {
   type ProbeDoneArgs,
   type SetCurrentNodeArgs,
   type NameLessonArgs,
+  type SuggestStyleArgs,
   type NoteSlipArgs,
   type SetPlanArgs,
   type NoteProfileArgs,
   type SaveTopicsArgs,
   type SetupDoneArgs,
   SETUP_TOOLS,
+  WORDS_MISSING,
   type ToolName
 } from './tool-schemas'
 
 export interface ToolContext {
   phase: Phase
+  /**
+   * The plan waits: he is choosing the time for this sitting after the probe (sittings,
+   * 2026-12-15), so set_plan is refused until his go starts the next turn.
+   */
+  holdPlan?: boolean
+  /**
+   * Present when the tutor may suggest another voice (a lesson he started in his own words, in
+   * the turn that plans it): the voice he is in now.
+   */
+  styleFrom?: string
   /** The check waiting for his answer, if any. */
   pendingCheckId: string | null
   /** Whether probe_done has already been recorded. */
   hasProbe: boolean
   /** Ids of the current plan's nodes (empty before set_plan). */
   planIds: string[]
+  /** Plan steps still to do, other than the one being taught (lesson_done waits for them). */
+  openSteps?: readonly string[]
   /** Visuals already asked for or shown in this turn. */
   demosThisTurn?: number
   /** The visuals plan steps already have, shown or still waiting. */
@@ -81,6 +97,7 @@ export type ValidatedCall =
   | { name: 'set_plan'; args: SetPlanArgs }
   | { name: 'set_current_node'; args: SetCurrentNodeArgs }
   | { name: 'name_lesson'; args: NameLessonArgs }
+  | { name: 'suggest_style'; args: SuggestStyleArgs }
   | { name: 'note_slip'; args: NoteSlipArgs }
   | { name: 'lesson_done'; args: LessonDoneArgs }
   | { name: 'make_demo'; args: MakeDemoArgs }
@@ -91,6 +108,7 @@ export type ValidatedCall =
   | { name: 'view_page'; args: ViewPageArgs }
   | { name: 'search_graph'; args: SearchGraphArgs }
   | { name: 'find_questions'; args: FindQuestionsArgs }
+  | { name: 'find_sections'; args: FindSectionsArgs }
   | { name: 'pose_problem'; args: PoseProblemArgs }
   | { name: 'give_hint'; args: GiveHintArgs }
   | { name: 'problem_verdict'; args: ProblemVerdictArgs }
@@ -100,6 +118,9 @@ export type ValidatedCall =
   | { name: 'save_topics'; args: SaveTopicsArgs }
 
 export type ValidationResult = { ok: true; value: ValidatedCall } | { ok: false; error: string }
+
+/** A recap is words he can read: at least three of them, never a stray mark like "x". */
+const isRecap = (text: string): boolean => (text.match(/\p{L}{2,}/gu) ?? []).length >= 3
 
 export const CHECK_WAITING_ERROR = 'A check is already waiting for the learner; end your turn.'
 
@@ -127,6 +148,8 @@ export function latexLooksValid(latex: string): boolean {
 
 /** The text fields of a check or practice problem that can hold LaTeX. */
 interface LatexFields {
+  /** A check's words; a practice problem has none. */
+  words?: string
   prompt: string
   options?: string[]
   explanation?: string
@@ -137,12 +160,24 @@ interface LatexFields {
 function repairLatexFields<T extends LatexFields>(a: T): T {
   return {
     ...a,
+    ...(a.words !== undefined && { words: repairLatexEscapes(a.words) }),
     prompt: repairLatexEscapes(a.prompt),
     ...(a.options && { options: a.options.map((o) => repairLatexEscapes(o)) }),
     ...(a.explanation !== undefined && { explanation: repairLatexEscapes(a.explanation) }),
     ...(a.expectedLatex !== undefined && {
       expectedLatex: repairLatexEscapes(a.expectedLatex, { math: true })
     })
+  }
+}
+
+/** A question's text with the backslashes JSON swallowed put back, like a check's. */
+function questionArgs(data: unknown): AskQuestionArgs {
+  const a = data as AskQuestionArgs
+  return {
+    ...a,
+    words: repairLatexEscapes(a.words),
+    question: repairLatexEscapes(a.question),
+    ...(a.options && { options: a.options.map((o) => repairLatexEscapes(o)) })
   }
 }
 
@@ -181,7 +216,7 @@ function validateSetup(
         )
       return { ok: true, value: { name: tool, args: data as SetupDoneArgs } }
     default:
-      return { ok: true, value: { name: 'ask_question', args: data as AskQuestionArgs } }
+      return { ok: true, value: { name: 'ask_question', args: questionArgs(data) } }
   }
 }
 
@@ -195,6 +230,7 @@ export function validateToolCall(
   const parsed = z.object(TOOL_SHAPES[tool]).safeParse(rawArgs)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
+    if (issue.message === WORDS_MISSING) return fail(WORDS_MISSING)
     return fail(`Invalid ${tool} arguments: ${issue.path.join('.') || 'input'}: ${issue.message}.`)
   }
 
@@ -210,7 +246,9 @@ export function validateToolCall(
     tool === 'add_question' ||
     tool === 'paper_done' ||
     tool === 'award' ||
-    tool === 'marking_done'
+    tool === 'marking_done' ||
+    tool === 'read_answer' ||
+    tool === 'reading_done'
   )
     return fail(`${tool} is only used for exam papers.`)
   if (ctx.practice && !PRACTICE_TOOLS.includes(tool))
@@ -223,7 +261,7 @@ export function validateToolCall(
     case 'ask_question': {
       if (ctx.pendingCheckId) return fail(CHECK_WAITING_ERROR)
       if (ctx.phase === 'done') return fail('The lesson is finished.')
-      return { ok: true, value: { name: tool, args: parsed.data as unknown as AskQuestionArgs } }
+      return { ok: true, value: { name: tool, args: questionArgs(parsed.data) } }
     }
 
     case 'ask_check': {
@@ -282,6 +320,10 @@ export function validateToolCall(
       const a = parsed.data as unknown as SetPlanArgs
       if (!ctx.hasProbe || ctx.phase === 'probing')
         return fail('Finish probing with probe_done before planning.')
+      if (ctx.holdPlan)
+        return fail(
+          'He is choosing the time for this sitting. End your turn now; the next turn asks you to plan.'
+        )
       if (ctx.phase === 'done') return fail('The lesson is finished.')
       if (a.nodes.length === 0 || a.nodes.length > MAX_PLAN_NODES)
         return fail(`A plan has 1–${MAX_PLAN_NODES} nodes.`)
@@ -296,6 +338,10 @@ export function validateToolCall(
       if (a.nodes.filter((n) => n.visual || has.has(n.id)).length > MAX_PLAN_VISUALS)
         return fail(
           `A plan has at most ${MAX_PLAN_VISUALS} visuals, counting those its steps already have. Keep the ones that beat words by most.`
+        )
+      if (a.codeLanguage !== undefined && !isLanguage(a.codeLanguage))
+        return fail(
+          `"${a.codeLanguage}" isn't a language the editor knows: use ${languageNames()}, or leave codeLanguage out.`
         )
       const unknown = (a.topics ?? []).filter((t) => !ctx.topicIds?.has(t))
       if (unknown.length)
@@ -321,6 +367,17 @@ export function validateToolCall(
     case 'name_lesson':
       return { ok: true, value: { name: tool, args: parsed.data as unknown as NameLessonArgs } }
 
+    case 'suggest_style': {
+      const a = parsed.data as unknown as SuggestStyleArgs
+      if (ctx.styleFrom === undefined || ctx.phase !== 'planning')
+        return fail('No style suggestion is wanted here. Carry on without it.')
+      if (!(BUILT_IN_PERSONA_IDS as readonly string[]).includes(a.voice))
+        return fail(`Unknown voice "${a.voice}". Use one of: ${BUILT_IN_PERSONA_IDS.join(', ')}.`)
+      if (a.voice === ctx.styleFrom)
+        return fail('That is the voice he is already in, so say nothing about it.')
+      return { ok: true, value: { name: tool, args: a } }
+    }
+
     // A slip can be noted at any moment of a lesson, even after a check is posed.
     case 'note_slip': {
       const a = parsed.data as unknown as NoteSlipArgs
@@ -328,9 +385,22 @@ export function validateToolCall(
       return { ok: true, value: { name: tool, args: a } }
     }
 
+    // The lesson ends only when nothing waits for him: no check he hasn't answered, no step left,
+    // and a recap he can read (a real lesson once ended on "x" right after posing a new check).
     case 'lesson_done': {
       if (ctx.phase !== 'teaching') return fail('lesson_done is only used at the end of teaching.')
-      return { ok: true, value: { name: tool, args: parsed.data as unknown as LessonDoneArgs } }
+      if (ctx.pendingCheckId)
+        return fail(
+          'A check is waiting for the learner, so the lesson cannot end now. End your turn and read his answer first.'
+        )
+      if (ctx.openSteps?.length)
+        return fail(
+          `Plan steps still to do: ${ctx.openSteps.join(', ')}. Teach them first; if he already knows one, move through it with set_current_node.`
+        )
+      const a = parsed.data as unknown as LessonDoneArgs
+      if (!isRecap(a.summary))
+        return fail('Write the recap: a sentence or two on what he now understands.')
+      return { ok: true, value: { name: tool, args: { ...a, summary: a.summary.trim() } } }
     }
 
     case 'search_library':
@@ -338,7 +408,8 @@ export function validateToolCall(
     case 'book_contents':
     case 'view_page':
     case 'search_graph':
-    case 'find_questions': {
+    case 'find_questions':
+    case 'find_sections': {
       if (ctx.phase === 'done') return fail('The lesson is finished.')
       if (ctx.pendingCheckId) return fail(CHECK_WAITING_ERROR)
       // zod has already checked the arguments against this tool's shape.

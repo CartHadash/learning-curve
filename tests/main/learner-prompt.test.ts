@@ -11,6 +11,7 @@ class FakeBackend implements ModelBackend {
     this.calls.push(req)
     req.onText('Hello.')
     await req.onToolCall('ask_check', {
+      words: 'Here is the next one.',
       kind: 'choice',
       prompt: 'Which?',
       options: ['a', 'b'],

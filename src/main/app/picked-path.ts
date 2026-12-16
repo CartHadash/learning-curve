@@ -17,10 +17,26 @@ const inside = (path: string, dir: string): boolean => {
   return r === '' || (!r.startsWith('..') && !isAbsolute(r))
 }
 
-export function isPickedSource(path: unknown, refuseUnder: string[]): path is string {
+export function isPickedSource(
+  path: unknown,
+  refuseUnder: string[],
+  /**
+   * Files the app itself holds for him (his inbox's photos and PDFs, saved in its data folder):
+   * named by the database, not chosen by the window, so they pass the folder check.
+   */
+  own?: (path: string) => boolean
+): path is string {
   if (typeof path !== 'string' || !path || !isAbsolute(path) || normalize(path) !== path)
     return false
-  if (!isSourceFile(path) || hidden(path)) return false
+  if (!isSourceFile(path)) return false
+  if (own?.(path)) {
+    try {
+      return statSync(path).isFile()
+    } catch {
+      return false
+    }
+  }
+  if (hidden(path)) return false
   try {
     if (!statSync(path).isFile()) return false
     // Checked again where it really points, so a link cannot lead into a refused folder.

@@ -1,4 +1,5 @@
 /** Small pure helpers for reading PDFs page by page. */
+import { looksPictured } from './pictures'
 
 export interface PageText {
   page: number
@@ -28,7 +29,10 @@ export function parsePageLines(stdout: string): PageText[] {
   return out
 }
 
-/** A page with next to no text is probably a picture of a page (a scan or photo) and needs OCR. */
+/**
+ * A page with next to no text, or only a title, is probably a picture of a page (a scan, a photo,
+ * or a slide whose content is drawn) and needs text recognition (picture slides design §1).
+ */
 export function looksScanned(text: string): boolean {
-  return (text.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 20
+  return looksPictured(text)
 }

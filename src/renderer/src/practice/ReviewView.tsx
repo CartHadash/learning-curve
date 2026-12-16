@@ -12,6 +12,7 @@ import { useStickToBottom } from '../lesson/useStickToBottom'
 import { ProblemCard } from './ProblemCard'
 import './practice.css'
 import { StepSegments } from '../lesson/StepSegments'
+import { lessonLanguage } from '../../../core/code/languages'
 
 /**
  * A review of fading ideas (final-version design §8), in the lesson's one-step-at-a-time layout:
@@ -68,6 +69,7 @@ export function ReviewView({
     <ProblemCard
       key={p.id}
       problem={p}
+      codeLanguage={lessonLanguage(session)}
       disabled={!live || running}
       hints={false}
       onAnswer={(a) => practice.answer(p.id, a)}

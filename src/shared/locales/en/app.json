@@ -231,13 +231,13 @@
         "mode": "learn something new, or drill what you know",
         "model": "how capable the teacher is",
         "effort": "how long it thinks first",
-        "style": "step by step, examples first, Socratic and more"
+        "style": "how the teacher talks and how each step is built: Socratic, step by step, examples first and more"
       }
     },
     "lesson": {
       "kicker": "A lesson",
       "title": "Your route to the goal",
-      "body": "Each lesson is planned as a few steps, from what you already know to what you asked for. The bar shows where you are, so you never get lost in a long chat."
+      "body": "Each lesson is planned as a few steps, from what you already know to what you asked for. The small tree at the left shows where you are, so you never get lost in a long chat. Press it to see the whole plan with every step named."
     },
     "checks": {
       "kicker": "Checks",

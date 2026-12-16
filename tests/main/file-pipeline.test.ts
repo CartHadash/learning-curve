@@ -4,8 +4,9 @@ import { migrate } from '../../src/main/db/migrations'
 import { FileJobsRepo } from '../../src/main/db/file-jobs-repo'
 import { LibraryRepo } from '../../src/main/db/library-repo'
 import { PapersRepo } from '../../src/main/db/papers-repo'
+import { SectionsRepo } from '../../src/main/db/sections-repo'
 import { FilePipeline } from '../../src/main/pipeline/file-pipeline'
-import type { Labeller } from '../../src/main/pipeline/labeller'
+import { PaidNotAllowed, type Labeller } from '../../src/main/pipeline/labeller'
 import type { LabelItem, TopicRef } from '../../src/core/pipeline/labels'
 
 /** Made-up pages: a pack with `n` bar questions, two to a page, under two made-up topics. */
@@ -37,6 +38,7 @@ let db: Db
 let library: LibraryRepo
 let papers: PapersRepo
 let jobs: FileJobsRepo
+let sections: SectionsRepo
 let files: Map<string, string[]>
 let labelCalls: LabelItem[][]
 let failOnce: boolean
@@ -57,7 +59,10 @@ const labeller: Labeller = {
     }
     labelCalls.push(items)
     if (gate) await gate
-    return new Map(items.map((i) => [i.id, /sequences/i.test(i.snippet) ? 'T1' : 'T2']))
+    return {
+      by: 'paid',
+      labels: new Map(items.map((i) => [i.id, /sequences/i.test(i.snippet) ? 'T1' : 'T2']))
+    }
   }
 }
 
@@ -69,6 +74,7 @@ function pipeline(
     jobs,
     papers,
     library,
+    sections,
     sources: {
       addFileQueued: async (path) => {
         const id = library.upsertFile('', { path, size: 1, mtimeMs: 1 })
@@ -102,6 +108,7 @@ beforeEach(() => {
   library = new LibraryRepo(db)
   papers = new PapersRepo(db)
   jobs = new FileJobsRepo(db)
+  sections = new SectionsRepo(db)
   files = new Map()
   labelCalls = []
   failOnce = false
@@ -213,6 +220,51 @@ describe('FilePipeline', () => {
     expect(labelCalls).toHaveLength(1)
   })
 
+  it('a free labeller goes ahead without asking and says who labelled', async () => {
+    files.set('/made/Maths pack.pdf', pack(12))
+    const paid: boolean[] = []
+    const free: Labeller = {
+      name: 'apple',
+      free: async () => true,
+      async label(items, topics, _signal, paidAllowed) {
+        paid.push(paidAllowed ?? true)
+        return { by: 'apple', labels: new Map(items.map((i) => [i.id, topics[0].code])) }
+      }
+    }
+    const p = pipeline(0, { labeller: free })
+    const [job] = await p.add(['/made/Maths pack.pdf'])
+    await p.idle()
+    expect(p.progressOf(job.fileId)).toMatchObject({
+      stage: 'done',
+      unlabelled: 0,
+      labelledBy: 'apple'
+    })
+    expect(paid).toEqual([false])
+  })
+
+  it('waits for approval when the free labeller would need the paid one', async () => {
+    files.set('/made/Maths pack.pdf', pack(12))
+    let allowed: boolean[] = []
+    const flaky: Labeller = {
+      name: 'apple',
+      free: async () => true,
+      async label(items, _topics, signal, paidAllowed) {
+        allowed.push(paidAllowed ?? true)
+        if (!paidAllowed) throw new PaidNotAllowed()
+        return labeller.label(items, _topics, signal)
+      }
+    }
+    const p = pipeline(0, { labeller: flaky })
+    const [job] = await p.add(['/made/Maths pack.pdf'])
+    await p.idle()
+    expect(p.progressOf(job.fileId)).toMatchObject({ stage: 'waiting', estimate: { requests: 1 } })
+    allowed = []
+    p.approve(job.fileId)
+    await p.idle()
+    expect(allowed).toEqual([true])
+    expect(p.progressOf(job.fileId)).toMatchObject({ stage: 'done', labelledBy: 'paid' })
+  })
+
   it('scheme file pairs and does not become its own job', async () => {
     files.set('/made/Maths pack.pdf', pack(12))
     files.set('/made/Maths pack - Markscheme.pdf', scheme(12))
@@ -296,12 +348,72 @@ describe('FilePipeline', () => {
     expect(papers.getPastPaper(id)?.kind).toBe('other')
     expect(papers.listPastPapers()).toHaveLength(0)
     expect(p.progressOf(job.fileId)).toMatchObject({ stage: 'done', pastPaperId: id })
+    // As other, it is split into sections instead (labelled once more, as sections).
+    expect(sections.list(job.fileId).length).toBeGreaterThan(0)
+    const calls = labelCalls.length
 
     p.set(job.fileId, { kind: 'bank' })
     await p.idle()
     expect(papers.listPastPapers().map((x) => x.id)).toEqual([id])
     expect(papers.getPastQuestion(first.id)).toMatchObject({ score: 5, topic: 'T1' })
-    expect(labelCalls).toHaveLength(1)
+    expect(sections.list(job.fileId)).toEqual([])
+    // Its questions kept their topics: nothing labelled again.
+    expect(labelCalls).toHaveLength(calls)
+  })
+
+  it('notes are split into sections by their headings and given topics', async () => {
+    files.set('/made/Maths notes.md', [
+      ' 1 | # Made-up sequences\n 2 | An arithmetic sequence adds the same amount.',
+      ' 81 | # Made-up functions\n 82 | A function maps each input to one output.'
+    ])
+    const p = pipeline()
+    const [job] = await p.add(['/made/Maths notes.md'])
+    await p.idle()
+    expect(p.progressOf(job.fileId)).toMatchObject({
+      kind: 'other',
+      subjectId: 'maths-made-up',
+      stage: 'done',
+      unlabelled: 0,
+      labelledBy: 'paid'
+    })
+    expect(sections.list(job.fileId).map((x) => [x.title, x.from, x.to, x.topic])).toEqual([
+      ['Made-up sequences', 1, 1, 'T1'],
+      ['Made-up functions', 2, 2, 'T2']
+    ])
+    // Only the snippet leaves the Mac, without the line numbers.
+    expect(labelCalls[0][0].snippet).toBe(
+      'Made-up sequences. # Made-up sequences An arithmetic sequence adds the same amount.'
+    )
+  })
+
+  it('photos with no subject keep their sections; choosing the subject labels them', async () => {
+    files.set('/made/board.jpg', ['Made-up sequences on a board'])
+    const p = pipeline()
+    const [job] = await p.add(['/made/board.jpg'])
+    await p.idle()
+    expect(p.progressOf(job.fileId)).toMatchObject({ kind: 'other', stage: 'done', unlabelled: 1 })
+    expect(labelCalls).toHaveLength(0)
+    p.set(job.fileId, { subjectId: 'maths-made-up' })
+    await p.idle()
+    expect(sections.list(job.fileId).map((x) => [x.title, x.topic])).toEqual([
+      ['Made-up sequences on a board', 'T1']
+    ])
+    expect(p.progressOf(job.fileId)).toMatchObject({ stage: 'done', unlabelled: 0 })
+  })
+
+  it('many sections wait for his yes before the paid model sorts them', async () => {
+    files.set(
+      '/made/Maths slides.pptx',
+      Array.from({ length: 200 }, (_, i) => `Made-up slide ${i} on sequences`)
+    )
+    const p = pipeline(1)
+    const [job] = await p.add(['/made/Maths slides.pptx'])
+    await p.idle()
+    expect(p.progressOf(job.fileId)).toMatchObject({ stage: 'waiting', total: 200 })
+    expect(labelCalls).toHaveLength(0)
+    p.approve(job.fileId)
+    await p.idle()
+    expect(p.progressOf(job.fileId)).toMatchObject({ stage: 'done', unlabelled: 0 })
   })
 
   it('a file cut off mid-read is queued for reading again', async () => {
@@ -386,5 +498,80 @@ describe('FilePipeline', () => {
     const qs = papers.pastQuestions(p.progressOf(job.fileId)!.pastPaperId!)
     expect(qs.every((q) => q.topic !== '')).toBe(true)
     expect(labelCalls).toHaveLength(1)
+  })
+
+  it('reads the pictures after the read, showing progress, before working out the kind', async () => {
+    files.set('/made/Maths slides.pdf', ['Made-up title', 'Another made-up title'])
+    const stages: string[] = []
+    const seen: Array<[string, number, number]> = []
+    const p = pipeline(undefined, {
+      emit: (j) => seen.push([j.stage, j.done, j.total]),
+      pictures: {
+        read: async (fileId, progress) => {
+          stages.push(jobs.get(fileId)!.stage)
+          progress({ done: 1, total: 2 })
+          progress({ done: 2, total: 2 })
+          return true
+        }
+      }
+    })
+    const [job] = await p.add(['/made/Maths slides.pdf'])
+    await p.idle()
+    expect(stages).toEqual(['pictures'])
+    expect(seen).toContainEqual(['pictures', 1, 2])
+    expect(p.progressOf(job.fileId)!.stage).toBe('done')
+  })
+
+  it('a kind chosen while the pictures are read waits until they are done', async () => {
+    files.set('/made/Maths slides.pdf', ['Made-up title'])
+    let release: () => void = () => undefined
+    const wait = new Promise<void>((r) => (release = r))
+    const p = pipeline(undefined, {
+      pictures: {
+        read: async (_id, _progress, stop) => {
+          await wait
+          return !stop?.()
+        }
+      }
+    })
+    const [job] = await p.add(['/made/Maths slides.pdf'])
+    await new Promise((r) => setTimeout(r, 0))
+    expect(p.set(job.fileId, { kind: 'bank' }).stage).toBe('pictures')
+    release()
+    await p.idle()
+    expect(p.progressOf(job.fileId)).toMatchObject({ kind: 'bank', kindChosen: true })
+  })
+
+  it('a picture reader that breaks never stops the file', async () => {
+    files.set('/made/Maths slides.pdf', ['Made-up title'])
+    const p = pipeline(undefined, {
+      pictures: {
+        read: async () => {
+          throw new Error('made-up helper trouble')
+        }
+      }
+    })
+    const [job] = await p.add(['/made/Maths slides.pdf'])
+    await p.idle()
+    expect(p.progressOf(job.fileId)).toMatchObject({ stage: 'done', error: null })
+  })
+})
+
+describe('LibraryRepo.saveScans', () => {
+  it('keeps a page title when recognition adds nothing, and takes a picture that holds more', () => {
+    const id = library.upsertFile('', { path: '/made/Deck.pdf', size: 1, mtimeMs: 1 })
+    library.addPages(id, [
+      { page: 1, text: '2) Fictitious Integrals' },
+      { page: 2, text: '2) Fictitious Integrals' }
+    ])
+    library.addScans(id, [1, 2])
+    library.saveScans(id, 1, 2, [
+      { page: 1, text: '2) Fictitlous Integrals' },
+      { page: 2, text: '2) Fictitious Integrals\nF(x) = x^2 + made-up constant' }
+    ])
+    expect(library.readPages(id, [1, 2]).map((p) => p.text)).toEqual([
+      '2) Fictitious Integrals',
+      '2) Fictitious Integrals\nF(x) = x^2 + made-up constant'
+    ])
   })
 })

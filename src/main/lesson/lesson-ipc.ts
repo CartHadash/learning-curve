@@ -1,7 +1,7 @@
 import type { ReviewsRepo } from '../db/reviews-repo'
 import { readFile, stat } from 'node:fs/promises'
 import { parseLessonOptions } from '../../core/lesson/lesson-options'
-import { isPracticeStyle } from '../../core/personas/persona'
+import { isPracticeStyle, joinStyle, lessonStyle } from '../../core/personas/persona'
 import { app, dialog, ipcMain, shell } from 'electron'
 import type { SessionsRepo } from '../db/sessions-repo'
 import type { GraphRepo } from '../db/graph-repo'
@@ -31,7 +31,7 @@ import {
 import { liveTargets } from '../../core/practice/targets'
 import { SOURCE_EXTENSIONS } from '../../core/library/text-files'
 import { openLibraryFile } from '../library/open-file'
-import { cleanAnswer } from '../../core/engine/clean-answer'
+import { cleanAnswer, MAX_PHOTOS_PER_ANSWER } from '../../core/engine/clean-answer'
 import { isLessonSize } from '../../core/lesson/lesson-size'
 import { tMain } from '../language/i18n'
 import { isPickedSource } from '../app/picked-path'
@@ -74,7 +74,9 @@ export function registerIpcHandlers(
   /** Counts a feature for the usage report (never throws). */
   count: (feature: FeatureName) => void = () => undefined,
   /** The Trial's own Claude login folder (null: his usual login). */
-  claudeConfigDir: string | null = null
+  claudeConfigDir: string | null = null,
+  /** Whether a file is one of his inbox's own, which may be attached from the app's data folder. */
+  inboxFile: (path: string) => boolean = () => false
 ): void {
   handle('uploads:save', (p) => {
     if (!isObject(p) || typeof p.name !== 'string' || !(p.bytes instanceof Uint8Array))
@@ -85,7 +87,7 @@ export function registerIpcHandlers(
     if (!Array.isArray(v) || v.length > 20 || !v.every((x) => typeof x === 'string'))
       throw new Error(tMain('main.app.ipc.up_to_20_files'))
     // Only existing source files outside hidden folders and the app's own data (picked-path.ts).
-    if (v.some((x) => !isPickedSource(x, [app.getPath('userData')])))
+    if (v.some((x) => !isPickedSource(x, [app.getPath('userData')], inboxFile)))
       throw new Error(tMain('main.app.ipc.only_sources'))
     return v
   }
@@ -232,6 +234,7 @@ export function registerIpcHandlers(
       practice ? 'practice' : 'lesson',
       targets,
       {
+        ownStart: !practice && p.ownStart === true,
         // A lesson style never starts practice, nor a practice style a lesson.
         persona:
           persona && isPracticeStyle(persona) === practice ? persona : defaultPersona?.(practice)
@@ -332,7 +335,9 @@ export function registerIpcHandlers(
     if (p.text.length > MAX_MESSAGE_LENGTH)
       throw new Error(tMain('main.app.ipc.message_too_long', { max: MAX_MESSAGE_LENGTH }))
     const photos = Array.isArray(p.photoPaths)
-      ? p.photoPaths.filter((x): x is string => typeof x === 'string').slice(0, 4)
+      ? p.photoPaths
+          .filter((x): x is string => typeof x === 'string')
+          .slice(0, MAX_PHOTOS_PER_ANSWER)
       : []
     await runner.message(p.sessionId, p.text, photos)
   })
@@ -340,6 +345,28 @@ export function registerIpcHandlers(
     if (!isObject(p) || !isId(p.sessionId) || typeof p.nodeId !== 'string' || !p.nodeId)
       throw new Error(tMain('main.app.ipc.missing_session_id'))
     await runner.jump(p.sessionId, p.nodeId)
+  })
+  handle('turn:plan', async (p) => {
+    if (!isObject(p) || !isId(p.sessionId))
+      throw new Error(tMain('main.app.ipc.missing_session_id'))
+    await runner.plan(p.sessionId)
+  })
+  handle('lesson:style-tip', (p) => {
+    if (!isObject(p) || !isId(p.sessionId) || (p.choice !== 'switch' && p.choice !== 'stay'))
+      throw new Error(tMain('main.app.ipc.missing_session_id'))
+    const s = repo.getSession(p.sessionId)
+    if (!s) throw new Error(tMain('main.app.ipc.lesson_gone'))
+    const tip = s.styleTip
+    // Switching keeps the lesson's shape and changes only its voice, from the next turn.
+    const persona =
+      p.choice === 'switch' && tip
+        ? joinStyle(tip.voice, lessonStyle(s.persona ?? defaultPersona?.(false)).shape)
+        : undefined
+    return repo.updateSession(
+      s.id,
+      { styleTip: null, ...(persona ? { persona } : {}) },
+      { touch: false }
+    )
   })
   handle('lesson:directions', (p) => {
     if (!isObject(p) || !isId(p.sessionId))

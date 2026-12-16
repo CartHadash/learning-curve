@@ -11,12 +11,17 @@ const nb = (cells: unknown[]): string =>
   JSON.stringify({ cells, metadata: {}, nbformat: 4, nbformat_minor: 5 })
 
 describe('which files count', () => {
-  it('lessons take PDFs, code and text; the library reads PDFs, Python and notebooks', () => {
+  it('lessons take PDFs, slides, photos, code and text; the library reads PDFs, Python and notebooks', () => {
     for (const p of ['a.pdf', 'b.PY', 'c.ipynb', 'd.sql', 'e.csv', 'f.md', 'g.txt', 'h.java'])
       expect(isSourceFile(p)).toBe(true)
-    for (const p of ['a.exe', 'b.docx', 'c.png', 'noext']) expect(isSourceFile(p)).toBe(false)
+    for (const p of ['i.pptx', 'j.PNG', 'k.jpeg', 'l.heic']) expect(isSourceFile(p)).toBe(true)
+    for (const p of ['a.exe', 'b.docx', 'c.gif', 'd.key', 'noext'])
+      expect(isSourceFile(p)).toBe(false)
     expect(isTextFile('x.py')).toBe(true)
     expect(isTextFile('x.pdf')).toBe(false)
+    // Decks and photos are read by their own readers, not as text.
+    expect(isTextFile('x.pptx')).toBe(false)
+    expect(isTextFile('x.jpg')).toBe(false)
     expect(isLibraryFile('x.ipynb')).toBe(true)
     expect(isLibraryFile('x.csv')).toBe(false)
   })

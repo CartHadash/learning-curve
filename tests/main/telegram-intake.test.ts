@@ -6,6 +6,7 @@ import { migrate } from '../../src/main/db/migrations'
 import { InboxRepo } from '../../src/main/db/inbox-repo'
 import { TelegramIntake, type TgClient } from '../../src/main/telegram/telegram-intake'
 import { TelegramClient, TgApiError } from '../../src/main/telegram/telegram-client'
+import type { FileJob } from '../../src/core/pipeline/types'
 
 const ME = 111
 const TOKEN = '123456:SECRET-made-up-token'
@@ -15,6 +16,10 @@ let sent: Array<[number, string]>
 let queue: unknown[][]
 let failNext: Error | null
 let badFiles: Set<string>
+let added: string[][]
+let setCalls: Array<[number, { subjectId?: string }]>
+let savedNames: Array<string | null>
+let addFails: boolean
 
 const photo = (id: number, caption?: string, chat = ME): unknown => ({
   update_id: id,
@@ -56,6 +61,10 @@ beforeEach(() => {
   queue = []
   failNext = null
   badFiles = new Set()
+  added = []
+  setCalls = []
+  savedNames = []
+  addFails = false
   intake = new TelegramIntake({
     inbox,
     settings: {
@@ -64,10 +73,35 @@ beforeEach(() => {
     },
     client: () => fake,
     savePhoto: async (name) => `/uploads/${name}`,
-    savePdf: () => '/tg/doc.pdf',
+    savePdf: (name) => {
+      savedNames.push(name)
+      return '/tg/doc.pdf'
+    },
     guessSubject: (t) => (/AA HL/.test(t) ? 'math-aa-hl' : null),
-    emit: () => undefined
+    emit: () => undefined,
+    pipeline: () => ({
+      add: async (paths) => {
+        if (addFails) throw new Error('made-up failure')
+        added.push(paths)
+        return paths.map((_, i) => ({ fileId: 40 + i, subjectId: null }) as FileJob)
+      },
+      set: (fileId, patch) => {
+        setCalls.push([fileId, patch])
+        return { fileId } as FileJob
+      }
+    })
   })
+})
+
+const pdf = (id: number, caption?: string): unknown => ({
+  update_id: id,
+  message: {
+    message_id: id,
+    date: 1_800_000_000 + id,
+    chat: { id: ME },
+    caption,
+    document: { file_id: `d${id}`, file_name: 'made-up pack.pdf', mime_type: 'application/pdf' }
+  }
 })
 
 describe('TelegramIntake', () => {
@@ -132,6 +166,41 @@ describe('TelegramIntake', () => {
     await expect(intake.pollOnce()).resolves.toBe(0)
     expect(intake.status().error).toMatch(/couldn.t reach Telegram/i)
     expect(intake.status().error).not.toContain(TOKEN)
+  })
+})
+
+describe('TelegramIntake: PDFs into the file pipeline', () => {
+  it('a PDF from the linked chat is prepared on arrival, with the caption’s subject', async () => {
+    settings.set('tg_chat', String(ME))
+    queue.push([pdf(20, 'AA HL pack')])
+    expect(await intake.pollOnce()).toBe(1)
+    expect(added).toEqual([['/tg/doc.pdf']])
+    expect(setCalls).toEqual([[40, { subjectId: 'math-aa-hl' }]])
+    expect(inbox.list('new')[0]).toMatchObject({ kind: 'pdf', subjectId: 'math-aa-hl' })
+  })
+
+  it('photos are prepared too; a PDF with no subject in its caption is left to the guess', async () => {
+    settings.set('tg_chat', String(ME))
+    queue.push([photo(21, 'AA HL P1'), pdf(22)])
+    await intake.pollOnce()
+    expect(added).toEqual([['/uploads/f21.jpg'], ['/tg/doc.pdf']])
+    expect(setCalls).toEqual([[40, { subjectId: 'math-aa-hl' }]])
+  })
+
+  it('a PDF is saved under the name it was sent with', async () => {
+    settings.set('tg_chat', String(ME))
+    queue.push([pdf(24)])
+    await intake.pollOnce()
+    expect(savedNames).toEqual(['made-up pack.pdf'])
+  })
+
+  it('a pipeline that fails still leaves the PDF in the inbox', async () => {
+    settings.set('tg_chat', String(ME))
+    addFails = true
+    queue.push([pdf(23)])
+    expect(await intake.pollOnce()).toBe(1)
+    expect(inbox.list('new')).toHaveLength(1)
+    expect(intake.status().error).toBeNull()
   })
 })
 

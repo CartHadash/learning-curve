@@ -58,8 +58,11 @@ main asks the repo instead. `migrations.ts` upgrades the database one numbered s
 
 When the learner adds a file (a question pack or a past paper), `src/main/pipeline/` prepares it
 once, in the background: **read** (text from the PDF, through the Swift helper in
-`native/pdftext`) → **kind** (what sort of file it is) → **split** (into single questions) →
-**label** (each question's topic) → **done**. Each job's stage is saved before it starts, so a
+`native/pdftext`) → **pictures** (a picture-heavy PDF is read again from its pictures: Mac text
+recognition on every page, and a cheap vision model for pages with maths or a graph, each page
+once; `main/pipeline/picture-reader.ts`, rules in `core/library/pictures.ts`) → **kind** (what sort of file it is) → **split** (into single questions) →
+**label** (each question's topic: Apple's on-device model through `native/label` when Apple
+Intelligence is on, the paid model otherwise) → **done**. Each job's stage is saved before it starts, so a
 file half-way through when the app quits carries on at the next start. The rules for each stage
 live in `src/core/pipeline/`.
 
@@ -136,3 +139,7 @@ order, and opens the window.
 
 Tests live in `tests/core`, `tests/main`, `tests/renderer` and `tests/shared`, one file per
 source file, named after it.
+
+The packed app has its Electron fuses set by `scripts/after-pack.cjs` (RunAsNode, `NODE_OPTIONS`
+and `--inspect` off, app.asar only). `npm run hooks:install` turns on `scripts/hooks/pre-commit`,
+which checks staged changes for secrets with gitleaks when it is installed.

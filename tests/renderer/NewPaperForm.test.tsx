@@ -1,23 +1,55 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NewPaperForm } from '../../src/renderer/src/papers/NewPaperForm'
+
+const topic = (id: string, name: string): Record<string, unknown> => ({
+  id,
+  subjectId: 'math-aa-hl',
+  area: 'a',
+  areaName: 'Area',
+  code: id,
+  name,
+  position: 0,
+  draft: false,
+  edited: false
+})
+/** Made-up data: one subject with three topics, two of them shaky. */
+const replies: Record<string, unknown> = {
+  'lesson-options:defaults': { model: 'sonnet', effort: 'high' },
+  'subjects:list': [
+    {
+      id: 'math-aa-hl',
+      name: 'Math AA HL',
+      short: 'Math',
+      track: false,
+      topics: [topic('v', 'Vectors'), topic('p', 'Probability'), topic('c', 'Calculus')]
+    }
+  ],
+  'subjects:proficiency': [
+    { topicId: 'v', level: 'shaky', score: 0.3 },
+    { topicId: 'p', level: 'shaky', score: 0.4 },
+    { topicId: 'c', level: 'secure', score: 0.9 }
+  ],
+  'marks:recurring': [],
+  'countdown:fading': {},
+  'today:get': { date: '2026-12-15', examDate: '', deadlines: [] }
+}
 
 afterEach(cleanup)
 beforeEach(() => {
   ;(window as unknown as { lc: unknown }).lc = {
-    invoke: vi.fn(async () => ({ model: 'sonnet', effort: 'high' })),
+    invoke: vi.fn(async (channel: string) => replies[channel] ?? null),
     on: vi.fn(() => () => undefined)
   }
 })
 
 describe('NewPaperForm', () => {
-  it('sends subject, topics, minutes, calculator, mix and description', () => {
+  it('sends subject, paper, minutes, calculator, mix and description as a full mock', () => {
     const onCreate = vi.fn()
-    render(<NewPaperForm subjects={['Math AA HL']} onCreate={onCreate} onCancel={vi.fn()} />)
-    fireEvent.change(screen.getByLabelText(/subject/i), { target: { value: 'Math AA HL' } })
+    render(<NewPaperForm subjects={['Physics SL']} onCreate={onCreate} onCancel={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText(/subject/i), { target: { value: 'Physics SL' } })
     fireEvent.change(screen.getByLabelText(/^paper$/i), { target: { value: 'Paper 1' } })
-    fireEvent.change(screen.getByLabelText(/topics/i), { target: { value: 'Vectors, Calculus' } })
     fireEvent.change(screen.getByLabelText(/minutes/i), { target: { value: '45' } })
     fireEvent.click(screen.getByLabelText(/calculator allowed/i))
     fireEvent.click(screen.getByRole('radio', { name: /mix in past questions/i }))
@@ -27,14 +59,43 @@ describe('NewPaperForm', () => {
     fireEvent.click(screen.getByRole('button', { name: /write the paper/i }))
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        subject: 'Math AA HL',
+        subject: 'Physics SL',
         paper: 'Paper 1',
-        topics: ['Vectors', 'Calculus'],
+        scope: 'full',
+        topics: [],
         minutes: 45,
         calculator: true,
         mix: 'mixed',
         description: 'Harder on vectors'
       })
+    )
+  })
+
+  it('suggests weak spots with a reason from his marks, and sends those topics', async () => {
+    const onCreate = vi.fn()
+    render(<NewPaperForm subjects={['Math AA HL']} onCreate={onCreate} onCancel={vi.fn()} />)
+    await screen.findByText(/you lose the most marks on vectors and probability/i)
+    expect(screen.getByText('Suggested')).toBeTruthy()
+    expect((screen.getByRole('radio', { name: /weak spots/i }) as HTMLInputElement).checked).toBe(
+      true
+    )
+    fireEvent.click(screen.getByRole('button', { name: /write the paper/i }))
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'weak', topics: ['Vectors', 'Probability'] })
+    )
+  })
+
+  it('one topic is picked from the subject’s topics', async () => {
+    const onCreate = vi.fn()
+    render(<NewPaperForm subjects={['Math AA HL']} onCreate={onCreate} onCancel={vi.fn()} />)
+    await screen.findByText(/you lose the most marks/i)
+    fireEvent.click(screen.getByRole('radio', { name: /one topic/i }))
+    const write = screen.getByRole('button', { name: /write the paper/i }) as HTMLButtonElement
+    expect(write.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(/^topic$/i), { target: { value: 'Calculus' } })
+    fireEvent.click(write)
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'topic', topics: ['Calculus'] })
     )
   })
 
@@ -44,7 +105,8 @@ describe('NewPaperForm', () => {
       (screen.getByRole('button', { name: /write the paper/i }) as HTMLButtonElement).disabled
     ).toBe(true)
   })
-  it('a gap opens on its own subject, even with no past papers for it', () => {
+
+  it('a gap opens on its own subject and topic, even with no past papers for it', async () => {
     render(
       <NewPaperForm
         subjects={['Math AA HL']}
@@ -54,15 +116,18 @@ describe('NewPaperForm', () => {
       />
     )
     expect((screen.getByLabelText(/subject/i) as HTMLInputElement).value).toBe('Physics SL')
-    expect((screen.getByLabelText(/topics/i) as HTMLInputElement).value).toBe('Kinematics')
+    expect((screen.getByRole('radio', { name: /one topic/i }) as HTMLInputElement).checked).toBe(
+      true
+    )
+    await waitFor(() =>
+      expect((screen.getByLabelText(/^topic$/i) as HTMLInputElement).value).toBe('Kinematics')
+    )
   })
 
   it('a double-click on Write the paper starts it once', async () => {
     let finish: () => void = () => undefined
     const onCreate = vi.fn(() => new Promise<void>((r) => (finish = r)))
-    render(<NewPaperForm subjects={['Math AA HL']} onCreate={onCreate} onCancel={vi.fn()} />)
-    fireEvent.change(screen.getByLabelText(/subject/i), { target: { value: 'Math AA HL' } })
-    fireEvent.change(screen.getByLabelText(/^paper$/i), { target: { value: 'Paper 1' } })
+    render(<NewPaperForm subjects={['Physics SL']} onCreate={onCreate} onCancel={vi.fn()} />)
     fireEvent.change(screen.getByLabelText(/minutes/i), { target: { value: '45' } })
     const write = screen.getByRole('button', { name: /write the paper/i })
     fireEvent.click(write)

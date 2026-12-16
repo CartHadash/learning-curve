@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { MAX_PHOTOS_PER_ANSWER } from '../../../core/engine/clean-answer'
 
-/** Photos per answer: enough for a page or two of working. */
-export const MAX_PHOTOS = 4
+/** Photos per answer: enough for several pages of working. */
+export const MAX_PHOTOS = MAX_PHOTOS_PER_ANSWER
 
 /** A saved photo's address for <img>: lc-photo://upload/<year-month>/<file>, served from his uploads folder. */
 export function photoUrl(path: string): string {
@@ -34,16 +35,26 @@ export function usePhotoUploads(initial: string[] = []): {
   }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Photos still being saved count too, so two quick drops can't go past the limit together.
+  const saving = useRef(0)
 
   const add = useCallback(
     (files: File[]) => {
-      const images = files.filter(isImage).slice(0, MAX_PHOTOS - photos.length)
-      if (!images.length) {
-        if (files.length) setError(t('lesson.photos.only_photos', { max: MAX_PHOTOS }))
-        return
-      }
+      const all = files.filter(isImage)
+      const room = Math.max(0, MAX_PHOTOS - photos.length - saving.current)
+      const images = all.slice(0, room)
+      // Said plainly when some are left out: too many, or not photos at all.
+      const note =
+        all.length > room
+          ? t('lesson.photos.too_many', { max: MAX_PHOTOS })
+          : all.length < files.length
+            ? t('lesson.photos.only_photos', { max: MAX_PHOTOS })
+            : null
+      setError(note)
+      if (!images.length) return
       setBusy(true)
-      setError(null)
+      saving.current += images.length
+      let left = images.length
       void (async () => {
         try {
           for (const f of images) {
@@ -51,7 +62,9 @@ export function usePhotoUploads(initial: string[] = []): {
               name: f.name || 'pasted.png',
               bytes: new Uint8Array(await f.arrayBuffer())
             })
-            setPhotos((p) => [...p, path])
+            left -= 1
+            saving.current -= 1
+            setPhotos((p) => [...p, path].slice(0, MAX_PHOTOS))
           }
         } catch (e) {
           setError(
@@ -61,7 +74,8 @@ export function usePhotoUploads(initial: string[] = []): {
             )
           )
         } finally {
-          setBusy(false)
+          saving.current -= left
+          if (saving.current <= 0) setBusy(false)
         }
       })()
     },
@@ -73,7 +87,13 @@ export function usePhotoUploads(initial: string[] = []): {
     busy,
     error,
     add,
-    remove: (path) => setPhotos((p) => p.filter((x) => x !== path)),
-    reset: () => setPhotos([])
+    remove: (path) => {
+      setPhotos((p) => p.filter((x) => x !== path))
+      setError(null)
+    },
+    reset: () => {
+      setPhotos([])
+      setError(null)
+    }
   }
 }

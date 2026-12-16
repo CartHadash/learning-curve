@@ -12,8 +12,8 @@ import type { ProfileRepo } from '../db/profile-repo'
 import type { SessionsRepo } from '../db/sessions-repo'
 import type { SubjectsRepo } from '../db/subjects-repo'
 import type { ModelBackend } from '../engine/model-backend'
-import { PaperImporter } from '../engine/paper-importer'
 import { PaperMarker } from '../engine/paper-marker'
+import { PaperReader } from '../engine/paper-reader'
 import { PaperWriter } from '../engine/paper-writer'
 import type { PersonaLibrary } from '../engine/personas'
 import type { TurnRunner } from '../engine/turn-runner'
@@ -73,12 +73,6 @@ export function registerPapers(deps: {
         topics: (id) => subjectsRepo.topics(id).map(({ code, name }) => ({ code, name }))
       }
     }),
-    importer: new PaperImporter({
-      papers: papersRepo,
-      library: libraryRepo,
-      backend,
-      emit: (p) => emit({ sessionId: '', kind: 'paper', data: p })
-    }),
     tracker: deps.tracker,
     marker: new PaperMarker({
       papers: papersRepo,
@@ -87,6 +81,12 @@ export function registerPapers(deps: {
       loadImage: (path) => loadUpload(uploadsDir, path),
       profile: () => deps.profile.get(),
       topicsFor: (subject) => subjectsRepo.topics(subjectsRepo.matchSubject(subject) ?? '')
+    }),
+    reader: new PaperReader({
+      papers: papersRepo,
+      backend,
+      emit: (a) => emit({ sessionId: '', kind: 'paper', data: a }),
+      loadImage: (path) => loadUpload(uploadsDir, path)
     }),
     startPractice: async (goal, topics) => {
       const ideas = [...new Set(topics.flatMap((t) => deps.graph.search(t, 3).map((p) => p.id)))]

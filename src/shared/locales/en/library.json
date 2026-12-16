@@ -258,5 +258,14 @@
     "save": "Save tags",
     "need_name": "Give the learning track a name.",
     "need_topic": "Choose at least one topic."
+  },
+  "visual_skills": {
+    "title": "Visual skills",
+    "intro": "How the tutor draws the visuals in your lessons, one skill per field. It picks the skill that fits each visual.",
+    "yours": "Your own",
+    "cant_use": "Can’t be used: {{problem}}",
+    "add": "Add a skill",
+    "none": "You have none yet. Put a Markdown file in your visual skills folder; its README says how.",
+    "add_more": "Put another Markdown file in the folder, or delete one to remove it; its README says how."
   }
 }

@@ -29,6 +29,10 @@ export function useSession(sessionId: string): {
   send: (text: string, photoPaths?: string[]) => void
   /** He picked an open step on the lesson map. */
   jump: (nodeId: string) => void
+  /** He pressed go on the sitting screen: the plan is made now. */
+  plan: () => void
+  /** His answer to a suggested voice; the lesson then starts with his start message. */
+  answerTip: (choice: 'switch' | 'stay', start: string) => void
   stop: () => void
   /** Messages waiting for the current answer to finish. */
   queued: string[]
@@ -212,6 +216,13 @@ export function useSession(sessionId: string): {
     send: (text, photoPaths) =>
       call(window.lc.invoke('turn:message', { sessionId, text, photoPaths })),
     jump: (nodeId) => call(window.lc.invoke('turn:jump', { sessionId, nodeId })),
+    plan: () => call(window.lc.invoke('turn:plan', { sessionId })),
+    answerTip: (choice, start) =>
+      call(
+        window.lc
+          .invoke('lesson:style-tip', { sessionId, choice })
+          .then(() => window.lc.invoke('turn:message', { sessionId, text: start }))
+      ),
     stop: () => call(window.lc.invoke('turn:stop', { sessionId })),
     queued,
     askSide: (a) => call(window.lc.invoke('side:ask', { sessionId, ...a })),

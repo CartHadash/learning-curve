@@ -30,11 +30,13 @@ function job(over: Partial<FileJobItem> = {}): FileJobItem {
     unsplitPages: [],
     unlabelled: 0,
     estimate: null,
+    labelledBy: null,
     updatedAt: '2026-01-01T00:00:00.000Z',
     name: 'Made-up pack.pdf',
     pages: 40,
     subjectName: 'Made-up subject A',
     questions: 0,
+    sections: 0,
     ...over
   }
 }
@@ -65,6 +67,14 @@ describe('FileJobRow', () => {
     expect(screen.getByText(/pages 4, 9/i)).toBeTruthy()
   })
 
+  it('a done row says which model gave the topics', () => {
+    show(job({ stage: 'done', kind: 'bank', questions: 12, labelledBy: 'apple' }))
+    expect(screen.getByText(/topics by apple's model on this mac/i)).toBeTruthy()
+    cleanup()
+    show(job({ stage: 'done', kind: 'bank', questions: 12, labelledBy: 'paid' }))
+    expect(screen.getByText(/topics by your ai model/i)).toBeTruthy()
+  })
+
   it('waiting shows the estimate, and the button calls pipeline:approve', () => {
     show(job({ stage: 'waiting', questions: 740, estimate: { requests: 2, chars: 9000 } }))
     expect(screen.getByText(/740 questions found/i)).toBeTruthy()
@@ -86,5 +96,20 @@ describe('FileJobRow', () => {
     expect(screen.getByText('Made-up network trouble.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /try again/i }))
     expect(invoke).toHaveBeenCalledWith('pipeline:retry', { fileId: 7 })
+  })
+
+  it('notes, slides and photos say how many sections they became', () => {
+    show(job({ kind: 'other', stage: 'label', sections: 4 }))
+    expect(screen.getByText(/sorting 4 sections by topic/i)).toBeTruthy()
+    cleanup()
+    show(job({ kind: 'other', stage: 'done', sections: 4, unlabelled: 1, labelledBy: 'apple' }))
+    expect(
+      screen.getByText(
+        "4 sections, ready for your lessons. 1 has no topic yet. Topics by Apple's model on this Mac."
+      )
+    ).toBeTruthy()
+    cleanup()
+    show(job({ kind: 'other', stage: 'done', sections: 2, unlabelled: 2, subjectId: null }))
+    expect(screen.getByText(/choose its subject to sort them by topic/i)).toBeTruthy()
   })
 })

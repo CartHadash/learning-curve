@@ -55,10 +55,15 @@ export function ProbeSummaryCard({ probe }: { probe: ProbeSummary }): JSX.Elemen
 /** Shown while the plan waits for him: one click starts teaching, or he writes below to change it. */
 export function PlanReady({
   disabled,
+  tip,
+  onTip,
   onStart,
   onOpenPlan
 }: {
   disabled: boolean
+  /** A better voice the tutor suggests (sittings, 2026-12-15): Switch and Stay both start. */
+  tip?: { name: string; reason: string } | null
+  onTip?: (choice: 'switch' | 'stay') => void
   onStart: () => void
   onOpenPlan: () => void
 }): JSX.Element {
@@ -66,13 +71,25 @@ export function PlanReady({
   return (
     <div className="plan-ready">
       <p>{t('lesson.plan_ready.text')}</p>
+      {tip && <p className="plan-ready-tip">{t('lesson.plan_ready.tip', tip)}</p>}
       <div className="plan-ready-actions">
         <button className="btn" onClick={onOpenPlan}>
           {t('lesson.plan_ready.open_plan')}
         </button>
-        <button className="btn btn-primary" disabled={disabled} onClick={onStart}>
-          {t('lesson.plan_ready.start')}
-        </button>
+        {tip && onTip ? (
+          <>
+            <button className="btn" disabled={disabled} onClick={() => onTip('stay')}>
+              {t('lesson.plan_ready.stay')}
+            </button>
+            <button className="btn btn-primary" disabled={disabled} onClick={() => onTip('switch')}>
+              {t('lesson.plan_ready.switch')}
+            </button>
+          </>
+        ) : (
+          <button className="btn btn-primary" disabled={disabled} onClick={onStart}>
+            {t('lesson.plan_ready.start')}
+          </button>
+        )}
       </div>
     </div>
   )

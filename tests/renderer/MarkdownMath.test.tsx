@@ -11,6 +11,13 @@ describe('MarkdownMath', () => {
     expect(container.querySelector('.katex')).not.toBeNull()
   })
 
+  it('draws a fraction with the pinned KaTeX (0.18.2 or later, prefixed classes)', () => {
+    const { container } = render(<MarkdownMath markdown={'$\\frac{a}{b} + x^2$'} />)
+    expect(container.querySelector('.katex .katex-html .mfrac')).not.toBeNull()
+    expect(container.querySelector('.katex-base')).not.toBeNull()
+    expect(container.querySelector('annotation')?.textContent).toBe('\\frac{a}{b} + x^2')
+  })
+
   it('typesets displayed aligned working', () => {
     const md = "$$\n\\begin{aligned} y &= x^2 \\\\ y' &= 2x \\end{aligned}\n$$"
     const { container } = render(<MarkdownMath markdown={md} />)

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { HomeCorner } from '../../src/renderer/src/home/HomeCorner'
+import { FirstRunContext } from '../../src/renderer/src/first-run/FirstRunContext'
 import type { WeekDay } from '../../src/core/home/week'
 import type { DeadlineRow } from '../../src/shared/ipc'
 
@@ -110,5 +111,37 @@ describe('HomeCorner (fix run B)', () => {
       />
     )
     expect(document.activeElement).toBe(mark())
+  })
+})
+
+describe('HomeCorner with study time off', () => {
+  it('keeps the review and the next deadline, but no week and no minutes', () => {
+    render(
+      <FirstRunContext.Provider
+        value={{
+          deadlines: true,
+          papers: true,
+          boundaries: false,
+          resume: true,
+          corner: true,
+          time: false,
+          setTab: async () => undefined,
+          startTour: () => undefined
+        }}
+      >
+        <HomeCorner
+          week={week}
+          nextDue={due('2026-12-21')}
+          today="2026-12-09"
+          onDeadlines={() => undefined}
+          review={{ count: 3, minutes: 5, onStart: () => undefined }}
+        />
+      </FirstRunContext.Provider>
+    )
+    fireEvent.click(mark())
+    expect(within(panel()).queryByText('This week')).toBeNull()
+    expect(within(panel()).queryByText(/min/)).toBeNull()
+    expect(within(panel()).getByText('3 fading ideas')).toBeTruthy()
+    expect(within(panel()).getByText('Maths IA draft')).toBeTruthy()
   })
 })

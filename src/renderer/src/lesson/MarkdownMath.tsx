@@ -2,6 +2,7 @@ import {
   Children,
   isValidElement,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type JSX,
@@ -17,6 +18,12 @@ import { PlotBlock } from '../plot/PlotBlock'
 import { rehypeWordSpans } from './wordSpans'
 import { repairTableLines } from './tableLines'
 import { Glyph } from '../components/icons'
+import { languageOfFence, type LanguageId } from '../../../core/code/languages'
+
+/** The colourer, loaded with the first block in a language the app knows. */
+type Colours = typeof import('./codeColours')
+let colours: Colours | null = null
+let coloursLoading: Promise<Colours> | null = null
 
 // Broken LaTeX shows as its source in the muted colour instead of crashing the page.
 const katexOptions = {
@@ -40,6 +47,14 @@ const preComponent: Components['pre'] = ({ children }) => {
       return <Diagram source={String(code).trim()} />
     if (className?.split(' ').includes('language-plot'))
       return <PlotBlock source={String(code).trim()} />
+    const fence = /(?:^|\s)language-(\S+)/.exec(className ?? '')?.[1]
+    const language = languageOfFence(fence)
+    if (language && typeof code === 'string')
+      return (
+        <CodeBlock language={language.id} code={code} className={className}>
+          {children}
+        </CodeBlock>
+      )
   }
   return <CodeBlock>{children}</CodeBlock>
 }
@@ -50,11 +65,39 @@ const COPIED_MS = 1600
 /**
  * A fenced code block with a quiet copy button in its top right corner. It copies the code as
  * written (read from the block itself, so word-by-word spans while a reply streams don't matter).
+ * A block in a language the app knows is coloured as the editor colours it (2026-12-15).
  */
-function CodeBlock({ children }: { children?: ReactNode }): JSX.Element {
+function CodeBlock({
+  children,
+  language,
+  code,
+  className
+}: {
+  children?: ReactNode
+  language?: LanguageId
+  code?: string
+  className?: string
+}): JSX.Element {
   const { t } = useTranslation()
   const pre = useRef<HTMLPreElement>(null)
   const [copied, setCopied] = useState(false)
+  const [colourer, setColourer] = useState(colours)
+  useEffect(() => {
+    if (!language || colourer) return
+    let live = true
+    coloursLoading ??= import('./codeColours')
+    void coloursLoading.then((m) => {
+      colours = m
+      if (live) setColourer(m)
+    })
+    return () => {
+      live = false
+    }
+  }, [language, colourer])
+  const pieces = useMemo(
+    () => (colourer && language && code !== undefined ? colourer.colourCode(code, language) : null),
+    [colourer, language, code]
+  )
   useEffect(() => {
     if (!copied) return
     const timer = setTimeout(() => setCopied(false), COPIED_MS)
@@ -75,7 +118,23 @@ function CodeBlock({ children }: { children?: ReactNode }): JSX.Element {
   const label = copied ? t('lesson.code.copied') : t('lesson.code.copy')
   return (
     <div className="md-code">
-      <pre ref={pre}>{children}</pre>
+      <pre ref={pre}>
+        {pieces ? (
+          <code className={className}>
+            {pieces.map((p, i) =>
+              p.classes ? (
+                <span key={i} className={p.classes}>
+                  {p.text}
+                </span>
+              ) : (
+                p.text
+              )
+            )}
+          </code>
+        ) : (
+          children
+        )}
+      </pre>
       <button
         type="button"
         className="icon-button md-code-copy"

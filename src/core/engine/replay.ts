@@ -62,6 +62,38 @@ function problemLines(p: Problem): string[] {
   return lines
 }
 
+/** A question cut to its start, enough to tell the checks apart. */
+function shortPrompt(prompt: string): string {
+  const one = prompt.replace(/\s+/g, ' ').trim()
+  return one.length > 90 ? `${one.slice(0, 89)}…` : one
+}
+
+/**
+ * Every answered check the notes stand in for, exactly as marked: the notes are written by
+ * another model, and the results must survive word for word (token fix 2026-12-15).
+ */
+function resultLines(checks: Check[], upToSeq: number): string[] {
+  const done = checks
+    .filter((c) => c.messageSeq <= upToSeq && c.answer)
+    .sort((a, b) => a.messageSeq - b.messageSeq)
+  if (!done.length) return []
+  return [
+    'His answers before the notes (step · kind · result · confidence · question):',
+    ...done.map((c) => {
+      // 'judge': an open answer the tutor marked in words, which the notes describe.
+      const result = c.answer?.dontKnow
+        ? "didn't know"
+        : c.verdict === 'judge' || !c.verdict
+          ? 'open answer'
+          : c.verdict
+      const sure = c.answer?.confidence !== undefined ? `${c.answer.confidence}%` : '-'
+      const kind = c.purpose === 'predict' ? `${c.kind}, prediction` : c.kind
+      return `- ${c.nodeId ?? 'probe'} · ${kind} · ${result} · ${sure} · ${shortPrompt(c.prompt)}`
+    }),
+    ''
+  ]
+}
+
 export function buildReplay(
   messages: Message[],
   checks: Check[],
@@ -83,6 +115,7 @@ export function buildReplay(
               ''
             ]
           : []),
+        ...resultLines(checks, notes.upToSeq),
         'What happened after the notes, in order:',
         ''
       ]

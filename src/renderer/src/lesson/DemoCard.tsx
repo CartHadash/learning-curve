@@ -1,4 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type JSX } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type JSX,
+  type RefObject
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Glyph } from '../components/icons'
@@ -6,6 +15,7 @@ import type { Demo } from '../../../core/types'
 import type { Appearance } from '../../../shared/ipc'
 import { kitLook } from '../../../shared/look'
 import { APPEARANCE_CHANGED } from '../home/useAppearance'
+import { readActivity } from '../../../core/engine/visual-activity'
 
 const MIN_VISUAL_HEIGHT = 240
 const MAX_VISUAL_HEIGHT = 760
@@ -23,9 +33,31 @@ function heightIn(data: unknown): number | null {
 }
 
 /**
+ * Passes on what he did inside the visual (its own questions answered, settings tried, replays),
+ * heard only from this frame and checked before it goes, so the tutor hears of it with his next
+ * turn (Build B). `onTried` says that something was passed on.
+ */
+function useActivity(
+  frame: RefObject<HTMLIFrameElement | null>,
+  id: string,
+  onTried: () => void
+): void {
+  useEffect(() => {
+    const hear = (e: MessageEvent): void => {
+      if (!frame.current || e.source !== frame.current.contentWindow) return
+      if (!readActivity(e.data)) return
+      onTried()
+      void window.lc.invoke('demo:activity', { id, message: e.data }).catch(() => undefined)
+    }
+    window.addEventListener('message', hear)
+    return () => window.removeEventListener('message', hear)
+  }, [frame, id, onTried])
+}
+
+/**
  * An interactive visual under the teacher's text. The page comes from its own lc-demo:// address
  * and runs in a sandbox that allows its scripts but gives it no access to the app, other pages or
- * the network (see DEMO_CSP). All it can tell the lesson is how tall it is.
+ * the network (see DEMO_CSP). All it can tell the lesson is how tall it is, and what he did in it.
  */
 export function DemoCard({
   demo,
@@ -41,6 +73,8 @@ export function DemoCard({
   const { t } = useTranslation()
   const cardRef = useRef<HTMLElement>(null)
   const [full, setFull] = useState(false)
+  const [tried, setTried] = useState(demo.tried === true)
+  const markTried = useCallback(() => setTried(true), [])
   const { id } = demo
 
   useEffect(() => {
@@ -86,14 +120,19 @@ export function DemoCard({
           </span>
         )}
       </figcaption>
-      {demo.status === 'done' && <VisualFrame demo={demo} onResize={onResize} />}
+      {demo.status === 'done' && (
+        <VisualFrame demo={demo} onResize={onResize} onTried={markTried} />
+      )}
+      {demo.status === 'done' && tried && (
+        <p className="demo-note muted">{t('lesson.demo.tutor_sees')}</p>
+      )}
       {demo.status === 'error' && (
         <div className="demo-error">
           <p>{demo.error}</p>
           <TryAgain id={id} />
         </div>
       )}
-      {full && <FullVisual demo={demo} onClose={() => setFull(false)} />}
+      {full && <FullVisual demo={demo} onClose={() => setFull(false)} onTried={markTried} />}
     </figure>
   )
 }
@@ -102,10 +141,20 @@ export function DemoCard({
  * The same visual over the whole window, the rest dimmed (the plan map's veil and glass). Esc, the
  * close button or a press on the dimmed part close it, and the focus goes back where it was.
  */
-function FullVisual({ demo, onClose }: { demo: Demo; onClose: () => void }): JSX.Element {
+function FullVisual({
+  demo,
+  onClose,
+  onTried
+}: {
+  demo: Demo
+  onClose: () => void
+  onTried: () => void
+}): JSX.Element {
   const { t } = useTranslation()
   const titleId = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  useActivity(frameRef, demo.id, onTried)
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -153,9 +202,11 @@ function FullVisual({ demo, onClose }: { demo: Demo; onClose: () => void }): JSX
           </button>
         </div>
         <iframe
+          ref={frameRef}
           className="demo-frame visual-full-frame"
           title={demo.title}
-          src={`lc-demo://${demo.id}/`}
+          // ?full tells the page it has the window, so it lays itself out wide.
+          src={`lc-demo://${demo.id}/?full`}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
         />
@@ -165,9 +216,18 @@ function FullVisual({ demo, onClose }: { demo: Demo; onClose: () => void }): JSX
   )
 }
 
-function VisualFrame({ demo, onResize }: { demo: Demo; onResize?: () => void }): JSX.Element {
+function VisualFrame({
+  demo,
+  onResize,
+  onTried
+}: {
+  demo: Demo
+  onResize?: () => void
+  onTried: () => void
+}): JSX.Element {
   const ref = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(START_HEIGHT)
+  useActivity(ref, demo.id, onTried)
 
   useEffect(() => {
     const hear = (e: MessageEvent): void => {

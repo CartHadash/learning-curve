@@ -3,7 +3,7 @@ name: How things work
 when: anything the other skills don't cover, such as a process, a cause and its effect, a comparison, a timeline, economics or how a language works.
 ---
 
-Find the one thing the learner could change, or the one moment they could predict, that makes the idea click. A drawing they only look at is worth little. If nothing in the idea can change, let them put it in order, sort it, or find the part that does the job.
+Find the one thing the learner could change, or the one moment they could predict, that makes the idea click. A drawing they only look at is worth little. If nothing in the idea can change, let them put it in order, sort it, or find the part that does the job. When the idea is the process itself, seen as it happens, such as a message crossing a network or a cell dividing, make it a watch that plays its stages in turn.
 
 ## Choosing a pattern
 
@@ -119,7 +119,7 @@ visual({
       const { q, price } = s.now
       const moved = s.shift !== 0
       const dots = 'stroke="var(--muted)" stroke-dasharray="3 4"'
-      el.innerHTML = `<svg viewBox="0 0 360 264" width="100%" style="max-width: 460px" role="img"
+      el.innerHTML = `<svg viewBox="0 0 360 264" width="100%" role="img"
         aria-label="${asking ? 'Demand has moved; supply has not.' : `Supply and demand meet at price ${price}, quantity ${q}.`}">
         <path d="M${X(0)} 22 V${Y(0)} H${X(64)}" fill="none" stroke="var(--line-strong)"/>
         ${words(X(0) - 6, 14, 'Price')}${words(X(64), 256, 'Quantity', 'text-anchor="end"')}

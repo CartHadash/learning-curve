@@ -1,6 +1,14 @@
 import { lazy, Suspense, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LANGUAGES, isRunnable, type CodeRun, type CodeTest } from '../../../core/code/languages'
+import {
+  LANGUAGES,
+  isRunnable,
+  languageOf,
+  type CodeRun,
+  type CodeTest
+} from '../../../core/code/languages'
+import { KitProgress } from './KitProgress'
+import { useKitStatus } from './useKitStatus'
 import './code.css'
 
 const CodeEditor = lazy(() => import('./CodeEditor'))
@@ -44,6 +52,8 @@ export function CodeAnswer({
 
   // Git answers are terminal commands: never run, so no Run control (the tutor reads them).
   const runnable = isRunnable(language)
+  const kit = runnable ? languageOf(language).kit : null
+  const kitStatus = useKitStatus(kit)
 
   async function runIt(withTests = false): Promise<void> {
     if (!runnable || running || disabled || !code.trim()) return
@@ -63,7 +73,8 @@ export function CodeAnswer({
           output: r.output,
           ok: r.ok,
           timedOut: r.timedOut,
-          ...(r.tests ? { tests: r.tests } : {})
+          ...(r.tests ? { tests: r.tests } : {}),
+          ...(r.missing ? { missing: true } : {})
         }
       })
     } catch (e) {
@@ -130,6 +141,11 @@ export function CodeAnswer({
           disabled={disabled}
         />
       </Suspense>
+      {kitStatus?.state === 'installing' && (
+        <p className="code-kit muted" role="status">
+          <KitProgress status={kitStatus} language={languageOf(language).label} />
+        </p>
+      )}
       {error && <div className="error-text">{error}</div>}
       {runnable && run && (
         <div className="code-output" data-ok={String(run.result.ok)} data-old={old || undefined}>
@@ -148,6 +164,15 @@ export function CodeAnswer({
             <pre>{run.result.output.replace(/\n+$/, '') || t('lesson.code.nothing_printed')}</pre>
           )}
           {run.result.tests && <TestList tests={run.result.tests} />}
+          {run.result.missing && kit === 'xcode' && !old && (
+            <button
+              type="button"
+              className="btn code-run code-kit-install"
+              onClick={() => void window.lc.invoke('code:install', { kit: 'xcode' })}
+            >
+              {t('lesson.code.install_apple')}
+            </button>
+          )}
         </div>
       )}
     </div>

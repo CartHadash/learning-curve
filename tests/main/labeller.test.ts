@@ -30,7 +30,8 @@ describe('PaidLabeller', () => {
       topics
     )
     expect(labeller.name).toBe('paid')
-    expect(got).toEqual(
+    expect(got.by).toBe('paid')
+    expect(got.labels).toEqual(
       new Map([
         ['a', 'SL1.3'],
         ['b', 'SL2.1']
@@ -52,8 +53,8 @@ describe('PaidLabeller', () => {
     const backend = new Fake(['q0 = SL1.3', 'q40 = SL2.1'])
     const got = await new PaidLabeller({ backend }).label(items, topics)
     expect(backend.calls).toHaveLength(2)
-    expect(got.get('q0')).toBe('SL1.3')
-    expect(got.get('q40')).toBe('SL2.1')
+    expect(got.labels.get('q0')).toBe('SL1.3')
+    expect(got.labels.get('q40')).toBe('SL2.1')
   })
 
   it('stops before the next batch when aborted', async () => {

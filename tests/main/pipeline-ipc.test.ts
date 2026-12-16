@@ -1,15 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const handlers = vi.hoisted(() => new Map<string, (e: unknown, p: unknown) => unknown>())
+const picked = vi.hoisted(() => ({ paths: [] as string[] }))
 vi.mock('electron', () => ({
   ipcMain: {
     handle: (channel: string, fn: (e: unknown, p: unknown) => unknown) => handlers.set(channel, fn)
+  },
+  dialog: {
+    showOpenDialog: async () => ({ canceled: !picked.paths.length, filePaths: picked.paths })
   }
 }))
+
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { registerPipelineHandlers } from '../../src/main/pipeline/pipeline-ipc'
 import { openDatabase, type Db } from '../../src/main/db/connection'
 import { migrate } from '../../src/main/db/migrations'
+import { dbSettings } from '../../src/main/language/language-start'
 import { FileJobsRepo } from '../../src/main/db/file-jobs-repo'
 import { LibraryRepo } from '../../src/main/db/library-repo'
 import { PapersRepo } from '../../src/main/db/papers-repo'
@@ -25,6 +34,7 @@ const pipeline = {
   approve: vi.fn(),
   retry: vi.fn()
 }
+const history = { run: vi.fn((text: string) => ({ matched: text.length, uses: 0, unmatched: [] })) }
 
 beforeEach(() => {
   handlers.clear()
@@ -38,11 +48,23 @@ beforeEach(() => {
     jobs,
     library,
     subjectName: (id) => (id === 'made-up' ? 'Made-up subject' : null),
-    questionsIn: () => 0
+    questionsIn: () => 0,
+    sectionsIn: () => 0,
+    history,
+    settings: dbSettings(db)
   })
+  picked.paths = []
 })
 
 describe('pipeline IPC', () => {
+  it('the vision model for slides is on by default, and he can turn it off and on', async () => {
+    expect(await call('pipeline:vision')).toBe(true)
+    expect(await call('pipeline:set-vision', { on: false })).toBe(false)
+    expect(await call('pipeline:vision')).toBe(false)
+    expect(await call('pipeline:set-vision', { on: true })).toBe(true)
+    await expect(call('pipeline:set-vision', { on: 'yes' })).rejects.toThrow()
+  })
+
   it('adds up to 100 paths and rejects more, or bad ones', async () => {
     await call('pipeline:add', { paths: ['/made/a.pdf', '/made/b.pdf'] })
     expect(pipeline.add).toHaveBeenCalledWith(['/made/a.pdf', '/made/b.pdf'])
@@ -132,5 +154,15 @@ describe('PapersRepo.unseenQuestions', () => {
       }
     ])
     expect(papers.unseenQuestions('Made-up subject').map((x) => x.number)).toEqual(['1', '2'])
+  })
+
+  it('imports the history file he picks, and nothing when he cancels', async () => {
+    expect(await call('pipeline:import-history')).toBeNull()
+    expect(history.run).not.toHaveBeenCalled()
+    const dir = mkdtempSync(join(tmpdir(), 'lc-history-'))
+    picked.paths = [join(dir, 'made-up history.csv')]
+    writeFileSync(picked.paths[0], 'pack_file,pack_page\nMade-up pack,1\n')
+    expect(await call('pipeline:import-history')).toMatchObject({ uses: 0, unmatched: [] })
+    expect(history.run).toHaveBeenCalledWith('pack_file,pack_page\nMade-up pack,1\n')
   })
 })

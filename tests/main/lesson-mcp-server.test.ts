@@ -50,13 +50,16 @@ describe('lesson MCP server', () => {
       await connect(server)
     ).callTool({
       name: 'ask_question',
-      arguments: { question: 'Why?' }
+      arguments: { words: 'Here is the next one.', question: 'Why?' }
     })
     expect(r.content).toEqual([
       { type: 'image', data: 'AAAA', mimeType: 'image/png' },
       { type: 'text', text: 'ok' }
     ])
-    expect(onToolCall).toHaveBeenCalledWith('ask_question', { question: 'Why?' })
+    expect(onToolCall).toHaveBeenCalledWith('ask_question', {
+      words: 'Here is the next one.',
+      question: 'Why?'
+    })
   })
 
   it('refuses arguments its schema rejects', async () => {
@@ -143,7 +146,7 @@ describe('lesson MCP server', () => {
     const b = await connect(server)
     for (const c of [a, b]) {
       expect((await c.listTools()).tools).toHaveLength(1)
-      await c.callTool({ name: 'ask_question', arguments: { question: 'Why?' } })
+      await c.callTool({ name: 'ask_question', arguments: { words: 'W', question: 'Why?' } })
     }
     expect(onToolCall).toHaveBeenCalledTimes(2)
     await server.close()

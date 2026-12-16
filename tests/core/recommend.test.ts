@@ -151,8 +151,8 @@ describe('recommend in Russian', () => {
       }),
       ru
     )
-    expect(r.plan[0].why).toBe('Разрыв на экзамене: тему вы понимаете, но в работах набираете 58%')
-    expect(r.plan[1].why).toBe('Слабая тема: 42% и снижается, отмечена как слабая в ваших заметках')
+    expect(r.plan[0].why).toBe('Разрыв на экзамене: тему Вы понимаете, но в работах набираете 58%')
+    expect(r.plan[1].why).toBe('Слабая тема: 42% и снижается, отмечена как слабая в Ваших заметках')
     expect(r.plan[1].action).toEqual({ type: 'practice', goal: 'Потренироваться: Производные' })
     expect(r.plan[2].why).toBe('Продолжайте: Guitar')
   })

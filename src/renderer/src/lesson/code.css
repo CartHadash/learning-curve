@@ -189,3 +189,12 @@
   margin-top: 6px;
   opacity: 0.85;
 }
+
+/* A language's tools on their way (code languages design 2026-12-15): one quiet line. */
+.code-kit {
+  margin: 0;
+  font-size: 13px;
+}
+.code-kit-install {
+  margin-top: 8px;
+}

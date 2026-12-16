@@ -3,7 +3,8 @@
  * front and he touched something in the last three minutes, a beat goes to the app every fifteen
  * seconds. The app keeps the count; this keeps the last answer for whoever draws the clock.
  */
-import { useEffect, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useSyncExternalStore } from 'react'
+import { FirstRunContext } from '../first-run/FirstRunContext'
 import { BEAT_SECONDS, STUDYING_MS, type SittingView } from '../../../core/study/sitting'
 
 export interface ClockState {
@@ -87,12 +88,15 @@ export function useStudyScreen(sessionId?: string): void {
       if (lesson === sessionId) lesson = undefined
     }
   }, [sessionId])
+  // With study time switched off (Settings › General) the screen sends no beats at all.
+  const { time } = useContext(FirstRunContext)
   useEffect(() => {
+    if (!time) return
     if (screens++ === 0) start()
     return () => {
       if (--screens === 0) stop()
     }
-  }, [])
+  }, [time])
 }
 
 const subscribe = (w: () => void): (() => void) => {

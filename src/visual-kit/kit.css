@@ -194,8 +194,7 @@ output,
   align-items: center;
   gap: 8px;
 }
-.lc-bar > .lc-quiet,
-.lc-controls > .lc-quiet {
+.lc-bar > .lc-quiet {
   margin-left: auto;
 }
 .lc-where {
@@ -249,17 +248,70 @@ output,
 }
 
 /* ---------- Controls ---------- */
+/* The dock: every control in one quiet tray under the picture, the numbers they give at its
+   foot. Controls the page names a group for sit together under that name. */
+.lc-dock {
+  display: grid;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+}
 .lc-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px 24px;
+}
+/* Reset, when the visual has no steps, waits at the top right of the tray. */
+.lc-controls:has(> .lc-quiet) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.lc-group {
+  display: grid;
+  grid-column: 1;
+  gap: 8px;
+  min-width: 0;
+}
+/* Even rows: core.js sets --cols (and --cols-narrow, at most two) from how many controls share the group (four make two by two). */
+.lc-group-body {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  align-items: end;
+  gap: 12px 24px;
+}
+@container (max-width: 520px) {
+  .lc-group-body {
+    grid-template-columns: repeat(var(--cols-narrow, 2), minmax(0, 1fr));
+  }
+}
+@container (max-width: 340px) {
+  .lc-group-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A long row of choices needs the width; a switch sits on the line its neighbours' tracks are on. */
+.lc-group-body > .lc-wide {
+  grid-column: 1 / -1;
+}
+.lc-group-body > .lc-switch {
+  min-height: 30px;
+}
+.lc-controls > .lc-quiet {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: start;
+  margin: -6px -8px 0 0;
 }
 /* The name and value over the track, so several sliders line up whatever their names. Two and
    Reset fit on one row of a lesson. */
 .lc-slider {
   display: grid;
-  flex: 0 1 236px;
+  /* A track longer than this is no easier to set, and keeps its handle still when the frame
+     narrows (the handle glides, so a shrinking track would leave it sticking out a moment). */
+  max-width: 320px;
   grid-template-columns: 1fr auto;
   align-items: end;
   gap: 4px 12px;
@@ -678,6 +730,41 @@ output,
   display: block;
   max-width: 100%;
 }
+/* A drawing is the centre of the visual: in the middle, and as wide as it reads well. */
+.lc-own {
+  width: 100%;
+}
+.lc-own > svg {
+  max-width: min(100%, 560px);
+  max-height: 400px;
+  margin-inline: auto;
+}
+.lc-nodes > svg {
+  margin-inline: auto;
+}
+/* A plane or a scene: words keep a rim of the page's own colour, so a line under them can't cut
+   through a letter; a point that can be dragged says so to the pointer. */
+.lc-plot text {
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  font-variant-numeric: tabular-nums;
+}
+.lc-plot .lc-tick {
+  stroke-width: 3px;
+}
+.lc-plot svg {
+  user-select: none;
+}
+.lc-plot .lc-grab {
+  cursor: grab;
+  touch-action: none;
+}
+.lc-plot[data-dragging],
+.lc-plot[data-dragging] .lc-grab {
+  cursor: grabbing;
+}
 .lc-text {
   max-width: 62ch;
 }
@@ -686,6 +773,8 @@ output,
   flex-wrap: wrap;
   gap: 6px 28px;
   margin: 0;
+}
+.lc-controls:not([hidden]) + .lc-readout {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
@@ -698,6 +787,184 @@ output,
 }
 .lc-readout dd {
   margin: 0;
+}
+
+/* ---------- Watch: it plays by itself ---------- */
+.lc[data-kind='watch'] {
+  gap: 12px;
+}
+/* The scene's line sits under the picture like a subtitle, kept to two lines' room so the
+   picture doesn't jump when it changes. */
+.lc[data-kind='watch'] .lc-say {
+  min-height: 3em;
+  margin-inline: auto;
+  text-align: center;
+  text-wrap: balance;
+}
+.lc[data-kind='watch'] .lc-readout {
+  justify-content: center;
+}
+.lc-player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lc-toggle {
+  min-width: 84px;
+}
+/* One thin piece per scene, filling with ink as it plays. */
+.lc-progress {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.lc-seg {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+.lc-seg > i {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left center;
+  scale: var(--p, 0) 1;
+}
+
+/* ---------- Over the whole window ---------- */
+/* DemoCard opens the page with ?full: the frame is the window, so the drawing may take its
+   height, and on a wide one the controls stand in a column beside it. */
+:root[data-frame='full'] .lc {
+  min-height: 100vh;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 20px 24px;
+}
+:root[data-frame='full'] .lc-stage {
+  justify-items: center;
+}
+:root[data-frame='full'] .lc-own > svg {
+  width: 100%;
+  max-width: 100% !important;
+  height: auto;
+  max-height: calc(100vh - 240px) !important;
+}
+/* A hands-on picture on a narrow window: the room between the step line and the controls is
+   its own, and it sits in the middle of it. */
+:root[data-frame='full'] .lc[data-kind='hands-on'] > .lc-stage {
+  flex: 1 0 auto;
+  align-content: center;
+}
+:root[data-frame='full'] .lc[data-kind='watch'] {
+  justify-content: center;
+}
+:root[data-frame='full'] .lc[data-kind='watch'] .lc-own > svg {
+  max-height: calc(100vh - 180px);
+}
+:root[data-frame='full'] .lc[data-kind='watch'] .lc-player {
+  width: min(100%, 720px);
+  margin-inline: auto;
+}
+@media (min-width: 860px) {
+  :root[data-frame='full'] .lc[data-kind='hands-on'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 26vw, 340px);
+    grid-template-rows: repeat(5, auto) 1fr;
+    align-content: start;
+    gap: 0 40px;
+  }
+  :root[data-frame='full'] .lc[data-kind='hands-on'] > * {
+    grid-column: 2;
+    margin-bottom: 16px;
+  }
+  :root[data-frame='full'] .lc[data-kind='hands-on'] > .lc-stage {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    align-self: center;
+    margin: 0;
+  }
+  :root[data-frame='full'] .lc[data-kind='hands-on'] .lc-own > svg {
+    max-height: calc(100vh - 48px) !important;
+  }
+  /* The column is narrow: two side by side at most, choices on a row of their own, and Reset
+     under the controls instead of beside them. */
+  :root[data-frame='full'] .lc-group-body {
+    grid-template-columns: repeat(var(--cols-narrow, 2), minmax(0, 1fr));
+  }
+  :root[data-frame='full'] .lc-group-body > .lc-choice {
+    grid-column: 1 / -1;
+  }
+  :root[data-frame='full'] .lc-controls:has(> .lc-quiet) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root[data-frame='full'] .lc-controls > .lc-quiet {
+    grid-row: auto;
+    grid-column: 1;
+    justify-self: end;
+    margin: -8px -8px 0 0;
+  }
+}
+
+/* A still, with nothing to move, step through or answer, stands alone in the middle of the
+   window rather than beside an empty column. */
+:root[data-frame='full'] .lc[data-still][data-kind] {
+  display: flex;
+}
+:root[data-frame='full'] .lc[data-still][data-kind] > .lc-stage {
+  flex: 1 0 auto;
+  align-self: stretch;
+  align-content: center;
+  margin: 0;
+}
+:root[data-frame='full'] .lc[data-still] .lc-own > svg {
+  max-height: calc(100vh - 48px) !important;
+}
+
+/* Pictures side by side are wide already: they take the whole width and the height left
+   above the controls, each as large as its cell allows, the same size as its neighbour. */
+:root[data-frame='full'] .lc[data-kind='hands-on']:has(> .lc-side) {
+  display: flex;
+  height: 100vh;
+}
+:root[data-frame='full'] .lc[data-kind='hands-on']:has(> .lc-side) > * {
+  margin-bottom: 0;
+}
+:root[data-frame='full'] .lc[data-kind='hands-on'] > .lc-side {
+  flex: 1 1 0;
+  align-self: stretch;
+  margin: 0;
+  min-height: 240px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  justify-items: stretch;
+}
+:root[data-frame='full'] .lc-side > .lc-part {
+  min-height: 0;
+}
+:root[data-frame='full'] .lc-side .lc-own > svg {
+  height: 100%;
+  max-height: none !important;
+}
+/* Under them, the tray as it is in the lesson, centred: Reset back at its top right. */
+:root[data-frame='full'] .lc:has(> .lc-side) > .lc-dock {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+:root[data-frame='full'] .lc:has(> .lc-side) .lc-group-body {
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+}
+:root[data-frame='full'] .lc:has(> .lc-side) .lc-controls:has(> .lc-quiet) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+:root[data-frame='full'] .lc:has(> .lc-side) .lc-controls > .lc-quiet {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: auto;
+  margin: -6px -8px 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

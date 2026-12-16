@@ -18,22 +18,43 @@ const teaching: ToolContext = {
   planIds: ['n1']
 }
 const ask = (args: Record<string, unknown>): ReturnType<typeof validateToolCall> =>
-  validateToolCall('ask_check', { prompt: 'Write it.', ...args }, teaching)
+  validateToolCall(
+    'ask_check',
+    { words: 'Here is the next one.', prompt: 'Write it.', ...args },
+    teaching
+  )
 
 describe('languages', () => {
-  it('knows Python, SQL and Git', () => {
-    expect(LANGUAGES.map((l) => l.id)).toEqual(['python', 'sql', 'git'])
+  it('knows Python, SQL, Git and the compiled and scripted languages', () => {
+    expect(LANGUAGES.map((l) => l.id)).toEqual([
+      'python',
+      'sql',
+      'git',
+      'c',
+      'cpp',
+      'csharp',
+      'java',
+      'javascript',
+      'typescript',
+      'rust'
+    ])
     expect(isLanguage('git')).toBe(true)
     expect(isLanguage('python')).toBe(true)
     expect(isLanguage('cobol')).toBe(false)
   })
 
   it('names every language in the tutor-facing wording', () => {
-    expect(languageNames()).toBe('python, sql or git')
-    expect(askCheckShape.code.unwrap().shape.language.description).toBe('python, sql or git.')
+    expect(languageNames()).toBe(
+      'python, sql, git, c, cpp, csharp, java, javascript, typescript or rust'
+    )
+    expect(askCheckShape.code.unwrap().shape.language.description).toBe(
+      'python, sql, git, c, cpp, csharp, java, javascript, typescript or rust.'
+    )
     expect(ask({ kind: 'code' })).toMatchObject({
       ok: false,
-      error: expect.stringContaining('python, sql or git')
+      error: expect.stringContaining(
+        'python, sql, git, c, cpp, csharp, java, javascript, typescript or rust'
+      )
     })
   })
 })
@@ -158,8 +179,9 @@ describe('code checks with tests', () => {
 })
 
 describe('Git answers', () => {
-  it('Git is never run: only Python and SQL are runnable', () => {
+  it('Git is never run; every other language is', () => {
     expect(isRunnable('python')).toBe(true)
+    expect(isRunnable('rust')).toBe(true)
     expect(isRunnable('sql')).toBe(true)
     expect(isRunnable('git')).toBe(false)
     expect(isRunnable('cobol')).toBe(false)

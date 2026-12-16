@@ -14,6 +14,8 @@ export interface FirstRunValue {
   /** The start screen's Continue line and week mark: on until switched off in Settings. */
   resume: boolean
   corner: boolean
+  /** Study time: the sand clock, the sitting screen and the week's minutes (on until switched off). */
+  time: boolean
   setTab(tab: ExtraSwitch, on: boolean): Promise<void>
   startTour(): void
 }
@@ -24,6 +26,7 @@ export const FirstRunContext = createContext<FirstRunValue>({
   boundaries: false,
   resume: true,
   corner: true,
+  time: true,
   setTab: async () => undefined,
   startTour: () => undefined
 })

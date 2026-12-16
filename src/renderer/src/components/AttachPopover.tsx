@@ -19,10 +19,10 @@ const ago = (ms: number, t: TFunction): string => {
 }
 
 /**
- * The paperclip's menu on home (final-version design §5.4): his newest Inbox PDFs first (from
- * Telegram, the last two weeks), then "Choose a file from your Mac…" (PDFs, code or text). In a
- * lesson the end offers two: Photos (images for the open check, or else for his next message) and
- * Files.
+ * The paperclip's menu on home (final-version design §5.4): his newest Inbox PDFs and photos first
+ * (from Telegram, the last two weeks), which become the lesson's files (a photo's text is read on
+ * this Mac), then "Choose a file from your Mac…". In a lesson the end offers two: Photos (images
+ * for the open check, or else for his next message) and Files.
  */
 export function AttachPopover(props: {
   /** The paperclip the menu grows out of. */
@@ -33,7 +33,7 @@ export function AttachPopover(props: {
   onClose: () => void
   /**
    * In a lesson: photos answer the open check (null while none is open). Left out on home, where
-   * lesson files can only be PDFs.
+   * inbox photos become lesson files like PDFs.
    */
   photos?: { onPick: (uploads: string[]) => void } | null
 }): JSX.Element {
@@ -58,14 +58,21 @@ export function AttachPopover(props: {
             .filter((i) => i.kind === kind && i.status !== 'dismissed' && i.createdAt >= since)
             .sort((a, b) => b.createdAt - a.createdAt)
             .slice(0, SHOWN)
-        setItems(recent('pdf'))
+        // On home a photo item is a lesson file too, newest first among the PDFs.
+        setItems(
+          inLesson
+            ? recent('pdf')
+            : [...recent('pdf'), ...recent('photos')]
+                .sort((a, b) => b.createdAt - a.createdAt)
+                .slice(0, SHOWN)
+        )
         setPhotoItems(recent('photos'))
       })
       .catch(() => undefined)
     return () => {
       live = false
     }
-  }, [open])
+  }, [open, inLesson])
 
   const menuItems = (): HTMLElement[] =>
     Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
@@ -169,7 +176,11 @@ export function AttachPopover(props: {
                 role="menuitem"
                 onClick={() => pickItem(i)}
               >
-                <span className="menu-option-name">{fileName(i.files[0]?.path ?? 'PDF')}</span>
+                <span className="menu-option-name">
+                  {i.kind === 'photos'
+                    ? `${t('app.attach.photos', { count: i.files.length })}${i.note ? ` · ${i.note}` : ''}`
+                    : fileName(i.files[0]?.path ?? 'PDF')}
+                </span>
                 <span className="menu-option-note">
                   {i.folder === 'telegram' ? 'Telegram' : t('app.attach.inbox')} ·{' '}
                   {ago(i.createdAt, t)}

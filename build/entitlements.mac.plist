@@ -6,7 +6,10 @@
     <true/>
     <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
     <true/>
-    <!-- Ad-hoc signed (no Apple developer account): Electron's frameworks need this to load. -->
+    <!-- Kept: the app is signed ad-hoc or with a self-made certificate, so it has no Team ID, and
+         library validation would refuse to load Electron's own bundled frameworks (Electron
+         Framework and its helpers), which have none either. The Swift helpers and Codex are
+         separate programs and do not need it. Drop it once the app has a Developer ID. -->
     <key>com.apple.security.cs.disable-library-validation</key>
     <true/>
     <!-- Photos of his work. -->

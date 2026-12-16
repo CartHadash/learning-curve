@@ -110,7 +110,7 @@ describe('the data group in Russian: library', () => {
     repo.setFolders(['/lib'])
     const service = new LibraryService(repo, { start: () => undefined } as never)
     setMainI18n(makeI18n('ru'))
-    expect(() => service.addFolder('/lib/maths')).toThrow('Эта папка уже входит в вашу библиотеку.')
+    expect(() => service.addFolder('/lib/maths')).toThrow('Эта папка уже входит в Вашу библиотеку.')
   })
 })
 
@@ -120,10 +120,10 @@ describe('the data group in Russian: code', () => {
     setMainI18n(makeI18n('ru'))
     expect(() => handlers.get('code:run')!(null, null)).toThrow('Нечего запускать.')
     const r = await new CodeRunner({ python: () => '/usr/bin/python3' }).run({
-      language: 'rust',
-      code: 'fn main() {}'
+      language: 'kotlin',
+      code: 'fun main() {}'
     })
-    expect(r.output).toBe('Learning Curve пока не умеет запускать rust.')
+    expect(r.output).toBe('Learning Curve пока не умеет запускать kotlin.')
   })
 
   const real = existsSync('/usr/bin/python3') ? it : it.skip
@@ -143,7 +143,7 @@ describe('the data group in Russian: code', () => {
       tests: [{ name: 't', code: 'assert True' }]
     })
     expect(r.tests).toEqual([
-      { name: 't', ok: false, message: 'Не запущен: ваш код сначала остановился с ошибкой.' }
+      { name: 't', ok: false, message: 'Не запущен: Ваш код сначала остановился с ошибкой.' }
     ])
   })
 })

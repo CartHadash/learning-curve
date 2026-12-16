@@ -33,7 +33,7 @@ const request = (kind: JobKind): TurnRequest => ({
 const SPEAKING: JobKind[] = ['lesson', 'side', 'demo', 'graph', 'paper-mark', 'compact', 'sheet']
 /** Jobs that rework his existing ideas: Russian around them, but no idea is translated. */
 const KEEPING: JobKind[] = ['tidy', 'name']
-const ENGLISH_ONLY: JobKind[] = ['paper-write', 'paper-import', 'file-label']
+const ENGLISH_ONLY: JobKind[] = ['paper-write', 'paper-import', 'file-label', 'file-read']
 
 describe('inLanguage', () => {
   it('in English every request goes through untouched', async () => {

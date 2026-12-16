@@ -41,16 +41,14 @@
     "status_failed": "not finished",
     "past_title": "Example papers",
     "open_tracker": "Open tracker",
-    "add_past": "Add papers or question banks",
+    "add_past": "Add papers, notes or slides",
     "tracker_in": "The tracker file lives in {{folder}}.",
     "tracker_default": "The tracker file lives in your first library folder.",
     "choose_folder": "Choose another folder",
     "col_done": "Done",
     "reading": "Reading…",
-    "read_failed": "Could not be read",
+    "old_failed": "An older version could not read this one. Remove it, then add the file again",
     "waiting": "Waiting to be read",
-    "reading_part": "Reading part {{part}} of {{of}}",
-    "read_again": "Read again",
     "remove": "Remove",
     "remove_sure": "Remove it and its questions?",
     "keep": "Keep",
@@ -64,8 +62,6 @@
   },
   "new_paper": {
     "title": "A new paper",
-    "topics": "Topics",
-    "topics_placeholder": "Any, or a few: Vectors, Integration by parts",
     "questions": "Questions",
     "mix": {
       "new": "New questions only",
@@ -75,7 +71,37 @@
     "describe": "Describe the paper",
     "describe_placeholder": "Like a real Paper 1, a little harder on vectors, finishing with a long show-that question",
     "write": "Write the paper",
-    "more": "More options"
+    "more": "More options",
+    "scope_label": "What it covers",
+    "scope": {
+      "full": "Full mock",
+      "weak": "Weak spots",
+      "topic": "One topic"
+    },
+    "scope_note": {
+      "full": "The whole paper, as it will be on the day.",
+      "weak": "The topics where your marks are lowest.",
+      "topic": "Only the topic you pick."
+    },
+    "suggested": "Suggested",
+    "why": {
+      "test_today": "{{title}} is today, so a full mock under time shows where you stand.",
+      "test_one": "{{title}} is in {{count}} day, so a full mock under time shows where you stand.",
+      "test_other": "{{title}} is in {{count}} days, so a full mock under time shows where you stand.",
+      "finals_one": "Your exams start in {{count}} day, so a full mock under time is the best practice now.",
+      "finals_other": "Your exams start in {{count}} days, so a full mock under time is the best practice now.",
+      "weak": "You lose the most marks on {{list}}.",
+      "one": "{{topic}} is where your marks are lowest.",
+      "one_mistakes": "The same mistakes keep coming back in {{topic}}.",
+      "fading_one": "{{count}} idea is fading, and a full mock brings it back up.",
+      "fading_other": "{{count}} ideas are fading, and a full mock brings them back up.",
+      "fresh": "No weak spot stands out yet, so a full mock gives you a fresh picture."
+    },
+    "covers": "It covers {{list}}.",
+    "no_weak": "Your marks show no weak spots yet. Choose a full mock or one topic.",
+    "topic": "Topic",
+    "topic_choose": "Choose a topic",
+    "topic_placeholder": "For example, Vectors"
   },
   "sit_past": {
     "title": "Sit {{session}} {{paper}}",
@@ -107,8 +133,6 @@
     "topics": "Topics: {{list}}",
     "includes_past": "includes {{n}} of your past questions",
     "sit_here": "Sit it here",
-    "print": "Print it",
-    "add_written": "Add my written answers",
     "markscheme": "Markscheme",
     "attempts": "Your attempts",
     "not_handed_in": "not handed in yet",
@@ -121,7 +145,14 @@
     "question": "Question {{position}}",
     "show_picture": "Show as picture",
     "show_text": "Show as text",
-    "picture_alt": "Question {{position}} as printed, page {{page}}"
+    "picture_alt": "Question {{position}} as printed, page {{page}}",
+    "way_screen": "On screen",
+    "way_screen_note": "Answer here against the clock. Each question is marked when you move on from it.",
+    "way_paper": "On paper",
+    "way_paper_note": "Print it with its own mark scheme and write by hand, then add photos of your answers or type the marks you gave yourself.",
+    "sit_on_paper": "Print and sit it",
+    "being_read": "being read",
+    "reading_to_check": "reading to check"
   },
   "attempt": {
     "photos_label": "Photos for question {{position}}",
@@ -134,14 +165,21 @@
     "previous": "Previous question",
     "next": "Next question",
     "hand_in": "Hand it in",
-    "print_intro": "Photograph your written answers question by question, then say how long you took.",
+    "print_intro": "For each question, add photos of your written answer, or type the marks you gave it with the mark scheme. Then say how long you took.",
     "minutes_taken": "Minutes you took",
     "confirm_unanswered_one": "Hand it in with question {{list}} unanswered?",
     "confirm_unanswered_other": "Hand it in with questions {{list}} unanswered?",
     "confirm_hand_in": "Hand the paper in for marking?",
     "hand_in_anyway": "Hand it in anyway",
     "keep_going": "Keep going",
-    "list_and": "{{rest}} and {{last}}"
+    "list_and": "{{rest}} and {{last}}",
+    "print_paper": "Print the paper again",
+    "print_scheme": "Print the mark scheme",
+    "own_marks": "Or your own marks",
+    "own_mark_label": "Your marks for {{part}}",
+    "of_marks": "of {{count}}",
+    "given": "{{got}} of {{count}}",
+    "marking_now": "Being marked. You can go on with the next question."
   },
   "marking": {
     "loading": "Opening the marking…",
@@ -243,6 +281,8 @@
   "jobs": {
     "reading": "Reading the file",
     "kind": "Working out what this file is",
+    "pictures_start": "Reading the slides",
+    "pictures": "Reading the slides, {{done}} of {{total}}",
     "splitting_start": "Splitting into questions",
     "splitting": "Splitting into questions, page {{done}} of {{total}}",
     "sorting_one": "Sorting {{count}} question by topic",
@@ -255,6 +295,8 @@
     "questions_one": "{{count}} question",
     "questions_other": "{{count}} questions",
     "paired": ", paired with its markscheme",
+    "by_apple": "Topics by Apple's model on this Mac.",
+    "by_paid": "Topics by your AI model.",
     "unlabelled_one": "{{count}} has no topic yet.",
     "unlabelled_other": "{{count}} have no topic yet.",
     "unsplit_one": "{{count}} page could not be split.",
@@ -263,6 +305,16 @@
     "hide_pages": "Hide pages",
     "pages_list": "Pages {{list}}",
     "kept": "Kept in your library.",
+    "sections_split": "Splitting into sections",
+    "sections_sorting_one": "Sorting {{count}} section by topic",
+    "sections_sorting_other": "Sorting {{count}} sections by topic",
+    "sections_found_one": "{{count}} section found.",
+    "sections_found_other": "{{count}} sections found.",
+    "sections_one": "{{count}} section, ready for your lessons.",
+    "sections_other": "{{count}} sections, ready for your lessons.",
+    "sections_unlabelled_one": "{{count}} has no topic yet.",
+    "sections_unlabelled_other": "{{count}} have no topic yet.",
+    "sections_no_subject": "Choose its subject to sort them by topic.",
     "no_subject": "Choose its subject to go on.",
     "no_paper": "No paper with the same name was found for this markscheme.",
     "failed": "This file could not be prepared.",
@@ -275,5 +327,22 @@
       "scheme": "Markscheme",
       "other": "Other"
     }
+  },
+  "reading": {
+    "title": "Check how your answers were read",
+    "reading_now": "Your photos are being read. Nothing is marked yet: you check the reading first.",
+    "intro": "Nothing is marked yet. Put right anything that was read wrongly, then your answers go to be marked.",
+    "unsure_count_one": "One bit was hard to read and is flagged.",
+    "unsure_count_other": "{{count}} bits were hard to read and are flagged.",
+    "unsure_label": "Hard to read",
+    "unsure": "Not sure about “{{text}}”",
+    "photo_alt": "Your answer to question {{position}}, photo {{n}}",
+    "part": "Part ({{label}})",
+    "answer": "Your answer",
+    "blank": "Left blank",
+    "report": "Report a bad reading",
+    "reported": "Kept on this Mac to improve how your writing is read.",
+    "approve": "This is what I wrote",
+    "approve_note": "Marking starts after this, and the marks count only once you approve them too."
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "learning-curve",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Learning Curve: a personal learning app that teaches anything and tracks IB work.",
   "main": "./out/main/index.js",
   "author": "Learning Curve contributors",
@@ -23,16 +23,22 @@
     "check:visuals": "node scripts/visuals/check.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:native": "mkdir -p resources/bin && swiftc -O native/pdftext/main.swift -o resources/bin/lc-pdftext && swiftc -O -target arm64-apple-macos26.0 native/dictate/main.swift -o resources/bin/lc-dictate",
+    "build:native": "mkdir -p resources/bin && swiftc -O native/pdftext/main.swift -o resources/bin/lc-pdftext && swiftc -O -target arm64-apple-macos26.0 native/dictate/main.swift -o resources/bin/lc-dictate && swiftc -O -target arm64-apple-macos26.0 native/label/main.swift -o resources/bin/lc-label",
     "predev": "npm run build:native",
-    "pretest": "npm run build:native"
+    "pretest": "npm run build:native",
+    "hooks:install": "git config core.hooksPath scripts/hooks"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.326",
     "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-java": "^6.0.3",
+    "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/lang-rust": "^6.0.2",
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@cortex-js/compute-engine": "0.177.0",
@@ -48,7 +54,7 @@
     "@openai/codex-sdk": "0.174.0",
     "d3-force": "3.0.0",
     "i18next": "^27.2.10",
-    "katex": "0.16.47",
+    "katex": "0.19.1",
     "mathlive": "0.111.4",
     "mermaid": "11.17.2",
     "motion": "15.0.0",
@@ -57,12 +63,14 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
+    "typescript": "^5.9.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",
     "@electron-toolkit/eslint-config-ts": "^4.0.0",
     "@electron-toolkit/tsconfig": "^2.0.0",
+    "@electron/fuses": "1.8.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/d3-force": "3.0.10",
@@ -82,11 +90,13 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3",
     "vite": "^8.3.4",
     "vitest": "^4.1.12"
   },
   "productName": "Learning Curve",
   "license": "GPL-3.0-only",
-  "private": true
+  "private": true,
+  "overrides": {
+    "katex": "$katex"
+  }
 }

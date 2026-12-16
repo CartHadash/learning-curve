@@ -50,6 +50,10 @@ const mount = (connected = false): ReturnType<typeof vi.fn> => {
         return { notes: true, motion: true, topics: null, theme: 'system', look: FIRST_OPEN_CHOICE }
       case 'personas:list':
         return { defaultId: 'guided', entries: [] }
+      case 'pipeline:vision':
+        return true
+      case 'pipeline:set-vision':
+        return false
       default:
         return undefined
     }
@@ -167,6 +171,16 @@ describe('SettingsScreen', () => {
     const on = await screen.findByRole('switch', { name: 'Daily brief' })
     expect((on as HTMLInputElement).checked).toBe(false)
     expect(screen.getByRole('switch', { name: 'On this Mac' })).toBeTruthy()
+  })
+
+  it('Library folders has the switch for formulas and graphs on slides, on by default', async () => {
+    const invoke = mount()
+    show('folders')
+    const on = await screen.findByRole('switch', { name: 'Read formulas and graphs on slides' })
+    await waitFor(() => expect((on as HTMLInputElement).checked).toBe(true))
+    fireEvent.click(on)
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('pipeline:set-vision', { on: false }))
+    await waitFor(() => expect((on as HTMLInputElement).checked).toBe(false))
   })
 
   it('Guide comes last and opens on How it works', () => {

@@ -1,7 +1,7 @@
 import { parseUsageState, type UsageState } from '../../core/usage/usage'
 import type { CodeSpec } from '../../core/code/languages'
 import type { ErrorCode } from '../../core/engine/errors'
-import { isVisualSkillId } from '../../core/engine/visual-skill'
+import { isStoredVisualSkillId } from '../../core/engine/visual-skill'
 import { DEFAULT_LESSON_SIZE, isLessonSize, type LessonSize } from '../../core/lesson/lesson-size'
 import { randomUUID } from 'node:crypto'
 import { parseLessonOptions, type LessonOptions } from '../../core/lesson/lesson-options'
@@ -10,6 +10,7 @@ import { transaction, type Db } from './connection'
 import type { Problem } from '../../core/practice/types'
 import type {
   Answer,
+  StyleTip,
   LessonSource,
   PageRef,
   Check,
@@ -51,9 +52,12 @@ export type SessionPatch = Partial<
     | 'effort'
     | 'shortTitle'
     | 'persona'
+    | 'styleTip'
+    | 'codeLanguage'
     | 'notes'
     | 'notesSeq'
     | 'contextTokens'
+    | 'contextBase'
     | 'contextWindow'
   >
 >
@@ -107,14 +111,14 @@ export class SessionsRepo {
     effort = 'high',
     kind: Session['kind'] = 'lesson',
     targets: number[] = [],
-    opts: { review?: boolean; persona?: string } = {}
+    opts: { review?: boolean; persona?: string; ownStart?: boolean } = {}
   ): Session {
     const id = randomUUID()
     const t = now()
     this.db
       .prepare(
-        `INSERT INTO sessions (id, title, goal, phase, model, effort, kind, targets, review, persona, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO sessions (id, title, goal, phase, model, effort, kind, targets, review, persona, own_start, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       // Practice has no probe or plan: it runs in the teaching phase from the start.
       .run(
@@ -128,6 +132,7 @@ export class SessionsRepo {
         JSON.stringify(targets),
         opts.review ? 1 : 0,
         opts.persona ?? null,
+        opts.ownStart ? 1 : 0,
         t,
         t
       )
@@ -307,9 +312,12 @@ export class SessionsRepo {
       effort: 'effort',
       shortTitle: 'short_title',
       persona: 'persona',
+      styleTip: 'style_tip',
+      codeLanguage: 'code_language',
       notes: 'notes',
       notesSeq: 'notes_seq',
       contextTokens: 'context_tokens',
+      contextBase: 'context_base',
       contextWindow: 'context_window'
     }
     const sets: string[] = []
@@ -672,6 +680,27 @@ export class SessionsRepo {
       .run(p.status, p.html ?? null, p.error ?? null, id)
   }
 
+  /** What he did inside a visual, as kept for the tutor (core/engine/visual-activity.ts). */
+  getDemoAnswers(id: string): string | null {
+    const r = this.db.prepare('SELECT answers FROM demos WHERE id = ?').get(id) as Row | undefined
+    return r ? str(r.answers) : null
+  }
+
+  setDemoAnswers(id: string, json: string): void {
+    this.db.prepare('UPDATE demos SET answers = ? WHERE id = ?').run(json, id)
+  }
+
+  /** The lesson's visuals he did something in, with what is kept about it. */
+  listDemoAnswers(sessionId: string): Array<{ id: string; title: string; answers: string }> {
+    return (
+      this.db
+        .prepare(
+          'SELECT id, title, answers FROM demos WHERE session_id = ? AND answers IS NOT NULL ORDER BY created_at, rowid'
+        )
+        .all(sessionId) as Row[]
+    ).map((r) => ({ id: r.id as string, title: r.title as string, answers: r.answers as string }))
+  }
+
   /** Puts a planned visual under a message of the teacher's. */
   showDemo(id: string, seq: number): void {
     this.db.prepare('UPDATE demos SET shown_seq = ? WHERE id = ?').run(seq, id)
@@ -816,6 +845,8 @@ export interface TurnInput {
   startTeaching?: boolean
   /** Side exchanges folded into this turn's text; marked delivered once the turn succeeds. */
   sideIds?: string[]
+  /** What he did in visuals, folded into this turn's text: each line is kept as told once it succeeds. */
+  visualTold?: Array<{ id: string; line: string }>
   /** Practice: this turn answers his request for a hint (the only time give_hint is allowed). */
   hintAsked?: boolean
   /**
@@ -823,6 +854,13 @@ export interface TurnInput {
    * move of this turn puts it back among the steps to do instead of marking it done.
    */
   jump?: boolean
+  /** He pressed go on the sitting screen: this turn makes the plan (sittings, 2026-12-15). */
+  planNow?: boolean
+  /**
+   * A lesson turn's full header, which `text` starts with. The next turn of the same conversation
+   * leaves out the lines this one already gave (token fix 2026-12-15).
+   */
+  header?: string
 }
 
 /** Where a lesson stood just before a turn: everything after `seq` belongs to that turn. */
@@ -853,9 +891,13 @@ function toSession(r: Row): Session {
     review: r.review === 1,
     shortTitle: str(r.short_title),
     persona: str(r.persona),
+    ownStart: r.own_start === 1,
+    styleTip: parse<StyleTip>(r.style_tip),
+    codeLanguage: str(r.code_language),
     notes: str(r.notes),
     notesSeq: num(r.notes_seq) ?? null,
     contextTokens: num(r.context_tokens) ?? null,
+    contextBase: num(r.context_base) ?? null,
     contextWindow: num(r.context_window) ?? null,
     archivedAt: str(r.archived_at),
     createdAt: r.created_at as string,
@@ -920,10 +962,11 @@ function toDemo(r: Row): Demo {
   }
   const nodeId = str(r.node_id)
   if (nodeId) d.nodeId = nodeId
-  if (isVisualSkillId(r.skill)) d.skill = r.skill
+  if (isStoredVisualSkillId(r.skill)) d.skill = r.skill
   const facts = parseFacts(r.facts)
   if (facts) d.facts = facts
   const error = str(r.error)
   if (error) d.error = error
+  if (str(r.answers)) d.tried = true
   return d
 }

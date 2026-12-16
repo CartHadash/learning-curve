@@ -3,8 +3,8 @@
  * words that come back join what he already typed, and how sound is packed for the helper.
  */
 
-/** Where the dot lives: inside the message box, or travelling slowly around its edge. */
-export type DotPlace = 'inside' | 'orbit'
+/** Where the dot lives: inside the message box (the travelling "orbit" dot was dropped). */
+export type DotPlace = 'inside'
 /** The language he speaks in: the app's own, or one he picked. */
 export type DictationLanguage = 'app' | 'en' | 'ru'
 
@@ -15,7 +15,7 @@ export interface DictationPrefs {
 
 export const DEFAULT_PREFS: DictationPrefs = { place: 'inside', language: 'app' }
 
-export const DOT_PLACES: readonly DotPlace[] = ['inside', 'orbit']
+export const DOT_PLACES: readonly DotPlace[] = ['inside']
 export const DICTATION_LANGUAGES: readonly DictationLanguage[] = ['app', 'en', 'ru']
 
 export const isDotPlace = (v: unknown): v is DotPlace => DOT_PLACES.includes(v as DotPlace)

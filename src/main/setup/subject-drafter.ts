@@ -116,7 +116,7 @@ export class SubjectDrafter {
             const { areas } = saveTopicsSchema.parse(parsed.data)
             subjects.replaceDraftTopics(job.subjectId, areas)
             saved = true
-            return { text: 'Saved. The list is done.' }
+            return { text: 'Saved. The list is done.', endTurn: true }
           }
           const lib = this.deps.library
           if (!lib || fileId === null) return { text: 'There is no file to look in.' }

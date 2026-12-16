@@ -83,6 +83,13 @@ export function sittingLine(s: Pick<Sitting, 'minutes' | 'usedSeconds' | 'over'>
   return `Sitting: ${s.minutes} minutes set by the learner, about ${Math.round(s.usedSeconds / 60)} studied so far.`
 }
 
+/**
+ * What the tutor is asked while it probes, with study time on: a guess at the lesson's length, for
+ * the sitting screen. With study time off nothing asks, since nothing would show the guess.
+ */
+export const LESSON_LENGTH_LINE =
+  'Lesson length: when you call probe_done, add `minutes`, an honest rough guess at how long the whole lesson will take this learner (teaching and checks, not this probe). He sees it beside the time he sets for this sitting, so neither shrink nor pad it.'
+
 /** The sitting as the window sees it. */
 export interface SittingView {
   /** The time he usually sits, in minutes (Settings). */
@@ -94,4 +101,20 @@ export interface SittingView {
   studying: boolean
   /** Seconds studied in the lesson asked about, over all its sittings (when one was named). */
   lessonSeconds?: number
+}
+
+/**
+ * Whether the lesson fits the time he chose for this sitting (sittings, 2026-12-15), from the
+ * tutor's rough estimate at the end of the probe. It fits when it needs no more than the time
+ * left plus a quarter of the sitting; otherwise it pauses at the end of a step when the time is
+ * up. Null without an estimate.
+ */
+export function sittingFit(
+  needMinutes: number | undefined,
+  minutes: number,
+  usedSeconds = 0
+): { fits: boolean; need: number; left: number } | null {
+  if (!needMinutes || needMinutes <= 0) return null
+  const left = Math.max(0, minutes - Math.round(usedSeconds / 60))
+  return { fits: needMinutes <= left + minutes / 4, need: needMinutes, left }
 }

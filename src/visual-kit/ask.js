@@ -53,7 +53,10 @@
     question.id = LC.id()
     const answer = LC.el('div', 'lc-answer')
     const check = LC.button(LC.words.check, () => onCheck(), 'lc-strong')
-    const show = LC.button(LC.words.show_answer, () => finish(false))
+    const show = LC.button(LC.words.show_answer, () => {
+      if (LC.trail) LC.trail.ask(ui.question.lcText, null)
+      finish(false)
+    })
     const again = LC.button(LC.words.again, () => {
       done.delete(current.q)
       clear()
@@ -118,11 +121,22 @@
     ui.answer.append(input)
   }
 
+  /** His answer as he gave it, in words, for the tutor's summary. */
+  const givenAs = (q, mine) => {
+    if (q.pick.choice) return String(q.pick.choice[mine])
+    if (Array.isArray(mine)) {
+      const cells = mine.slice(0, 8).map((c) => '(' + c.join(', ') + ')')
+      return cells.join(' ') + (mine.length > 8 ? ' and ' + (mine.length - 8) + ' more' : '')
+    }
+    return String(mine)
+  }
+
   const onCheck = () => {
     const { q, answer } = current
     const mine = grid ? grid.picked() : given
     if (mine === null || (grid && !mine.length && answer.length)) return say(LC.words.pick_first)
     const r = LC.askResult(answer, mine, q.pick.within)
+    if (LC.trail) LC.trail.ask(ui.question.lcText, givenAs(q, mine), r.right)
     if (r.right) return finish(true)
     if (!grid) return say(LC.words.not_quite, 'wrong')
     grid.markWrong(r.wrong)

@@ -281,7 +281,7 @@ export function Tour({
     row === 'mode'
       ? `${t('app.home.modes.teach')} / ${t('app.home.modes.practice')}`
       : row === 'style'
-        ? t('app.options.persona')
+        ? `${t('app.options.voice')} / ${t('app.options.shape')}`
         : t(`app.options.${row}`)
 
   return (

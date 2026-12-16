@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   loadUpload,
+  PHOTO_BUDGET,
   saveUpload,
   setUploadsFrozen,
   type UploadDeps
@@ -64,6 +65,15 @@ describe('saveUpload', () => {
     calls = []
     await saveUpload('wide.png', new Uint8Array(1000), deps(6000))
     expect(calls.some((c) => c.includes('-Z'))).toBe(true)
+  })
+
+  it('saves a photo still too heavy after shrinking as a JPEG, so ten fit in one message', async () => {
+    const { path } = await saveUpload('scan.png', new Uint8Array(2 * 1024 * 1024), deps(1800))
+    expect(path).toBe(join(dir, '2026-11', 'photo1.jpg'))
+    expect(readFileSync(path, 'utf8')).toBe('converted')
+    expect(existsSync(join(dir, '2026-11', 'photo1.png'))).toBe(false)
+    expect(calls.at(-1)).toEqual(expect.arrayContaining(['format', 'jpeg', 'formatOptions', '80']))
+    expect(PHOTO_BUDGET * 10 * (4 / 3)).toBeLessThan(32 * 1024 * 1024)
   })
 
   it('refuses other kinds of file, and anything over 25 MB, in plain words', async () => {

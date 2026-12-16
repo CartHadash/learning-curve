@@ -82,8 +82,8 @@ describe('the guide (guide and flashcards, Task 7)', () => {
   })
 
   it('addresses the reader with a capitalised Вы, never a lower-case one', () => {
-    const guide = [...flatRu].filter(([k]) => k.startsWith('guide.'))
-    for (const [k, v] of guide)
+    // The whole Russian interface, not only the guide.
+    for (const [k, v] of flatRu)
       expect(v as string, k).not.toMatch(
         /(^|[^А-Яа-яЁё])(вы|вас|вам|вами|ваш[а-яё]*)(?![А-Яа-яЁё])/u
       )

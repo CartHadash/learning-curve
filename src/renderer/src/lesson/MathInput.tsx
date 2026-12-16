@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { fitKeyboard } from './mathKeyboard'
 
 /**
  * A maths answer box: MathLive's editor, where he types maths the way it looks (fractions, powers,
@@ -11,14 +12,8 @@ type MathField = HTMLElement & {
   value: string
   insert: (latex: string, options?: { insertionMode?: string; selectionMode?: string }) => boolean
   executeCommand: (command: string) => boolean
+  menuItems?: readonly unknown[]
 }
-
-/** The structures behind the buttons under the box; #? is a slot he fills in. */
-const SHAPES = {
-  matrix: '\\begin{pmatrix}#?&#?\\\\#?&#?\\end{pmatrix}',
-  column: '\\begin{pmatrix}#?\\\\#?\\\\#?\\end{pmatrix}',
-  arrow: '\\vec{#?}'
-} as const
 
 /**
  * Shift+Enter starts a new line. Inside a matrix or an earlier line block it adds a row there;
@@ -55,7 +50,8 @@ export function MathInput({
   /** How MathLive is loaded (tests pass their own). */
   load?: () => Promise<void>
 }): JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const language = i18n.language === 'ru' ? 'ru' : 'en'
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const ref = useRef<MathField>(null)
   const changed = useRef(onChange)
@@ -73,6 +69,18 @@ export function MathInput({
       live = false
     }
   }, [load])
+
+  // No menu of its own (it held nothing he needs); the matrix and vectors are keys on the keyboard.
+  useEffect(() => {
+    const field = ref.current
+    if (state !== 'ready' || !field) return
+    try {
+      field.menuItems = []
+    } catch {
+      // Not mounted (a test's plain element): there is no menu to empty.
+    }
+    fitKeyboard(t)
+  }, [state, t, language])
 
   useEffect(() => {
     const field = ref.current
@@ -112,39 +120,13 @@ export function MathInput({
       />
     )
   if (state === 'loading') return <div className="math-answer math-answer-loading" aria-hidden />
-  const add = (shape: keyof typeof SHAPES): void => {
-    const field = ref.current
-    if (!field) return
-    field.focus()
-    field.insert(SHAPES[shape], { selectionMode: 'placeholder' })
-    changed.current(field.value ?? '')
-  }
   return (
-    <div className="math-box">
-      <math-field
-        ref={ref}
-        class="math-answer"
-        aria-label={t('lesson.answer_input.your_answer')}
-        math-virtual-keyboard-policy="manual"
-        read-only={disabled ? '' : undefined}
-      />
-      {!disabled && (
-        <div className="math-shapes">
-          {(Object.keys(SHAPES) as (keyof typeof SHAPES)[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              className="math-shape"
-              // Keep the caret in the box: a press must not take focus away first.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => add(k)}
-            >
-              {t(`lesson.answer_input.shape_${k}`)}
-            </button>
-          ))}
-          <span className="math-shape-hint">{t('lesson.answer_input.new_line_hint')}</span>
-        </div>
-      )}
-    </div>
+    <math-field
+      ref={ref}
+      class="math-answer"
+      aria-label={t('lesson.answer_input.your_answer')}
+      math-virtual-keyboard-policy="manual"
+      read-only={disabled ? '' : undefined}
+    />
   )
 }

@@ -12,7 +12,7 @@ import { SettingRow, Switch } from './SettingRow'
 export function ExtrasSetting(): JSX.Element {
   const { t } = useTranslation()
   const first = useContext(FirstRunContext)
-  const row = (tab: ExtraSwitch): JSX.Element => (
+  const row = (tab: Exclude<ExtraSwitch, 'time'>): JSX.Element => (
     <SettingRow
       key={tab}
       title={t(`settings.${tab}_tab`)}

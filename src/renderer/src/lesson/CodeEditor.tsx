@@ -21,17 +21,12 @@ import {
   indentUnit,
   syntaxHighlighting
 } from '@codemirror/language'
-import { python } from '@codemirror/lang-python'
-import { SQLite, sql } from '@codemirror/lang-sql'
-import { shell } from './shellMode'
 import { tags as t } from '@lezer/highlight'
+import { isLanguage } from '../../../core/code/languages'
+import { MODES } from './codeModes'
 
-/** Each registered language's editor mode (core/code/languages.ts lists the languages). */
-const MODES: Record<string, () => Extension> = {
-  python: () => python(),
-  sql: () => sql({ dialect: SQLite, upperCaseKeywords: true }),
-  git: () => shell()
-}
+/** The editor mode for a language id (Python for one the registry doesn't know). */
+const modeOf = (language: string): Extension => MODES[isLanguage(language) ? language : 'python']()
 
 /** Colours from the app's own tokens, so light and dark both follow the theme. */
 const colours = HighlightStyle.define([
@@ -49,7 +44,10 @@ const colours = HighlightStyle.define([
     fontWeight: '600'
   },
   { tag: [t.definition(t.variableName), t.className], color: 'var(--text)', fontWeight: '600' },
-  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--text-2)' }
+  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--text-2)' },
+  { tag: [t.typeName, t.standard(t.typeName)], color: 'var(--text)', fontWeight: '600' },
+  // C's #include and #define, Rust's attributes, Java's annotations.
+  { tag: [t.processingInstruction, t.meta, t.macroName], color: 'var(--muted)' }
 ])
 
 const look = EditorView.theme({
@@ -126,7 +124,7 @@ export default function CodeEditor({
             ...defaultKeymap,
             ...historyKeymap
           ]),
-          mode.current.of((MODES[language] ?? MODES.python)()),
+          mode.current.of(modeOf(language)),
           editable.current.of(EditorView.editable.of(!disabled)),
           labelled.current.of(
             EditorView.contentAttributes.of({ 'aria-label': label, role: 'textbox' })
@@ -148,7 +146,7 @@ export default function CodeEditor({
 
   useEffect(() => {
     view.current?.dispatch({
-      effects: mode.current.reconfigure((MODES[language] ?? MODES.python)())
+      effects: mode.current.reconfigure(modeOf(language))
     })
   }, [language])
   useEffect(() => {

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 /**
- * Adding example papers: one button that picks PDFs (papers, question banks and their
- * markschemes, several at once) and hands them to the file pipeline, which guesses the rest.
+ * Adding files: one button that picks papers, question banks and their markschemes, notes,
+ * slides and photos (several at once) and hands them to the file pipeline, which guesses the rest.
  */
 export function AddPastPaper({
   onAdded,
@@ -49,7 +49,7 @@ export function AddPastPaper({
       <button
         className="btn"
         disabled={busy}
-        onClick={() => void window.lc.invoke('files:pick-pdfs', undefined).then(add)}
+        onClick={() => void window.lc.invoke('pipeline:pick', undefined).then(add)}
       >
         {t('papers.screen.add_past')}
       </button>

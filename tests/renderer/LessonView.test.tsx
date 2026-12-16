@@ -4,6 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { LessonView } from '../../src/renderer/src/lesson/LessonView'
 import type { Check, Message, MessageRole, PlanNode, Session } from '../../src/core/types'
 import type { SessionView } from '../../src/shared/ipc'
+import {
+  FirstRunContext,
+  type FirstRunValue
+} from '../../src/renderer/src/first-run/FirstRunContext'
 
 afterEach(cleanup)
 
@@ -660,5 +664,45 @@ describe('marking a reply as wrong (mistake log 2026-12-14)', () => {
           .getAttribute('aria-pressed')
       ).toBe('true')
     )
+  })
+})
+
+describe('study time switched off (Settings › General)', () => {
+  const noTime: FirstRunValue = {
+    deadlines: true,
+    papers: true,
+    boundaries: false,
+    resume: true,
+    corner: true,
+    time: false,
+    setTab: async () => undefined,
+    startTour: () => undefined
+  }
+  const paused = (): SessionView =>
+    view({
+      session: session({ phase: 'planning', plan: null, currentNodeId: null }),
+      messages: base.slice(0, 3),
+      checks: [check(2, undefined, true)]
+    })
+  const plans = (): number =>
+    (window.lc.invoke as Mock).mock.calls.filter(([c]) => c === 'turn:plan').length
+
+  it('with study time on, a lesson after the probe waits on the sitting screen', async () => {
+    current = paused()
+    render(<LessonView sessionId="s1" />)
+    expect(await screen.findByText('Time for this sitting')).toBeTruthy()
+    expect(plans()).toBe(0)
+  })
+
+  it('with study time off, a lesson waiting after the probe goes straight on to its plan', async () => {
+    current = paused()
+    render(
+      <FirstRunContext.Provider value={noTime}>
+        <LessonView sessionId="s1" />
+      </FirstRunContext.Provider>
+    )
+    expect(await screen.findByRole('button', { name: 'Make the plan' })).toBeTruthy()
+    expect(screen.queryByText('Time for this sitting')).toBeNull()
+    expect(plans()).toBe(1)
   })
 })

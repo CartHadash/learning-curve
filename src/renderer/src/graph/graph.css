@@ -789,7 +789,7 @@
   color: var(--muted);
 }
 
-/* Never narrower than its longest placeholder («Поиск по вашим идеям», 141 px in the 13 px face,
+/* Never narrower than its longest placeholder («Поиск по Вашим идеям», 141 px in the 13 px face,
    plus padding and border), so it's never cut off: when the row can't hold that, the header takes
    a second row instead. It grows into what is left (up to 280). */
 .graph-page .graph-search {

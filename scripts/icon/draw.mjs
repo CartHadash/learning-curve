@@ -36,34 +36,30 @@ const FULL = { width: 94, dot: 58, edge: 24, lit: 12, shade: 14 }
 const HEAVY = { width: 126, dot: 78, edge: 30, lit: 18, shade: 20 }
 
 /** The glass bead: a lit sphere with a glint, a pale rim and a shadow on the ground. */
-function bead({ cx, cy }, r, ids) {
+function bead({ cx, cy }, r) {
   const [gx, gy] = [cx - r * 0.3, cy - r * 0.38]
   return `<ellipse cx="${cx + 4}" cy="${(cy + r * 0.92).toFixed(1)}" rx="${(r * 0.8).toFixed(1)}" ry="${(r * 0.2).toFixed(1)}" fill="#0b0a2a" opacity="0.3"/>
-  <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${ids}bead)"/>
+  <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#bead)"/>
   <ellipse cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" rx="${(r * 0.3).toFixed(1)}" ry="${(r * 0.19).toFixed(1)}" fill="#fff" opacity="0.9" transform="rotate(-32 ${gx.toFixed(1)} ${gy.toFixed(1)})"/>
   <circle cx="${cx}" cy="${cy}" r="${r - 3}" fill="none" stroke="#fff" stroke-opacity="0.4" stroke-width="5"/>`
 }
 
-/**
- * The glass l and its bead, without the icon's body: also what the opening screen shows. `ids`
- * goes in front of the names of the gradients and the shadow, so a page can hold it safely.
- */
-export function glassGlyph({ heavy, ids = '' }) {
+/** The glass l and its bead, without the icon's body. */
+export function glassGlyph({ heavy }) {
   const g = heavy ? HEAVY : FULL
-  return `<g filter="url(#${ids}lift)">
-    <path d="${letter()}" fill="none" stroke="url(#${ids}glass)" stroke-width="${g.width}" stroke-linecap="round" stroke-linejoin="round"/>
+  return `<g filter="url(#lift)">
+    <path d="${letter()}" fill="none" stroke="url(#glass)" stroke-width="${g.width}" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="${letter(TOP + 14, 8)}" fill="none" stroke="#7d68e6" stroke-opacity="0.45" stroke-width="${g.shade}" stroke-linecap="round" transform="translate(${g.edge} ${g.edge})"/>
     <path d="${letter(TOP + 20, 18)}" fill="none" stroke="#fff" stroke-width="${g.lit}" stroke-linecap="round" transform="translate(${-g.edge} ${-g.edge})"/>
   </g>
-  ${bead(DOT, g.dot, ids)}`
+  ${bead(DOT, g.dot)}`
 }
 
 /** The gradients and the shadow that `glassGlyph` draws with. */
-export const glassDefs = (
-  ids = ''
-) => `<linearGradient id="${ids}glass" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="${GLASS[0]}"/><stop offset="1" stop-color="${GLASS[1]}"/></linearGradient>
-  <radialGradient id="${ids}bead" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ece4ff"/><stop offset="0.45" stop-color="${VIOLET}"/><stop offset="1" stop-color="#6f4ddb"/></radialGradient>
-  <filter id="${ids}lift" x="-30%" y="-20%" width="170%" height="150%"><feDropShadow dx="8" dy="18" stdDeviation="16" flood-color="#0b0a2a" flood-opacity="0.45"/></filter>`
+export const glassDefs =
+  () => `<linearGradient id="glass" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="${GLASS[0]}"/><stop offset="1" stop-color="${GLASS[1]}"/></linearGradient>
+  <radialGradient id="bead" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ece4ff"/><stop offset="0.45" stop-color="${VIOLET}"/><stop offset="1" stop-color="#6f4ddb"/></radialGradient>
+  <filter id="lift" x="-30%" y="-20%" width="170%" height="150%"><feDropShadow dx="8" dy="18" stdDeviation="16" flood-color="#0b0a2a" flood-opacity="0.45"/></filter>`
 
 /**
  * The app icon as SVG: the macOS icon body (824 px, corner 186, on 1024) with the glass l. The
@@ -122,26 +118,27 @@ export const APP_MARK = {
 }
 
 /**
- * The opening screen's logo (src/renderer/index.html holds a copy between its `opening-logo`
- * markers; a test fails when the two differ): the glass l for the icon's ground, and under it
- * the flat mark it turns into on its way to the sidebar. Both share the mark's viewBox, so the
- * letter lands exactly on the sidebar's own.
+ * The opening's mark (src/renderer/index.html holds a copy between its `opening-logo` markers; a
+ * test fails when the two differ): the sidebar's flat mark, drawn large at the big icon's weight.
+ * Its line counts as one long (pathLength), so the opening can write it with a dash, and it shares
+ * the mark's viewBox, so it lands exactly on the sidebar's own: on the way there the line and the
+ * dot ease to the sidebar's heavier weight (`openingWeights`; index.html's styles say the same).
  */
 export function openingLogo() {
   const m = markShape()
   return `<!-- prettier-ignore -->
-      <svg class="opening-logo" viewBox="${m.viewBox}" aria-hidden="true">
-        <defs>
-          ${glassDefs('opening-').split('\n').join('\n        ')}
-        </defs>
-        <g class="opening-flat">
-          <path d="${m.path}" fill="none" stroke="currentColor" stroke-width="${m.width}" stroke-linecap="round" stroke-linejoin="round" />
-          <circle cx="${m.dot.cx}" cy="${m.dot.cy}" r="${m.dot.r}" fill="${VIOLET}" />
-        </g>
-        <g class="opening-glass">
-          ${glassGlyph({ heavy: true, ids: 'opening-' }).split('\n').join('\n        ')}
-        </g>
+      <svg class="opening-mark" viewBox="${m.viewBox}" aria-hidden="true">
+        <path d="${m.path}" pathLength="1" fill="none" stroke="currentColor" stroke-width="${FULL.width}" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${m.dot.cx}" cy="${m.dot.cy}" r="${FULL.dot}" fill="var(--mark-dot)"/>
       </svg>`
+}
+
+/** The opening mark's weight as it is drawn, and as it lands on the sidebar's mark. */
+export function openingWeights() {
+  return {
+    drawn: { width: FULL.width, dot: FULL.dot },
+    landed: { width: HEAVY.width, dot: HEAVY.dot }
+  }
 }
 
 /** `html` with the opening screen's logo written between its `opening-logo` markers. */

@@ -1004,6 +1004,37 @@ label.option:hover {
   color: var(--text-2);
 }
 
+.plan-ready .plan-ready-tip {
+  color: var(--text);
+}
+
+/* The pause before the plan (sittings, 2026-12-15): the glass beside the time for this sitting. */
+.sitting-pause {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 18px 22px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+}
+
+.sitting-pause-body {
+  display: grid;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sitting-pause-body .btn {
+  justify-self: end;
+}
+
+.sitting-pause-fit {
+  margin: 0;
+  color: var(--text-2);
+}
+
 /* ---------- Diagrams ---------- */
 
 .diagram {
@@ -1183,6 +1214,12 @@ label.option:hover {
   border: 1px solid var(--line);
   border-radius: var(--radius-option);
   background: var(--diagram-fill);
+}
+
+/* A quiet line once he has tried something: the tutor hears of it, and none of it is graded. */
+.demo-note {
+  margin: -4px 0 0;
+  font-size: calc(12px * var(--ls, 1));
 }
 
 .demo-error {
@@ -1410,47 +1447,19 @@ label.option:hover {
   opacity: 0.7;
 }
 
-/* Under the maths box: matrix, column vector and vector arrow, and the Shift+Enter hint. */
-.math-box {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.math-shapes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.math-shape {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-2);
-  font-size: calc(12.5px * var(--ls, 1));
-  cursor: pointer;
-  transition:
-    border-color var(--dur-1) var(--ease),
-    color var(--dur-1) var(--ease);
-}
-
-.math-shape:hover {
-  border-color: var(--line-strong);
-  color: var(--text);
-}
-
-.math-shape-hint {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: calc(12px * var(--ls, 1));
-}
-
-/* The editor's menu toggle is not needed for typed answers. */
+/* The editor has no menu: the matrix and the vectors are keys on its on-screen keyboard. */
 .math-answer::part(menu-toggle) {
   display: none;
+}
+
+.math-answer::part(virtual-keyboard-toggle) {
+  color: var(--muted);
+  border-radius: var(--radius-option);
+}
+
+.math-answer::part(virtual-keyboard-toggle):hover {
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 /* Photos of his working, on a check. */
@@ -1477,10 +1486,19 @@ label.option:hover {
   cursor: default;
 }
 
+.photo-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: calc(12px * var(--ls, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+/* Up to ten photos: even squares that wrap into tidy rows. */
 .photo-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1488,12 +1506,14 @@ label.option:hover {
 
 .photo-thumb {
   position: relative;
+  max-width: 132px;
 }
 
 .photo-thumb img {
   display: block;
-  width: 120px;
-  height: 120px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   border: 1px solid var(--line);
   border-radius: var(--radius-option);
   object-fit: cover;
@@ -2836,4 +2856,35 @@ html .reply-flag.icon-button {
 }
 .reply-flag-note {
   display: flex;
+}
+
+/* Code blocks in lesson text, coloured like the editor (lesson/codeColours.ts, 2026-12-15). */
+.md pre .tok-keyword {
+  color: var(--accent);
+  font-weight: 600;
+}
+.md pre .tok-string,
+.md pre .tok-string2 {
+  color: var(--success);
+}
+.md pre .tok-number,
+.md pre .tok-bool,
+.md pre .tok-atom {
+  color: var(--danger);
+}
+.md pre .tok-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+.md pre .tok-meta {
+  color: var(--muted);
+}
+.md pre .tok-typeName,
+.md pre .tok-className,
+.md pre .tok-definition {
+  font-weight: 600;
+}
+.md pre .tok-operator,
+.md pre .tok-punctuation {
+  color: var(--text-2);
 }

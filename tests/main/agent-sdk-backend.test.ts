@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AgentSdkBackend } from '../../src/main/engine/agent-sdk-backend'
+import { AgentSdkBackend, TURN_OVER } from '../../src/main/engine/agent-sdk-backend'
 import type { TurnRequest } from '../../src/main/engine/model-backend'
 import type { Job } from '../../src/core/processes/claude-processes'
 
@@ -160,6 +160,8 @@ describe('AgentSdkBackend: usage and context', () => {
     await expect(backend.runTurn(req())).resolves.toEqual({
       sessionId: 'sdk1',
       contextTokens: 1160,
+      // A new conversation: what its first call read (instructions, tools, first message).
+      baseTokens: 1110,
       contextWindow: 200000,
       usage: { input: 20, cacheRead: 1100, cacheWrite: 0, output: 40 }
     })
@@ -168,6 +170,67 @@ describe('AgentSdkBackend: usage and context', () => {
       window: 'five_hour',
       percent: 30
     })
+  })
+})
+
+describe('AgentSdkBackend: output tokens', () => {
+  it("takes each reply's output count from its final message_delta", async () => {
+    const registry = { spawn: vi.fn(() => child), stopped: vi.fn(() => false) }
+    const usage = {
+      input_tokens: 2,
+      output_tokens: 3,
+      cache_read_input_tokens: 15000,
+      cache_creation_input_tokens: 800
+    }
+    const query = fakeQuery(async function* () {
+      yield { type: 'stream_event', event: { type: 'message_start', message: { id: 'm1' } } }
+      yield { type: 'assistant', message: { id: 'm1', content: [], usage } }
+      yield {
+        type: 'stream_event',
+        event: { type: 'message_delta', delta: {}, usage: { output_tokens: 4200 } }
+      }
+      yield { type: 'result', subtype: 'success', is_error: false, session_id: 's1' }
+    })
+    const backend = new AgentSdkBackend({ cwd: '/tmp', appVersion: '0', registry, query })
+    const r = await backend.runTurn(req())
+    expect(r.usage).toEqual({ input: 2, cacheRead: 15000, cacheWrite: 800, output: 4200 })
+  })
+})
+
+describe('AgentSdkBackend: the words of a check as they stream in (token fix round 2)', () => {
+  it('passes on the words of a check while its input streams, and nothing of other tools', async () => {
+    const registry = { spawn: vi.fn(() => child), stopped: vi.fn(() => false) }
+    const block = (index: number, name: string): unknown => ({
+      type: 'stream_event',
+      event: { type: 'content_block_start', index, content_block: { type: 'tool_use', name } }
+    })
+    const piece = (index: number, partial_json: string): unknown => ({
+      type: 'stream_event',
+      event: {
+        type: 'content_block_delta',
+        index,
+        delta: { type: 'input_json_delta', partial_json }
+      }
+    })
+    const query = fakeQuery(async function* () {
+      yield { type: 'stream_event', event: { type: 'message_start', message: { id: 'm1' } } }
+      yield block(0, 'mcp__lc__set_current_node')
+      yield piece(0, '{"id":"n2","words":"no"}')
+      yield block(1, 'mcp__lc__ask_check')
+      yield piece(1, '{"words":"Right: ')
+      yield piece(1, 'the slope')
+      yield piece(1, ' is 4.","kind":"math"')
+      yield piece(1, ',"prompt":"x?"}')
+      yield { type: 'result', subtype: 'success', is_error: false, session_id: 's1' }
+    })
+    const onWords = vi.fn()
+    const backend = new AgentSdkBackend({ cwd: '/tmp', appVersion: '0', registry, query })
+    await backend.runTurn(req({ onWords }))
+    expect(onWords.mock.calls).toEqual([
+      ['Right: '],
+      ['Right: the slope'],
+      ['Right: the slope is 4.']
+    ])
   })
 })
 
@@ -226,5 +289,90 @@ describe('AgentSdkBackend: the key typed into Settings', () => {
       if (before === undefined) delete process.env.ANTHROPIC_API_KEY
       else process.env.ANTHROPIC_API_KEY = before
     }
+  })
+})
+
+describe('AgentSdkBackend: ending the turn after a learner-facing tool (token fix)', () => {
+  type Hook = (input: unknown, id: string, o: { signal: AbortSignal }) => Promise<unknown>
+  type Opts = {
+    hooks?: { PostToolUse?: { hooks: Hook[] }[] }
+    mcpServers?: Record<
+      string,
+      { instance: { _registeredTools: Record<string, { handler: (a: unknown) => unknown }> } }
+    >
+  }
+  /**
+   * A stand-in for Claude Code: calls one lesson tool the way the CLI would, runs the PostToolUse
+   * hooks on it, and goes on to a second model call only when no hook stopped the run.
+   */
+  const cli = (toolName: string, args: unknown, seen: { calls: number; stop?: unknown }): never =>
+    vi.fn((q: { options: Opts }) =>
+      (async function* () {
+        seen.calls++
+        const server = q.options.mcpServers!.lc.instance
+        await server._registeredTools[toolName].handler(args)
+        const signal = new AbortController().signal
+        for (const m of q.options.hooks?.PostToolUse ?? [])
+          for (const h of m.hooks) {
+            const out = (await h({ hook_event_name: 'PostToolUse' }, 'tu1', { signal })) as {
+              continue?: boolean
+            }
+            if (out.continue === false) seen.stop = out
+          }
+        if (!seen.stop) seen.calls++
+        yield { type: 'result', subtype: 'success', is_error: false, session_id: 'sdk9' }
+      })()
+    ) as never
+
+  const lessonReq = (result: { text: string; endTurn?: boolean; isError?: boolean }): TurnRequest =>
+    req({ toolless: false, onToolCall: async () => result })
+  const check = { kind: 'choice', prompt: 'Q?', options: ['a', 'b'], correctIndex: 0 }
+
+  it('stops right after a tool that ends the turn: one model call, and a normal success', async () => {
+    const seen = { calls: 0 } as { calls: number; stop?: unknown }
+    const backend = new AgentSdkBackend({
+      cwd: '/tmp',
+      appVersion: '0',
+      query: cli('ask_check', check, seen)
+    })
+    const r = await backend.runTurn(lessonReq({ text: 'Check shown.', endTurn: true }))
+    expect(r.sessionId).toBe('sdk9')
+    expect(seen.calls).toBe(1)
+    expect(seen.stop).toEqual({ continue: false, stopReason: TURN_OVER })
+  })
+
+  it('lets the tutor go on after an ordinary tool, or after a refused one', async () => {
+    for (const result of [
+      { text: 'Plan saved.' },
+      { text: 'A check is still waiting.', isError: true, endTurn: true }
+    ]) {
+      const seen = { calls: 0 } as { calls: number; stop?: unknown }
+      const backend = new AgentSdkBackend({
+        cwd: '/tmp',
+        appVersion: '0',
+        query: cli('ask_check', check, seen)
+      })
+      await backend.runTurn(lessonReq(result))
+      expect(seen.stop).toBeUndefined()
+      expect(seen.calls).toBe(2)
+    }
+  })
+
+  it('the stop note is short and neutral, so the next turn reads nothing like a fault', () => {
+    expect(TURN_OVER.length).toBeLessThan(80)
+    expect(TURN_OVER).not.toMatch(/error|fail|interrupt|abort/i)
+  })
+
+  it('a toolless run gets no tools server and no hooks', async () => {
+    const seen: Opts[] = []
+    const q = vi.fn((a: { options: Opts }) => {
+      seen.push(a.options)
+      return (async function* () {
+        yield { type: 'result', subtype: 'success', is_error: false, session_id: 's' }
+      })()
+    }) as never
+    await new AgentSdkBackend({ cwd: '/tmp', appVersion: '0', query: q }).runTurn(req())
+    expect(seen[0].mcpServers).toBeUndefined()
+    expect(seen[0].hooks).toBeUndefined()
   })
 })

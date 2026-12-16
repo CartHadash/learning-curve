@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import {
   CHANNELS,
   DICTATION_EVENT,
+  KIT_EVENT,
   SIGN_IN_EVENT,
   TURN_UPDATE_EVENT,
   type LcApi
@@ -18,7 +19,12 @@ const api: LcApi = {
     return ipcRenderer.invoke(channel, payload)
   },
   on(event, cb) {
-    if (event !== TURN_UPDATE_EVENT && event !== SIGN_IN_EVENT && event !== DICTATION_EVENT)
+    if (
+      event !== TURN_UPDATE_EVENT &&
+      event !== SIGN_IN_EVENT &&
+      event !== DICTATION_EVENT &&
+      event !== KIT_EVENT
+    )
       throw new Error(`Unknown event: ${event}`)
     const handler = (_e: Electron.IpcRendererEvent, u: unknown): void =>
       (cb as (u: unknown) => void)(u)

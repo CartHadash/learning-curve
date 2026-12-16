@@ -141,7 +141,7 @@ describe('home lines and the graph header (flashcards, Task 6)', () => {
     expect(flip).not.toMatch(/nowrap/)
     expect(flip).toMatch(/min-width:\s*min-content/)
     expect(flip).toMatch(/max-width:\s*max-content/)
-    // The search never gets narrower than its longest placeholder: «Поиск по вашим идеям» is
+    // The search never gets narrower than its longest placeholder: «Поиск по Вашим идеям» is
     // 141 px in IBM Plex Sans at 13 px, plus 20 px of padding and 2 px of border.
     const search = rule('.graph-page .graph-search {')
     const floor = Number(/min-width:\s*(\d+)px/.exec(search)?.[1])

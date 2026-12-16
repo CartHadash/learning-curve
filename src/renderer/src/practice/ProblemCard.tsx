@@ -37,9 +37,12 @@ export function ProblemCard({
   onAnswer,
   onHint,
   onSkip,
-  hints = true
+  hints = true,
+  codeLanguage
 }: {
   problem: ProblemView
+  /** The language the session works in: code boxes open in it unless the problem names its own. */
+  codeLanguage?: string | null
   disabled: boolean
   /** May resolve false when sending failed: the card unlocks so he can send it again. */
   onAnswer: (a: Answer) => unknown
@@ -53,7 +56,7 @@ export function ProblemCard({
   const [choice, setChoice] = useState<number | null>(null)
   const [text, setText] = useState(p.kind === 'code' ? (p.code?.starter ?? '') : '')
   // Code problems: the language he writes in, and what his last Run printed.
-  const [language, setLanguage] = useState(p.code?.language ?? 'python')
+  const [language, setLanguage] = useState(p.code?.language ?? codeLanguage ?? 'python')
   const [lastRun, setLastRun] = useState<LastRun | null>(null)
   // Explain problems can carry code too (as in check cards).
   // The editor opens only when the problem asks for code: tools appear because the tutor asked.

@@ -123,7 +123,8 @@ const toolPiece = (piece: { id?: string; name?: string; args: string }, index = 
   ]
 })
 const askCheck = (id = 'c1'): Chunk[] => [
-  toolPiece({ id, name: 'ask_check', args: '{"kind":"expl' }),
+  toolPiece({ id, name: 'ask_check', args: '{"words":"Here is the ne' }),
+  toolPiece({ args: 'xt one.","kind":"expl' }),
   toolPiece({ args: 'ain","prompt":' }),
   toolPiece({ args: '"Why?"}' })
 ]
@@ -151,7 +152,8 @@ describe('OpenAiCompatibleBackend', () => {
       sessionId: 'conv-1',
       models: ['big-2026'],
       usage: { input: 60, cacheRead: 40, cacheWrite: 0, output: 7 },
-      contextTokens: 107
+      contextTokens: 107,
+      baseTokens: 100
     })
   })
 
@@ -199,7 +201,11 @@ describe('OpenAiCompatibleBackend', () => {
     const pieces: string[] = []
     const onToolCall = vi.fn(async () => ({ text: 'He answered 4.' }))
     const r = await backend(fn).run(endpoint, req({ onText: (d) => pieces.push(d), onToolCall }))
-    expect(onToolCall).toHaveBeenCalledWith('ask_check', { kind: 'explain', prompt: 'Why?' })
+    expect(onToolCall).toHaveBeenCalledWith('ask_check', {
+      words: 'Here is the next one.',
+      kind: 'explain',
+      prompt: 'Why?'
+    })
     expect(fn).toHaveBeenCalledTimes(2)
     const msgs = bodies[1].messages
     expect(msgs.at(-2)).toEqual({
@@ -209,7 +215,10 @@ describe('OpenAiCompatibleBackend', () => {
         {
           id: 'c1',
           type: 'function',
-          function: { name: 'ask_check', arguments: '{"kind":"explain","prompt":"Why?"}' }
+          function: {
+            name: 'ask_check',
+            arguments: '{"words":"Here is the next one.","kind":"explain","prompt":"Why?"}'
+          }
         }
       ]
     })
@@ -217,6 +226,30 @@ describe('OpenAiCompatibleBackend', () => {
     expect(pieces.join('')).toBe('First.\n\nSecond.')
     expect(r.usage).toEqual({ input: 30, cacheRead: 0, cacheWrite: 0, output: 5 })
     expect(r.contextTokens).toBe(23)
+  })
+
+  it('ends the turn after a tool that asks for it, keeping a well-formed conversation', async () => {
+    const { fn, bodies } = fakeFetch(
+      ok([text('First.'), ...askCheck(), usage(10, 2)]),
+      ok([text('Next turn.'), usage(30, 3)])
+    )
+    const onToolCall = vi.fn(async () => ({ text: 'Check shown.', endTurn: true }))
+    const b = backend(fn)
+    const r = await b.run(endpoint, req({ onToolCall }))
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(r.usage).toEqual({ input: 10, cacheRead: 0, cacheWrite: 0, output: 2 })
+    // The next turn continues after the tool's answer: every call has its result.
+    await b.run(endpoint, req({ resumeId: r.sessionId, text: 'My answer' }))
+    const msgs = bodies[1].messages
+    expect(msgs.at(-2)).toEqual({ role: 'tool', tool_call_id: 'c1', content: 'Check shown.' })
+    expect(msgs.at(-1)).toEqual({ role: 'user', content: 'My answer' })
+  })
+
+  it('keeps going after a refused call even when it carried endTurn', async () => {
+    const { fn } = fakeFetch(ok([...askCheck(), usage(10, 2)]), ok([text('Fixed.'), usage(20, 3)]))
+    const onToolCall = vi.fn(async () => ({ text: 'No.', isError: true, endTurn: true }))
+    await backend(fn).run(endpoint, req({ onToolCall }))
+    expect(fn).toHaveBeenCalledTimes(2)
   })
 
   it('refuses bad arguments', async () => {
@@ -251,7 +284,10 @@ describe('OpenAiCompatibleBackend', () => {
     const { fn, bodies } = fakeFetch(
       ok([
         ...askCheck('c1'),
-        toolPiece({ id: 'c2', name: 'ask_check', args: '{"kind":"math","prompt":"x?"}' }, 1)
+        toolPiece(
+          { id: 'c2', name: 'ask_check', args: '{"words":"W","kind":"math","prompt":"x?"}' },
+          1
+        )
       ]),
       ok([text('I see it.')])
     )
@@ -323,7 +359,10 @@ describe('OpenAiCompatibleBackend', () => {
                 {
                   index: 0,
                   id: 'c1',
-                  function: { name: 'ask_check', arguments: '{"kind":"explain","prompt":"Why?"}' },
+                  function: {
+                    name: 'ask_check',
+                    arguments: '{"words":"Here is the next one.","kind":"explain","prompt":"Why?"}'
+                  },
                   extra_content: { google: { thought_signature: 'x' } }
                 }
               ]

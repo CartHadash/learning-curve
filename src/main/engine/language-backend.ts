@@ -10,11 +10,14 @@ import type { Language } from '../../shared/i18n'
 import type { ModelBackend } from './model-backend'
 
 /** Exam papers are written and split in English, as IB exams are, whatever the app's language;
- * topic labels are bare codes, so their requests need no language either. */
+ * topic labels are bare codes, so their requests need no language either; a slide read from its
+ * picture stays in the slide's own language. */
 const ENGLISH_ONLY: ReadonlySet<JobKind> = new Set<JobKind>([
   'paper-write',
   'paper-import',
-  'file-label'
+  'file-label',
+  // A slide read from its picture is written down in the slide's own language (its prompt says so).
+  'file-read'
 ])
 
 /** Tidy-up and naming rework his existing ideas: each keeps the language it was written in. */

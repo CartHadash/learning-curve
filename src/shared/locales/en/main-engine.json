@@ -64,6 +64,7 @@
     "compacted": "Lesson notes compacted to save usage.",
     "interrupted": "This answer was interrupted when Learning Curve closed. Press Retry to continue the lesson.",
     "step_closed": "That step is not open yet.",
+    "no_plan_waiting": "There is no plan waiting to be made.",
     "jump_line": "Take me to “{{title}}”.",
     "extend_line": "Let’s go further: {{direction}}",
     "not_finished": "This lesson isn’t finished yet."
@@ -118,6 +119,8 @@
     "next": "Next",
     "play": "Play",
     "pause": "Pause",
+    "replay": "Replay",
+    "progress": "How far it has played",
     "reset": "Reset",
     "check": "Check",
     "show_answer": "Show answer",
@@ -132,21 +135,26 @@
     "here_it_is": "Here is the answer.",
     "answer_is": "The answer is:",
     "variables": "Variables",
-    "output": "Output"
+    "output": "Output",
+    "drawing": "A drawing",
+    "show_strength": "field strength",
+    "show_weak": "weaker",
+    "show_strong": "stronger",
+    "show_angle": "angle of f(z)"
   },
   "papers": {
-    "job_import": "importing a past paper",
     "job_label": "sorting questions into topics",
     "job_mark": "marking a paper",
     "job_write": "writing a paper",
     "job_retype": "retyping a past question",
+    "job_read_slide": "reading a slide from its picture",
     "question_gone": "That past question is no longer in the bank.",
-    "no_questions": "No questions were found in this file.",
-    "read_stopped": "Reading was stopped.",
-    "read_failed": "Claude could not finish reading this paper.",
     "attempt_gone": "That attempt no longer exists.",
     "already_marking": "This paper is already being marked.",
     "marking_unfinished": "The marking was not finished. Press Retry.",
+    "job_read": "reading a paper's answers",
+    "already_reading": "These answers are already being read.",
+    "reading_unfinished": "The reading was not finished. Press Retry.",
     "paper_gone": "That paper no longer exists.",
     "already_writing": "This paper is already being written.",
     "writing_unfinished": "The paper was not finished. Press Retry to carry on writing it."
@@ -167,5 +175,34 @@
     "job_subject_draft": "drafting your subject",
     "not_setup": "This is not a setup conversation.",
     "exam_title": "{{subject}} exam"
+  },
+  "visual_skills": {
+    "unreadable": "This file can't be read.",
+    "bad_file_name": "Rename this file: use letters, digits, spaces, dots, dashes and underscores, up to 60 characters before .md.",
+    "no_name": "This file has no name: start it with the short header (see README.md).",
+    "name_too_long": "Its name is over 60 characters; shorten it to use the skill.",
+    "no_when": "Its header has no “when” line, so the tutor can’t tell when to use it.",
+    "when_too_long": "Its “when” line is over 300 characters; shorten it to use the skill.",
+    "no_body": "This file has no instructions under its header.",
+    "too_long": "This file is over 12,000 characters; shorten it to use it.",
+    "too_many": "The tutor is offered 12 of your skills at most, so this one is left out.",
+    "built_in": {
+      "programming": {
+        "name": "Programming",
+        "when": "Code, data structures, algorithms, arrays or tables, and what a program does in memory."
+      },
+      "maths": {
+        "name": "Maths",
+        "when": "Functions and graphs, vectors and matrices, geometry, complex numbers, calculus, probability and statistics."
+      },
+      "science": {
+        "name": "Science",
+        "when": "Physics, chemistry and biology: motion, waves, fields and circuits, particles and reactions, living systems."
+      },
+      "how-things-work": {
+        "name": "How things work",
+        "when": "Everything else, such as a process, cause and effect, a comparison or a timeline. Also used when a skill is missing."
+      }
+    }
   }
 }

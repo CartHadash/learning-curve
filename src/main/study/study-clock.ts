@@ -29,6 +29,8 @@ export class StudyClock {
       settings: Settings
       today: () => string
       now?: () => number
+      /** Study time is on (Settings › General); off, beats count nothing and the tutor hears nothing. */
+      counting?: () => boolean
     }
   ) {
     this.sitting = newSitting(this.usual())
@@ -56,7 +58,12 @@ export class StudyClock {
     return this.view()
   }
 
+  private counting(): boolean {
+    return this.deps.counting?.() ?? true
+  }
+
   beat(sessionId?: string): SittingView {
+    if (!this.counting()) return this.view(sessionId)
     this.sitting = beat(this.sitting, this.now(), this.usual())
     this.deps.db
       .prepare(
@@ -91,7 +98,7 @@ export class StudyClock {
 
   /** The sitting, once he has studied in it: what the tutor is told. */
   current(): Sitting | null {
-    return this.sitting.lastBeat ? this.sitting : null
+    return this.counting() && this.sitting.lastBeat ? this.sitting : null
   }
 
   /** Whole minutes studied on each day from `fromDay` up to, not including, `toDay`. */

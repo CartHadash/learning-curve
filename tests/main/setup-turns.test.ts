@@ -48,7 +48,7 @@ const turn =
 
 const question = (q: string, options?: string[]): [string, unknown] => [
   'ask_question',
-  { question: q, ...(options ? { options } : {}) }
+  { words: 'Here is the next one.', question: q, ...(options ? { options } : {}) }
 ]
 
 let db: Db
@@ -198,7 +198,8 @@ describe('the setup conversation', () => {
     const done = results.find((r) => r.name === 'setup_done')!
     expect(done).toEqual({
       name: 'setup_done',
-      text: 'Saved. Show nothing more; the summary card is on screen.'
+      text: 'Saved. Show nothing more; the summary card is on screen.',
+      endTurn: true
     })
     const stored = profile.get()!
     expect(stored.origin).toBe('setup')
@@ -461,12 +462,13 @@ describe('the setup conversation', () => {
       async (req) => {
         const r = await req.onToolCall('note_profile', { goals: 'x' })
         results.push({ name: 'note_profile', ...r })
-        await req.onToolCall('ask_question', { question: 'Level?' })
+        await req.onToolCall('ask_question', { words: 'Here is the next one.', question: 'Level?' })
         return { sessionId: 'sdk-l' }
       }
     ])
     await makeRunner(backend).start(s.id)
-    expect(backend.calls[0].tools).toBeUndefined()
+    expect(backend.calls[0].tools).not.toContain('note_profile')
+    expect(backend.calls[0].tools).not.toContain('setup_done')
     expect(backend.calls[0].job.kind).toBe('lesson')
     expect(results[0].isError).toBe(true)
     expect(profile.get()).toBeNull()

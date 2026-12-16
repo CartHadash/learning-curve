@@ -41,6 +41,14 @@ describe('InboxRepo', () => {
     expect(() => inbox.setStatus(id, 'nonsense' as never)).toThrow()
   })
 
+  it('knows its own files', () => {
+    inbox.addFiles(null, { folder: 'telegram', kind: 'pdf', subjectId: null }, [
+      { path: '/made/telegram/notes.pdf', upload: null, at: 1 }
+    ])
+    expect(inbox.hasFile('/made/telegram/notes.pdf')).toBe(true)
+    expect(inbox.hasFile('/made/telegram/other.pdf')).toBe(false)
+  })
+
   it('counts every new item, past the 200 the list shows', () => {
     for (let i = 0; i < 205; i++)
       inbox.addFiles(null, { folder: '/f', kind: 'pdf', subjectId: null }, [

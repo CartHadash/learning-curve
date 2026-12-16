@@ -602,7 +602,9 @@ h1 {
   translate: calc((100cqw - var(--thumb)) * var(--at, 0)) 0;
   transition:
     translate var(--glide) var(--ease-out),
-    scale var(--dur-release) var(--spring-release);
+    scale var(--dur-release) var(--spring-release),
+    background-color var(--glide) var(--ease-out),
+    box-shadow var(--glide) var(--ease-out);
   pointer-events: none;
 }
 
@@ -610,7 +612,37 @@ h1 {
   scale: 1.18;
   transition:
     translate var(--glide) var(--ease-out),
-    scale var(--dur-press) var(--spring-press);
+    scale var(--dur-press) var(--spring-press),
+    background-color var(--glide) var(--ease-out),
+    box-shadow var(--glide) var(--ease-out);
+}
+
+/* A confidence bar (tone="confidence"): red at 0, amber halfway, green at 100, from the app's own
+   tokens so both themes keep their tuned colours. The amber is the warning line made solid (its
+   dark value is see-through). The fill is the whole gradient laid along the line and uncovered up
+   to the handle, so the colour under the handle is the colour of its value; the handle wears it
+   too (`--tone`, mixed in oklch by components/confidenceColour.ts). */
+.slider[data-tone='confidence'] {
+  --conf-low: var(--danger);
+  --conf-mid: oklch(from var(--warning-line) l c h / 1);
+  --conf-high: var(--success);
+}
+
+.slider[data-tone='confidence'] .slider-fill {
+  background: linear-gradient(
+    in oklch to right,
+    var(--conf-low),
+    var(--conf-mid),
+    var(--conf-high)
+  );
+  scale: none;
+  clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0);
+  transition: clip-path var(--glide) var(--ease-out);
+}
+
+.slider[data-tone='confidence'] .slider-thumb {
+  background-color: var(--tone, var(--conf-mid));
+  box-shadow: 0 0 0 1px var(--tone, var(--conf-mid));
 }
 
 /* Held, the handle and the ink keep up with the pointer: only a breath of smoothing. */

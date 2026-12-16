@@ -2,12 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/connection'
 import { migrate } from '../../src/main/db/migrations'
 import { MarksRepo } from '../../src/main/db/marks-repo'
-import { parseTrackerExport } from '../../src/core/marks/tracker-import'
-import { trackerExport } from '../fixtures/tracker-export'
+import { addTrackerRows } from '../fixtures/tracker-rows'
 
 let db: Db
 let marks: MarksRepo
-const known = new Set(['g_line', 'n_seq', 'c_der', 'n_cx'])
 
 beforeEach(() => {
   db = openDatabase(':memory:')
@@ -19,11 +17,11 @@ const count = (table: string): number =>
   (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
 
 describe('MarksRepo', () => {
-  it('importTracker stores results, topic marks, notes and assessments, and a second import changes nothing', () => {
-    const r = marks.importTracker(parseTrackerExport(trackerExport(), known))
-    expect(r).toEqual({ papers: 2, notes: 2, assessments: 1 })
+  it('reads older tracker results with their topic marks, notes and assessments', () => {
+    addTrackerRows(db)
     const results = marks.results('math-aa-hl')
     expect(results.map((x) => x.name)).toEqual(['Paper 2 (30 min)', 'Paper 1 (20 min)'])
+    expect(results[1]).toMatchObject({ source: 'tracker', sourceId: 'P1-20', timed: true })
     expect(results[1].topics).toEqual([
       { topicId: 'g_line', got: 2, max: 4 },
       { topicId: 'n_seq', got: 12, max: 16 }
@@ -32,17 +30,10 @@ describe('MarksRepo', () => {
       may: 'weak',
       severity: 2
     })
-    expect(marks.assessments('math-aa-hl')[0].name).toBe('Autumn mock')
-    const before = ['results', 'result_topics', 'topic_notes', 'assessments'].map(count)
-    const id = results[1].id
-
-    const changed = trackerExport()
-    changed.papers['P1-20'].got = 15
-    marks.importTracker(parseTrackerExport(changed, known))
-    expect(['results', 'result_topics', 'topic_notes', 'assessments'].map(count)).toEqual(before)
-    const again = marks.results('math-aa-hl').find((x) => x.sourceId === 'P1-20')!
-    expect(again.id).toBe(id)
-    expect(again.got).toBe(15)
+    expect(marks.assessments('math-aa-hl')[0]).toMatchObject({
+      name: 'Autumn mock',
+      papers: { p1: { got: 40, max: 80 } }
+    })
   })
 })
 
@@ -114,7 +105,7 @@ describe('teacher-marked papers', () => {
     }
     expect(() => marks.addSchoolResult({ ...base, got: 41, max: 40 })).toThrow(/out of/)
     expect(() => marks.addSchoolResult({ ...base, got: 1, max: 0 })).toThrow(/out of/)
-    marks.importTracker(parseTrackerExport(trackerExport(), known))
+    addTrackerRows(db)
     const tracker = marks.results('math-aa-hl').find((x) => x.source === 'tracker')!
     expect(() => marks.deleteResult(tracker.id)).toThrow(/teacher-marked/)
     marks.deleteResult(id)
@@ -125,7 +116,7 @@ describe('teacher-marked papers', () => {
 
 describe('topicTable', () => {
   it('combines marks, struggles and the gap', () => {
-    marks.importTracker(parseTrackerExport(trackerExport(), known))
+    addTrackerRows(db)
     marks.recordAttempt({
       attemptId: 'a1',
       subjectId: 'math-aa-hl',

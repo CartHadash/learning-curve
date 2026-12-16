@@ -4,8 +4,15 @@
  * its checks, any phase or plan change), so Retry re-runs exactly the same turn with nothing duplicated.
  */
 import type { Sitting } from '../../core/study/sitting'
-import { withPersona, type Persona, type PersonaUse } from '../../core/personas/persona'
-import { shouldCompact } from '../../core/engine/compaction'
+import {
+  BUILT_IN_PERSONA_IDS,
+  withPersona,
+  type Persona,
+  type PersonaUse
+} from '../../core/personas/persona'
+import { lookBackLine } from '../../core/lesson/look-back'
+import { builtInPersona } from './personas'
+import { notesUpTo, shouldCompact } from '../../core/engine/compaction'
 import type { Checkpoint, SessionsRepo, TurnInput } from '../db/sessions-repo'
 import { BackendError, failureText, type ModelBackend, type TurnImage } from './model-backend'
 import { buildSystemPrompt } from './build-system-prompt'
@@ -14,7 +21,24 @@ import { validateToolCall, type ValidatedCall } from '../../core/engine/validate
 import { replyExcerpt } from '../../core/slips/slips'
 import type { NewSlip } from '../db/slips-repo'
 import { nextPhase, startsTeaching } from '../../core/engine/phase'
-import { formatAnswerTurn, turnHeader, visualWaiting } from '../../core/engine/turn-input'
+import { endsTurn } from '../../core/engine/turn-end'
+import { WORDS_TOOLS } from '../../core/engine/partial-words'
+import { lessonTools } from '../../core/engine/phase-tools'
+import {
+  formatAnswerTurn,
+  resumedHeader,
+  sourcesLine,
+  turnHeader,
+  visualWaiting,
+  withoutGoal
+} from '../../core/engine/turn-input'
+import {
+  ACTIVITY_LIMITS,
+  activityBlock,
+  activityLine,
+  mergeRuns,
+  readStored
+} from '../../core/engine/visual-activity'
 import { topicMenu } from '../../core/subjects/topic-menu'
 import type { SubjectsRepo } from '../db/subjects-repo'
 import { buildReplay } from '../../core/engine/replay'
@@ -33,8 +57,10 @@ import type {
   Demo,
   Message,
   PageRef,
+  Phase,
   PlanNode,
   Session,
+  StyleTip,
   Verdict
 } from '../../core/types'
 import type { TurnUpdate } from '../../shared/ipc'
@@ -45,7 +71,12 @@ import extendPrompt from './prompts/extend.md?raw'
 import { type LookupBudget } from './tools/budget'
 import { formatIdeas, graphAnswerer, type GraphLookup } from './tools/graph'
 import { LIBRARY_TOOLS, libraryAnswerer, type LibraryLookup } from './tools/library'
-import { questionsAnswerer, type QuestionLookup } from './tools/papers'
+import {
+  questionsAnswerer,
+  sectionsAnswerer,
+  type QuestionLookup,
+  type SectionLookup
+} from './tools/papers'
 
 /** Whether a new plan asks again for a visual its step already has, so it needn't be made twice. */
 const sameVisual = (d: Demo, v: MakeDemoArgs): boolean =>
@@ -60,6 +91,15 @@ export interface TurnRunnerDeps {
   sitting?: () => Pick<Sitting, 'minutes' | 'usedSeconds' | 'over'> | null
   backend: ModelBackend
   emit: (u: TurnUpdate) => void
+  /**
+   * Sittings, the rest (2026-12-15): after the probe the lesson pauses while he chooses the time
+   * for this sitting, and the plan is made only when he presses go (`plan`). Off: the probe turn
+   * plans at once, as before. A function is asked at each turn (study time can be switched off).
+   */
+  pauseForSitting?: boolean | (() => boolean)
+  /** The clock, for the look back after more than a day away (tests pass a fake one). */
+  now?: () => number
+  /** One system prompt for every lesson turn (tests); by default it depends on the phase. */
   systemPrompt?: string
   /** His learner summary (first-run setup design 2026-12-04); lessons and practice end their prompt with it. */
   learner?: () => string | null
@@ -96,6 +136,8 @@ export interface TurnRunnerDeps {
   mistakes?: () => string
   /** Real exam questions from his files for the lesson's subject (null: the lesson has none). */
   questions?: QuestionLookup
+  /** Sections of his notes, slides and photos for the lesson's subject (pipeline run 5). */
+  sections?: SectionLookup
   /** His library index (absent until it exists). */
   library?: LibraryLookup
   /** Saves a slip the tutor reports with note_slip (the mistake log); absent: not kept. */
@@ -105,7 +147,11 @@ export interface TurnRunnerDeps {
 /** Ideas from the graph shown at the start of a lesson. */
 const GRAPH_START_IDEAS = 12
 
-const POSED = 'shown.'
+/**
+ * A posed check's or question's result. Its words are on screen above it and the turn ends with
+ * it (turn-end.ts); on Codex, which runs on, it also stops a second call.
+ */
+const POSED = 'shown with your words above it. Write nothing more: his answer comes next.'
 
 /**
  * Grades what can be graded on the spot: choices, and typed maths answers with one expected answer
@@ -122,6 +168,17 @@ export function gradeLocally(check: Check, answer: Answer): Verdict | null {
   return 'judge'
 }
 
+/**
+ * A lesson turn's text for the conversation that already had the previous turn: a request it
+ * already holds in full is shortened (core/engine/turn-input.ts resumedHeader). A fresh
+ * conversation, or a turn without a header (practice, setup), gets the whole text.
+ */
+function resumedText(input: TurnInput, known: string | undefined): string {
+  const { header, text } = input
+  if (!header || !known || !text.startsWith(header)) return text
+  return `${resumedHeader(known, header)}${text.slice(header.length)}`
+}
+
 export class TurnRunner {
   private readonly running = new Set<string>()
   private readonly aborts = new Map<string, AbortController>()
@@ -135,10 +192,27 @@ export class TurnRunner {
    * (announced once the turn is saved; a correction is marked so it is never counted as a finish).
    */
   private readonly setupFinished = new Map<string, 'done' | 'correction'>()
-  private readonly systemPrompt: string
+  /** The lesson's system prompt for a conversation that starts in this phase. */
+  private readonly systemPrompt: (phase: Phase) => string
+  /**
+   * The phase each conversation started in, which picks its system prompt for good: Claude Code
+   * keeps a conversation's first system prompt, and changing it would rewrite the whole cache.
+   * Unknown after a restart, when the prompt with every section is sent (it covers any phase).
+   */
+  private readonly startPhase = new Map<string, Phase>()
 
   constructor(private readonly deps: TurnRunnerDeps) {
-    this.systemPrompt = deps.systemPrompt ?? buildSystemPrompt()
+    const fixed = deps.systemPrompt
+    const built = new Map<Phase, string>()
+    this.systemPrompt =
+      fixed !== undefined
+        ? () => fixed
+        : (phase) => {
+            // Two variants only: probing has every section, later phases all but the probe's.
+            const key: Phase = phase === 'probing' ? 'probing' : 'teaching'
+            if (!built.has(key)) built.set(key, buildSystemPrompt(key))
+            return built.get(key)!
+          }
   }
 
   /** The system prompt with the session's persona after it (unchanged while the persona is). */
@@ -196,8 +270,13 @@ export class TurnRunner {
       ? `Ideas he has met before that may matter here:\n${formatIdeas(met)}\n\n`
       : ''
     const menu = this.topicMenuText()
-    const text = `${this.withSources(sessionId, turnHeader(s))}\n\n${history ? `${history}\n\n` : ''}${ideas}The learner's goal, in their own words:\n${s.goal}\n\n${menu ? `${menu}\n\n` : ''}${this.mistakeLines()}Begin.`
-    await this.run(sessionId, { text })
+    const header = this.withSources(
+      sessionId,
+      turnHeader(s, [], undefined, null, null, this.pausesForSitting())
+    )
+    // The goal follows in his own words, so the header does not repeat it.
+    const text = `${withoutGoal(header, s.goal)}\n\n${history ? `${history}\n\n` : ''}${ideas}The learner's goal, in their own words:\n${s.goal}\n\n${menu ? `${menu}\n\n` : ''}${this.mistakeLines()}Begin.`
+    await this.run(sessionId, { text, header })
   }
 
   /** Saves and grades his answer to the pending check, then runs the teacher's next turn. */
@@ -220,7 +299,7 @@ export class TurnRunner {
 
     const { header, startTeaching } = this.headerFor(sessionId)
     const text = `${header}\n\n${formatAnswerTurn(pending, answer, verdict)}`
-    await this.run(sessionId, { text, photoPaths: answer.photoPaths, startTeaching })
+    await this.run(sessionId, { text, header, photoPaths: answer.photoPaths, startTeaching })
   }
 
   /**
@@ -258,6 +337,7 @@ export class TurnRunner {
     const seen = startTeaching ? 'He has seen the plan. His reply to it:\n\n' : ''
     await this.run(sessionId, {
       text: `${header}\n\n${seen}${formatMessageTurn(t, pending, photos?.length ?? 0)}`,
+      header,
       photoPaths: photos,
       startTeaching
     })
@@ -284,7 +364,51 @@ export class TurnRunner {
     this.emit(sessionId, 'message', repo.appendMessage(sessionId, 'learner', line))
     repo.setTurnState({ sessionId, status: 'idle', pendingCheckId: null })
     const { header } = this.headerFor(sessionId)
-    await this.run(sessionId, { text: `${header}\n\n${formatJumpTurn(node, pending)}`, jump: true })
+    await this.run(sessionId, {
+      text: `${header}\n\n${formatJumpTurn(node, pending)}`,
+      header,
+      jump: true
+    })
+  }
+
+  /**
+   * He pressed go on the sitting screen (sittings, 2026-12-15): the probe is done, the time for
+   * this sitting is set, and only now is the plan made. A lesson he started in his own words may
+   * also get a suggestion of a better voice in this turn.
+   */
+  async plan(sessionId: string): Promise<void> {
+    if (this.running.has(sessionId)) throw new Error(tMain('main.engine.turn.still_answering'))
+    const s = this.session(sessionId)
+    if (s.kind !== 'lesson' || s.phase !== 'planning' || s.plan)
+      throw new Error(tMain('main.engine.turn.no_plan_waiting'))
+    const { header } = this.headerFor(sessionId)
+    const style = s.ownStart ? `\n\n${this.styleInvite(s)}` : ''
+    await this.run(sessionId, {
+      text: `${header}\n\nHe has chosen the time for this sitting and pressed go. Plan the lesson now with set_plan.${style}`,
+      header,
+      planNow: true
+    })
+  }
+
+  /** The lesson pauses for the sitting time after the probe (off when study time is). */
+  private pausesForSitting(): boolean {
+    const p = this.deps.pauseForSitting
+    return typeof p === 'function' ? p() : p === true
+  }
+
+  /** The voice a lesson is taught in now. */
+  private voiceOf(s: Session): string {
+    return this.deps.personas?.resolve(s.persona ?? null, 'lesson').persona.id ?? 'guided'
+  }
+
+  /** The planning turn's note on suggesting a better voice, with the built-in voices to pick from. */
+  private styleInvite(s: Session): string {
+    const now = this.voiceOf(s)
+    const voices = BUILT_IN_PERSONA_IDS.map((id) => {
+      const p = builtInPersona(id)
+      return `- ${id}: ${p.name}. ${p.description}`
+    }).join('\n')
+    return `He started this lesson in his own words, so check its voice once. He is taught in "${now}" now. If another of these voices clearly suits this lesson better (an exam soon and an exam coach, say), call suggest_style with it and one sentence why; he answers with Switch or Stay. If his voice fits, say nothing about it.\n${voices}`
   }
 
   /**
@@ -306,7 +430,8 @@ export class TurnRunner {
     repo.setTurnState({ sessionId, status: 'idle', pendingCheckId: null })
     const { header } = this.headerFor(sessionId)
     await this.run(sessionId, {
-      text: `${header}\n\n${extendPrompt.replace('{{direction}}', direction)}`
+      text: `${header}\n\n${extendPrompt.replace('{{direction}}', direction)}`,
+      header
     })
   }
 
@@ -320,6 +445,11 @@ export class TurnRunner {
       return { header: this.practiceFor(s).header(s), startTeaching: false }
     if (s.kind === 'setup') return { header: this.setupFor(s).header(s), startTeaching: false }
     const startTeaching = startsTeaching(s.phase, s.plan !== null)
+    // The tutor's last word says how long he has been away.
+    const last = this.deps.repo
+      .listMessages(sessionId)
+      .filter((m) => m.role === 'teacher')
+      .at(-1)
     return {
       header: this.withSources(
         sessionId,
@@ -327,11 +457,33 @@ export class TurnRunner {
           startTeaching ? { ...s, phase: 'teaching' } : s,
           this.deps.repo.listChecks(sessionId),
           this.plannedVisual(sessionId, s.currentNodeId)?.title,
-          this.deps.sitting?.()
+          this.deps.sitting?.(),
+          lookBackLine(last?.createdAt, this.deps.now?.() ?? Date.now()),
+          this.pausesForSitting()
         )
       ),
       startTeaching
     }
+  }
+
+  /**
+   * One line for each visual of a lesson whose story has changed since the tutor was last told,
+   * the ones he touched last first. Exploration only (core/engine/visual-activity.ts).
+   */
+  private visualNews(sessionId: string): Array<{ id: string; line: string }> {
+    if (this.session(sessionId).kind !== 'lesson') return []
+    return this.deps.repo
+      .listDemoAnswers(sessionId)
+      .map((d) => {
+        const stored = readStored(d.answers)
+        const line = activityLine(d.title, mergeRuns(stored.runs))
+        const at = Math.max(0, ...stored.runs.map((r) => r.at))
+        return { id: d.id, line, at, told: stored.told }
+      })
+      .filter((d): d is typeof d & { line: string } => d.line !== null && d.line !== d.told)
+      .sort((a, b) => b.at - a.at)
+      .slice(0, ACTIVITY_LIMITS.visuals)
+      .map(({ id, line }) => ({ id, line }))
   }
 
   /** The visual made for a plan step, while it waits to be shown; null if it couldn't be made. */
@@ -344,10 +496,8 @@ export class TurnRunner {
 
   /** Names the files he attached to this lesson, so the teacher treats them as the main material. */
   private withSources(sessionId: string, header: string): string {
-    const files = this.deps.repo.listSources(sessionId)
-    if (!files.length) return header
-    const list = files.map((f) => `file ${f.fileId}, ${f.name}`).join('; ')
-    return `${header}\nFiles he attached to this lesson (his main material; search_library looks in them first): ${list}.`
+    const line = sourcesLine(this.deps.repo.listSources(sessionId))
+    return line ? `${header}\n${line}` : header
   }
 
   private practiceFor(s: Session): PracticeTools {
@@ -511,9 +661,17 @@ export class TurnRunner {
         sideIds: side.map((e) => e.id)
       }
     }
+    // What he did inside visuals since the tutor last heard goes along too, once (as above).
+    if (input.visualTold === undefined) {
+      const told = this.visualNews(sessionId)
+      const block = activityBlock(told.map((t) => t.line))
+      input = { ...input, text: block ? `${input.text}\n\n${block}` : input.text, visualTold: told }
+    }
     this.running.add(sessionId)
     const abort = new AbortController()
     this.aborts.set(sessionId, abort)
+    // The header the conversation was given last time, before this turn's input replaces it.
+    const known = repo.getLastInput(sessionId)?.header
     repo.setLastInput(sessionId, input)
     repo.setTurnState({ sessionId, status: 'running', pendingCheckId: null })
     this.emit(sessionId, 'state', repo.getTurnState(sessionId))
@@ -539,7 +697,7 @@ export class TurnRunner {
       try {
         await this.attempt(
           sessionId,
-          resumeId || !hasHistory ? input.text : replay(),
+          resumeId ? resumedText(input, known) : !hasHistory ? input.text : replay(),
           input,
           resumeId,
           abort.signal
@@ -581,6 +739,12 @@ export class TurnRunner {
     }
     if (repo.getTurnState(sessionId).status === 'idle' && input.sideIds?.length)
       repo.markExchangesDelivered(input.sideIds)
+    if (repo.getTurnState(sessionId).status === 'idle')
+      for (const { id, line } of input.visualTold ?? [])
+        repo.setDemoAnswers(
+          id,
+          JSON.stringify({ ...readStored(repo.getDemoAnswers(id)), told: line })
+        )
     const setupEnd = this.setupFinished.get(sessionId)
     if (setupEnd) {
       this.setupFinished.delete(sessionId)
@@ -628,6 +792,10 @@ export class TurnRunner {
       this.emit(sessionId, 'message', repo.appendMessage(sessionId, 'divider', 'teaching'))
       this.emit(sessionId, 'phase', this.session(sessionId))
     }
+    /** The phase this turn runs in (teaching once his reply to the plan started it). */
+    const phase = this.session(sessionId).phase
+    /** A resumed conversation keeps the prompt it started with (see startPhase). */
+    const promptPhase = resumeId ? (this.startPhase.get(resumeId) ?? 'probing') : phase
     let teacher: Message | null = null
     let teacherText = ''
     let posedCheckId: string | null = null
@@ -639,9 +807,13 @@ export class TurnRunner {
       repo.listDemos(sessionId).filter((d) => d.nodeId && !dropped.has(d.id))
     const waiting = (): Demo[] => planned().filter((d) => d.shownSeq === null)
     let lessonEnded = false
+    /** A better voice suggested in this turn (suggest_style). */
+    let styleTip = null as StyleTip | null
     // The first move of a turn in which he picked the step himself (see `jump`).
     let jumped = false
     const budget: LookupBudget = { calls: 0 }
+    // Asked once, so the probe's answer and the plan's refusal agree within the turn.
+    const pause = this.pausesForSitting()
     let posedProblem = false
     let hintsThisTurn = 0
     /** Finishes setup once this turn is saved (set by setup_done; assigned inside a callback). */
@@ -655,6 +827,24 @@ export class TurnRunner {
         this.emit(sessionId, 'message', teacher)
       }
       return teacher
+    }
+
+    /** His message with a check's words after what was written before it in this message. */
+    const withWords = (words: string): string =>
+      teacherText.trim() ? `${teacherText.trimEnd()}\n\n${words}` : words
+    /** Shows his message as `markdown`, which may hold words still streaming in. */
+    const showTeacher = (markdown: string): void => {
+      const t = ensureTeacher()
+      repo.updateMessage(t.id, markdown)
+      this.emit(sessionId, 'text-delta', { messageId: t.id, markdown })
+    }
+    /**
+     * A check's or question's words become the tutor's message, exactly like text written outside
+     * the call (token fix round 2), so everything that reads his messages sees them the same way.
+     */
+    const say = (words: string): void => {
+      teacherText = withWords(words.trim())
+      showTeacher(teacherText)
     }
 
     const pose = (c: Omit<Check, 'id' | 'createdAt' | 'sessionId' | 'messageSeq'>): Check => {
@@ -678,6 +868,7 @@ export class TurnRunner {
     // The tool families answered from his notes and files (engine/tools/), sharing one budget.
     const answerGraph = graphAnswerer(this.deps.graph, budget)
     const answerQuestions = questionsAnswerer(this.deps.questions, sessionId, budget)
+    const answerSections = sectionsAnswerer(this.deps.sections, sessionId, budget)
     const answerLibrary = libraryAnswerer({
       library: this.deps.library,
       repo,
@@ -690,6 +881,7 @@ export class TurnRunner {
       const s = this.session(sessionId)
       switch (call.name) {
         case 'ask_question':
+          say(call.args.words)
           pose({
             kind: 'question',
             prompt: call.args.question,
@@ -702,6 +894,7 @@ export class TurnRunner {
           // While teaching, every check belongs to a plan node: the one named, or the one being taught.
           const nodeId =
             s.phase === 'teaching' ? (a.nodeId ?? s.currentNodeId ?? undefined) : undefined
+          say(a.words)
           pose({
             kind: a.kind,
             purpose: a.purpose,
@@ -717,13 +910,20 @@ export class TurnRunner {
           return `Check ${POSED}`
         }
         case 'probe_done': {
-          repo.updateSession(sessionId, { probe: call.args, phase: nextPhase(s.phase, call.name) })
+          // With study time off his sitting plays no part, so the tutor's minute guess is dropped.
+          const { minutes, ...probe } = call.args
+          repo.updateSession(sessionId, {
+            probe: pause ? { ...probe, ...(minutes ? { minutes } : {}) } : probe,
+            phase: nextPhase(s.phase, call.name)
+          })
           // The probe card and "planning" divider sit here; text after it starts a new block.
           this.emit(sessionId, 'message', repo.appendMessage(sessionId, 'divider', 'planning'))
           teacher = null
           teacherText = ''
           this.emit(sessionId, 'phase', this.session(sessionId))
-          return 'Probe recorded. Now plan the lesson with set_plan.'
+          return pause
+            ? 'Probe recorded. Tell him in one or two sentences what you found, then end your turn without planning: he now chooses the time for this sitting, and the next turn asks you to plan.'
+            : 'Probe recorded. Now plan the lesson with set_plan.'
         }
         case 'set_plan': {
           const prior = new Map((s.plan ?? []).map((n) => [n.id, n.status]))
@@ -737,7 +937,9 @@ export class TurnRunner {
           repo.updateSession(sessionId, {
             plan,
             currentNodeId,
-            phase: nextPhase(s.phase, call.name)
+            phase: nextPhase(s.phase, call.name),
+            // A later plan that names no language keeps the one named before.
+            ...(call.args.codeLanguage ? { codeLanguage: call.args.codeLanguage } : {})
           })
           // Each step keeps the visual it has, unless it gets a new one or leaves the plan.
           for (const d of waiting()) {
@@ -785,6 +987,10 @@ export class TurnRunner {
           }
           return 'Noted. Carry on without mentioning it.'
         }
+        case 'suggest_style':
+          // Saved once the turn is, so an undone turn leaves no suggestion behind.
+          styleTip = { voice: call.args.voice, reason: call.args.reason.trim() }
+          return 'Shown to him with Switch and Stay. Do not mention it in your text; carry on.'
         case 'name_lesson':
           // The lesson list picks the name up when the turn ends.
           repo.updateSession(sessionId, { shortTitle: call.args.title.trim() }, { touch: false })
@@ -817,6 +1023,7 @@ export class TurnRunner {
         case 'view_page':
         case 'search_graph':
         case 'find_questions':
+        case 'find_sections':
           throw new Error('library tools are answered by answerLibrary')
         case 'pose_problem':
         case 'give_hint':
@@ -878,7 +1085,7 @@ export class TurnRunner {
           ? setup.systemPrompt
           : practice
             ? this.promptFor(practice.systemPrompt, snapshot, 'practice')
-            : this.promptFor(this.systemPrompt, snapshot, 'lesson'),
+            : this.promptFor(this.systemPrompt(promptPhase), snapshot, 'lesson'),
         job: setup
           ? { kind: 'setup', label: tMain('main.engine.setup.job_setup'), sessionId }
           : {
@@ -890,7 +1097,14 @@ export class TurnRunner {
               ),
               sessionId
             },
-        ...(practice ? { tools: PRACTICE_TOOLS } : setup ? { tools: SETUP_TOOLS } : {}),
+        tools: practice
+          ? PRACTICE_TOOLS
+          : setup
+            ? SETUP_TOOLS
+            : lessonTools(phase, {
+                holdPlan: pause && snapshot.phase === 'probing',
+                styleWanted: !!input.planNow && !!snapshot.ownStart
+              }),
         text,
         images,
         resumeId,
@@ -906,52 +1120,81 @@ export class TurnRunner {
           repo.updateMessage(t.id, teacherText)
           this.emit(sessionId, 'text-delta', { messageId: t.id, markdown: teacherText })
         },
+        onWords: (words) => {
+          // The words of a check still being written, shown as they come, like text.
+          if (posedCheckId || posedProblem) return
+          showTeacher(withWords(words))
+        },
         onToolCall: async (name, args) => {
           const s = this.session(sessionId)
           const v = validateToolCall(name, args, {
             phase: s.phase,
+            holdPlan: pause && snapshot.phase === 'probing',
+            ...(input.planNow && snapshot.ownStart ? { styleFrom: this.voiceOf(snapshot) } : {}),
             pendingCheckId: posedCheckId,
             hasProbe: s.probe !== null,
             planIds: (s.plan ?? []).map((n) => n.id),
+            openSteps: (s.plan ?? [])
+              .filter((n) => n.status !== 'done' && n.id !== s.currentNodeId)
+              .map((n) => n.id),
             demosThisTurn: demoIds.length,
             visuals: planned().map((d) => ({ nodeId: d.nodeId!, shown: d.shownSeq !== null })),
             topicIds: this.topicIds(),
             practice: practice?.context(sessionId, { hintAsked: input.hintAsked, hintsThisTurn }),
             setup: setup?.context()
           })
-          if (!v.ok) return { text: v.error, isError: true }
+          if (!v.ok) {
+            // Words streamed in for a refused check leave the screen with it.
+            if (teacher && WORDS_TOOLS.has(name) && !posedCheckId) showTeacher(teacherText)
+            return { text: v.error, isError: true }
+          }
+          // After a learner-facing tool the turn is over: the backend stops without another call.
+          const over = endsTurn(v.value.name) ? { endTurn: true } : {}
           if (setup && v.value.name !== 'ask_question') {
             const r = setup.handle(v.value, s)
             if (r.finish) finishSetup = r.finish
             if (r.refresh) refreshSetup = true
-            return { text: r.text }
+            return { text: r.text, ...over }
           }
-          if (practice && !LIBRARY_TOOLS.has(v.value.name) && v.value.name !== 'search_graph') {
+          if (
+            practice &&
+            !LIBRARY_TOOLS.has(v.value.name) &&
+            v.value.name !== 'search_graph' &&
+            v.value.name !== 'find_sections'
+          ) {
             if (v.value.name === 'give_hint') hintsThisTurn++
             const r = practice.handle(sessionId, ensureTeacher().seq, v.value)
             if (r.posed) posedProblem = true
-            return { text: r.text }
+            return { text: r.text, ...over }
           }
           if (v.value.name === 'search_graph')
             return answerGraph(v.value.args.query, v.value.args.limit)
           if (v.value.name === 'find_questions') return answerQuestions(v.value.args)
+          if (v.value.name === 'find_sections') return answerSections(v.value.args)
           if (LIBRARY_TOOLS.has(v.value.name)) return answerLibrary(v.value)
-          return { text: apply(v.value) }
+          return { text: apply(v.value), ...over }
         }
       })
 
       if (teacher && teacherText !== teacherText.trim())
         repo.updateMessage((teacher as Message).id, teacherText.trim())
       // A turn that ends without a question leaves him the message box.
+      if (!practice && !setup) this.startPhase.set(result.sessionId, promptPhase)
       repo.updateSession(sessionId, {
         sdkSessionId: result.sessionId,
         // How full Claude's memory of the lesson is now: shown as a ring, and used to compact.
         ...(result.contextTokens ? { contextTokens: result.contextTokens } : {}),
+        // A new conversation's instructions and tools, which compaction leaves out of its count.
+        ...(resumeId ? {} : { contextBase: result.baseTokens ?? null }),
         // A window belongs to the model that reported it: a turn without one (another AI) must
         // not be measured against Claude's.
         contextWindow: result.contextWindow ?? null
       })
       repo.setCheckpoint(sessionId, null)
+      if (styleTip) {
+        repo.updateSession(sessionId, { styleTip }, { touch: false })
+        this.emit(sessionId, 'plan', this.session(sessionId))
+      }
       repo.setTurnState({ sessionId, status: 'idle', pendingCheckId: posedCheckId })
       // Only now, with the turn safely saved, is it worth spending usage on its demo.
       repo.deleteDemos([...dropped])
@@ -999,10 +1242,11 @@ export class TurnRunner {
       return
     }
     if (!notes || signal.aborted) return
-    const upToSeq = Math.max(0, ...repo.listMessages(sessionId).map((m) => m.seq))
+    // The last few messages stay word for word after the notes.
+    const upToSeq = notesUpTo(repo.listMessages(sessionId))
     repo.updateSession(
       sessionId,
-      { notes, notesSeq: upToSeq, sdkSessionId: null, contextTokens: null },
+      { notes, notesSeq: upToSeq, sdkSessionId: null, contextTokens: null, contextBase: null },
       { touch: false }
     )
     this.emit(

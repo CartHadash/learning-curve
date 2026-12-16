@@ -3,6 +3,11 @@ import { openDatabase } from '../../src/main/db/connection'
 import { migrate, NewerDatabaseError, SCHEMA_VERSION } from '../../src/main/db/migrations'
 import { SessionsRepo } from '../../src/main/db/sessions-repo'
 import { undo37 } from './undo-37'
+import { undo43 } from './undo-43'
+import { undo45 } from './undo-45'
+import { undo46 } from './undo-46'
+import { undo47 } from './undo-47'
+import { LibraryRepo } from '../../src/main/db/library-repo'
 
 let repo: SessionsRepo
 
@@ -659,7 +664,10 @@ describe('version 34: visual skills', () => {
     migrate(db)
     undo34(db)
     db.prepare('UPDATE meta SET schema_version = 33').run()
-    const s = new SessionsRepo(db).createSession('A', 'sonnet')
+    const s = { id: 's' }
+    db.prepare(
+      "INSERT INTO sessions (id, title, goal, phase, model, created_at, updated_at) VALUES ('s', 'A', 'A', 'probing', 'sonnet', 't', 't')"
+    ).run()
     // Written the way the version-33 app wrote it.
     db.prepare(
       "INSERT INTO demos (id, session_id, message_seq, title, brief, html, status, created_at) VALUES ('d', ?, 2, 'GD', 'b', '<p>old</p>', 'done', 't')"
@@ -668,5 +676,75 @@ describe('version 34: visual skills', () => {
     const row = db.prepare("SELECT * FROM demos WHERE id = 'd'").get() as Record<string, unknown>
     expect(row).toMatchObject({ title: 'GD', html: '<p>old</p>', status: 'done', message_seq: 2 })
     for (const c of VISUAL_COLUMNS) expect(row[c]).toBeNull()
+  })
+})
+
+describe('version 43: sittings', () => {
+  it('a version-42 lesson reads as not started from his words, with no style tip', () => {
+    const db = openDatabase(':memory:')
+    migrate(db)
+    undo43(db)
+    db.prepare('UPDATE meta SET schema_version = 42').run()
+    db.prepare(
+      "INSERT INTO sessions (id, title, goal, phase, model, created_at, updated_at) VALUES ('s', 'A', 'A', 'planning', 'sonnet', 't', 't')"
+    ).run()
+    migrate(db)
+    const repo = new SessionsRepo(db)
+    expect(repo.getSession('s')).toMatchObject({ ownStart: false, styleTip: null })
+    const own = repo.createSession('B', 'sonnet', 'high', 'lesson', [], { ownStart: true })
+    expect(repo.getSession(own.id)!.ownStart).toBe(true)
+    repo.updateSession(own.id, { styleTip: { voice: 'exam-coach', reason: 'r' } })
+    expect(repo.getSession(own.id)!.styleTip).toEqual({ voice: 'exam-coach', reason: 'r' })
+  })
+})
+
+describe('version 45: picture slides', () => {
+  it('a version-44 library keeps its pages, with no page read from its picture yet', () => {
+    const db = openDatabase(':memory:')
+    migrate(db)
+    undo45(db)
+    db.prepare('UPDATE meta SET schema_version = 44').run()
+    const before = new LibraryRepo(db)
+    const id = before.upsertFile('', { path: '/made/Deck.pdf', size: 1, mtimeMs: 1 })
+    before.addPages(id, [{ page: 1, text: 'A made-up title' }])
+    migrate(db)
+    const repo = new LibraryRepo(db)
+    expect(repo.readPages(id, [1])[0].text).toBe('A made-up title')
+    expect(repo.pageReads(id).size).toBe(0)
+    repo.savePageRead(id, 1, 'A made-up title\n$x^2$', 'vision')
+    expect(repo.pageReads(id).get(1)).toBe('vision')
+    repo.clearPages(id)
+    expect(repo.pageReads(id).size).toBe(0)
+  })
+})
+
+describe('version 46: where a lesson conversation started', () => {
+  it('a version-45 lesson keeps its context count, with no start known until its next conversation', () => {
+    const db = openDatabase(':memory:')
+    migrate(db)
+    undo46(db)
+    db.prepare('UPDATE meta SET schema_version = 45').run()
+    const before = new SessionsRepo(db)
+    const s = before.createSession('Made-up goal', 'sonnet')
+    before.updateSession(s.id, { contextTokens: 40_000 })
+    migrate(db)
+    const repo = new SessionsRepo(db)
+    expect(repo.getSession(s.id)).toMatchObject({ contextTokens: 40_000, contextBase: null })
+    repo.updateSession(s.id, { contextBase: 17_000 })
+    expect(repo.getSession(s.id)!.contextBase).toBe(17_000)
+  })
+
+  it('a version-46 lesson gets no code language, and keeps one its plan names', () => {
+    const db = openDatabase(':memory:')
+    migrate(db)
+    undo47(db)
+    db.prepare('UPDATE meta SET schema_version = 46').run()
+    const before = new SessionsRepo(db)
+    const s = before.createSession('Made-up goal', 'sonnet')
+    migrate(db)
+    const repo = new SessionsRepo(db)
+    expect(repo.getSession(s.id)!.codeLanguage).toBeNull()
+    repo.updateSession(s.id, { codeLanguage: 'rust' })
+    expect(repo.getSession(s.id)!.codeLanguage).toBe('rust')
   })
 })

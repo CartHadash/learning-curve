@@ -1,7 +1,6 @@
 import type { TraceAnswer } from './code/trace'
 import type { CodeRun, CodeSpec } from './code/languages'
 import type { ErrorCode } from './engine/errors'
-import type { VisualSkillId } from './engine/visual-skill'
 /**
  * Shared domain types for Learning Curve.
  * Plain TypeScript: no Electron, React or Node imports, so main, renderer and tests can all use them.
@@ -18,13 +17,23 @@ export interface ProbeStrand {
   /** Where he starts getting it wrong or doesn't know. */
   ceiling: string
   misconceptions: string[]
-  /** What the lesson should build on. */
-  buildFrom: string
+  /** What the lesson should build on (older lessons only: no longer asked for). */
+  buildFrom?: string
 }
 
 export interface ProbeSummary {
   goal: string
   strands: ProbeStrand[]
+  /** The tutor's rough guess at the minutes the whole lesson needs (sittings, 2026-12-15). */
+  minutes?: number
+}
+
+/** The tutor's suggestion of a voice that suits this lesson better, while the plan waits. */
+export interface StyleTip {
+  /** A built-in voice id, such as `exam-coach`. */
+  voice: string
+  /** One sentence for him on why. */
+  reason: string
 }
 
 export interface PlanNode {
@@ -63,11 +72,19 @@ export interface Session {
    * `file:<name>.md`; null for his default. Replaces the older guided/socratic style.
    */
   persona?: string | null
+  /** He started it from his own words: the start box or a floating idea (sittings, 2026-12-15). */
+  ownStart?: boolean
+  /** The programming language the lesson teaches, as its plan named it (null: none named). */
+  codeLanguage?: string | null
+  /** A better voice the tutor suggests while the plan waits; null once he has answered. */
+  styleTip?: StyleTip | null
   /** Compact lesson notes standing in for the messages up to notesSeq (design §4). */
   notes?: string | null
   notesSeq?: number | null
   /** How full Claude's context was after the last turn, and the window it has. */
   contextTokens?: number | null
+  /** How full it was at the conversation's first call: its instructions and tools (compaction). */
+  contextBase?: number | null
   contextWindow?: number | null
   /** When he archived the chat: out of the sidebar's dated groups, history kept. Null if not. */
   archivedAt?: string | null
@@ -213,13 +230,18 @@ export interface Demo {
   title: string
   /** What the teacher asked the page to let him see or try. */
   brief: string
-  /** The visual skill it was built with; absent on demos from before there were skills. */
-  skill?: VisualSkillId
+  /**
+   * The visual skill it was built with: a built-in id or one of his files (`file:<name>.md`);
+   * absent on demos from before there were skills.
+   */
+  skill?: string
   /** Results the page must get right. */
   facts?: string[]
   status: 'pending' | 'done' | 'error'
   /** Plain-English reason, when status is error. */
   error?: string
+  /** He has answered, moved or replayed something in it, so the tutor hears of it. */
+  tried?: boolean
   createdAt: string
 }
 

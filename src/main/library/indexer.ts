@@ -8,7 +8,6 @@ import type { LibraryRepo, LibraryStats } from '../db/library-repo'
 import { diffLibrary, type FoundFile } from '../../core/library/query'
 import { looksScanned, pageChunks, type PageText } from '../../core/library/pages'
 import { findContents } from '../../core/library/contents'
-import { isTextFile } from '../../core/library/text-files'
 import { PdfTextError, type OcrMode, type PdfInfo } from './pdftext'
 
 import type { PauseReason } from '../../core/library/power'
@@ -333,8 +332,9 @@ export class LibraryIndexer {
         if (signal.aborted) return false
         const read = await this.deps.pdf.pages(file.path, from, to, signal)
         repo.addPages(file.id, read)
-        // Only a PDF page can be a picture of text; a short code page is just short.
-        if (!isTextFile(file.path))
+        // Only a PDF page can be a picture of text still to recognise: a short code page is just
+        // short, and a photo's text is already recognised.
+        if (/\.pdf$/i.test(file.path))
           for (const p of read) if (looksScanned(p.text)) scanned.push(p.page)
         await rest(30)
       }

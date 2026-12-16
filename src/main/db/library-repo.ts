@@ -9,6 +9,7 @@ import type { FoundFile, KnownFile } from '../../core/library/query'
 import { ftsQuery } from '../../core/library/query'
 import type { PageText } from '../../core/library/pages'
 import type { OutlineEntry, OutlineSource } from '../../core/library/contents'
+import { betterText } from '../../core/library/pictures'
 
 /** A page's text, and whether it was recognised from a scan (so it may have misread words). */
 export interface StoredPage extends PageText {
@@ -43,6 +44,13 @@ export interface LibraryStats {
 }
 
 type Row = Record<string, unknown>
+
+/**
+ * How a page of a picture-heavy file was read: `read` by text recognition on the Mac (no maths or
+ * graph to look at), `vision` by the vision model, `failed` when the vision model could not (the
+ * recognised text is kept), `skipped` when it was wanted but switched off (tried again later).
+ */
+export type PageReadStatus = 'read' | 'vision' | 'failed' | 'skipped'
 
 const FOLDERS_KEY = 'library.folders'
 
@@ -114,6 +122,46 @@ export class LibraryRepo {
   clearPages(fileId: number): void {
     this.db.prepare('DELETE FROM library_pages WHERE file_id = ?').run(fileId)
     this.db.prepare('DELETE FROM library_scans WHERE file_id = ?').run(fileId)
+    this.db.prepare('DELETE FROM page_reads WHERE file_id = ?').run(fileId)
+  }
+
+  /** How each page of a picture-heavy file was read so far (page → status). */
+  pageReads(fileId: number): Map<number, PageReadStatus> {
+    const rows = this.db
+      .prepare('SELECT page, status FROM page_reads WHERE file_id = ?')
+      .all(fileId) as Row[]
+    return new Map(rows.map((r) => [r.page as number, r.status as PageReadStatus]))
+  }
+
+  /**
+   * Stores a page's text as read from its picture, replacing what it had, and how it was read.
+   * Its scan row (if any) is marked done, so the background recognition never overwrites it.
+   */
+  savePageRead(fileId: number, page: number, text: string, status: PageReadStatus): void {
+    this.db.exec('BEGIN')
+    try {
+      if (text.trim()) {
+        this.db
+          .prepare('DELETE FROM library_pages WHERE file_id = ? AND page = ?')
+          .run(fileId, page)
+        this.db
+          .prepare('INSERT INTO library_pages (body, file_id, page) VALUES (?, ?, ?)')
+          .run(text, fileId, page)
+      }
+      this.db
+        .prepare("UPDATE library_scans SET status = 'done' WHERE file_id = ? AND page = ?")
+        .run(fileId, page)
+      this.db
+        .prepare(
+          `INSERT INTO page_reads (file_id, page, status) VALUES (?, ?, ?)
+           ON CONFLICT(file_id, page) DO UPDATE SET status = excluded.status`
+        )
+        .run(fileId, page, status)
+      this.db.exec('COMMIT')
+    } catch (e) {
+      this.db.exec('ROLLBACK')
+      throw e
+    }
   }
 
   /** Pages with (next to) no text, to be read later by OCR. */
@@ -148,6 +196,7 @@ export class LibraryRepo {
   /** Stores OCR text for pages from…to (replacing what little text they had) and marks them read. */
   saveScans(fileId: number, from: number, to: number, pages: PageText[]): void {
     const byPage = new Map(pages.map((p) => [p.page, p.text]))
+    const current = this.db.prepare('SELECT body FROM library_pages WHERE file_id = ? AND page = ?')
     const remove = this.db.prepare('DELETE FROM library_pages WHERE file_id = ? AND page = ?')
     const insert = this.db.prepare(
       'INSERT INTO library_pages (body, file_id, page) VALUES (?, ?, ?)'
@@ -158,8 +207,11 @@ export class LibraryRepo {
     this.db.exec('BEGIN')
     try {
       for (let page = from; page <= to; page++) {
-        const text = byPage.get(page)?.trim()
-        if (text) {
+        const read = byPage.get(page)?.trim()
+        // A title-only page keeps its own title unless the picture held clearly more.
+        const before = (current.get(fileId, page) as Row | undefined)?.body as string | undefined
+        const text = read && before ? betterText(before, read) : read
+        if (text && text !== before) {
           remove.run(fileId, page)
           insert.run(text, fileId, page)
         }

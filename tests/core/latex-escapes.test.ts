@@ -63,6 +63,7 @@ describe('ask_check repairs LaTeX in its text fields', () => {
     const r = validateToolCall(
       'ask_check',
       {
+        words: 'Here is the next one.',
         kind: 'choice',
         prompt: 'As $h\to 0$, what is the limit?',
         options: [BROKEN, '$1$'],
@@ -81,7 +82,12 @@ describe('ask_check repairs LaTeX in its text fields', () => {
   it('repairs expectedLatex of a math check', () => {
     const r = validateToolCall(
       'ask_check',
-      { kind: 'math', prompt: 'Simplify.', expectedLatex: '\frac{1}{\nu}' },
+      {
+        words: 'Here is the next one.',
+        kind: 'math',
+        prompt: 'Simplify.',
+        expectedLatex: '\frac{1}{\nu}'
+      },
       teaching
     )
     expect(r.ok).toBe(true)

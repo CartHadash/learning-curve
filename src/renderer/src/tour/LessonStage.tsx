@@ -21,7 +21,7 @@ const nothing = (): void => undefined
 
 /**
  * The tour's lesson stage (first-time experience design 2026-12-05, "The stages"): the real
- * lesson parts (top bar with its step bar, teacher text, a check card with its confidence row)
+ * lesson parts (top bar with its plan tree, teacher text, a check card with its confidence row)
  * laid out as the lesson screen lays them out, with fixed example content. Nothing on it can be
  * clicked or typed into, and it makes no call to the app.
  */

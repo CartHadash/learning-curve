@@ -3,7 +3,13 @@
     "shape_matrix": "Matrix",
     "shape_column": "Column vector",
     "shape_arrow": "Vector arrow",
-    "new_line_hint": "Shift+Enter for a new line",
+    "vectors_tab": "Matrix and vectors",
+    "add_row": "+ row",
+    "add_column": "+ column",
+    "dot_product": "Dot product",
+    "cross_product": "Cross product",
+    "magnitude": "Magnitude",
+    "unit_vector": "Unit vector",
     "options": "Options",
     "your_answer": "Your answer",
     "explain_placeholder": "Explain it in your own words",
@@ -74,7 +80,11 @@
     "tests_passed_other": "{{passed}} of {{count}} tests passed",
     "editor_label": "Your code",
     "copy": "Copy code",
-    "copied": "Copied"
+    "copied": "Copied",
+    "install_apple": "Install Apple's tools",
+    "kit_downloading": "Getting the {{language}} tools ready…",
+    "kit_downloading_of": "Downloading the {{language}} tools: {{got}} of {{total}} MB",
+    "kit_unpacking": "Unpacking the {{language}} tools…"
   },
   "composer": {
     "photos_one": "1 photo goes with your next message.",
@@ -94,7 +104,8 @@
     "full_window": "Open over the whole window",
     "building": "Being built, you can carry on meanwhile",
     "try_again": "Try again",
-    "ready": "Your visual is ready"
+    "ready": "Your visual is ready",
+    "tutor_sees": "Your tutor can see what you tried here. None of it is graded."
   },
   "diagram": {
     "failed": "This diagram couldn’t be drawn, so here is what Claude wrote for it.",
@@ -200,13 +211,19 @@
   "plan_ready": {
     "text": "Your route is ready. Have a look at it, then start when you’re ready, or write below if you want anything changed first.",
     "open_plan": "Open the plan",
-    "start": "Start the lesson"
+    "start": "Start the lesson",
+    "tip": "{{name}} may suit this lesson better. {{reason}}",
+    "switch": "Switch",
+    "stay": "Stay"
   },
   "photos": {
     "add_another": "Add another photo",
     "add_first": "Add a photo of your working",
     "adding": "Adding your photo…",
-    "or_paste": "or paste or drop one here",
+    "or_drop": "or drop one here",
+    "too_many": "Up to {{max}} photos fit in one answer, so the rest were left out.",
+    "full": "{{max}} photos, the most one answer takes.",
+    "count": "{{n}} of {{max}}",
     "photo_alt": "Photo {{n}} of your working",
     "remove": "Remove photo {{n}}",
     "only_photos": "Photos only, up to {{max}} per answer."
@@ -302,6 +319,13 @@
     "heading": "This sitting",
     "slider": "Time for this sitting",
     "make_usual": "Make it my usual"
+  },
+  "sitting_pause": {
+    "title": "Time for this sitting",
+    "fits": "The whole lesson should fit: it needs about {{need}}.",
+    "pauses": "The lesson needs about {{need}}, so it pauses at the end of a step after about {{left}} and keeps its place for next time.",
+    "unknown": "The tutor plans the lesson around this time.",
+    "go": "Make the plan"
   },
   "dictation": {
     "start": "Dictate",

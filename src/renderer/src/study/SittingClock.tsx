@@ -1,4 +1,5 @@
-import { useRef, useState, type JSX } from 'react'
+import { useContext, useRef, useState, type JSX } from 'react'
+import { FirstRunContext } from '../first-run/FirstRunContext'
 import { useTranslation } from 'react-i18next'
 import { Popover } from '../components/menu/Popover'
 import { TimeGlass } from './TimeGlass'
@@ -17,8 +18,9 @@ export function SittingClock(): JSX.Element | null {
   const { sitting, running } = useClock()
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
+  const { time } = useContext(FirstRunContext)
 
-  if (!sitting) return null
+  if (!sitting || !time) return null
   const full = sitting.minutes * 60
   const used = Math.min(full, sitting.lessonSeconds ?? sitting.usedSeconds)
   const over = sitting.lessonSeconds === undefined ? sitting.over : used >= full

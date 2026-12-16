@@ -92,14 +92,14 @@ describe('the tour overlay', () => {
     expect(screen.getByText('2 of 5')).toBeTruthy()
   })
 
-  it('shows the four menus on the first stop as a small table', () => {
+  it('shows the menus on the first stop as a small table', () => {
     setup()
     const rows = within(dialog()).getAllByRole('row')
     expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual([
       'Teach / Practice',
       'Model',
       'Effort',
-      'Style'
+      'Voice / Shape'
     ])
     expect(rows[1].querySelector('td')?.textContent).toBe('how capable the teacher is')
     fireEvent.click(screen.getByRole('button', { name: /^Next/ }))

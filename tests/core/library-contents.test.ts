@@ -15,6 +15,8 @@ describe('looksScanned', () => {
     expect(looksScanned('  12 \n ')).toBe(true)
     expect(looksScanned('Figure 3.2')).toBe(true)
     expect(looksScanned('The three-way handshake opens a TCP connection.')).toBe(false)
+    // A slide with only a title of 20 letters is still a picture (picture slides design §1).
+    expect(looksScanned('2) Fictitious Integrals')).toBe(true)
   })
 })
 

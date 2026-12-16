@@ -13,9 +13,10 @@ import { PersonaLibrary } from './engine/personas'
 import { dbSettings, startLanguage } from './language/language-start'
 import { registerGraphViewHandlers } from './graph/graph-view-ipc'
 import { registerLanguageHandlers } from './language/language-ipc'
-import { registerPersonaHandlers } from './personas/personas-ipc'
+import { registerPersonaHandlers, registerVisualSkillHandlers } from './personas/personas-ipc'
+import { ensureVisualSkillsFolder, setVisualSkillsFolder } from './engine/visual-skills'
 import { registerProfileHandlers } from './setup/profile-ipc'
-import { registerFirstRunHandlers, tabChoice } from './setup/first-run-ipc'
+import { registerFirstRunHandlers, studyTimeOn, tabChoice } from './setup/first-run-ipc'
 import { showExtras } from '../core/profile/first-run'
 import { rerunIds } from './setup/setup-ipc'
 import { makeSetupTools } from './setup/setup-tools'
@@ -59,6 +60,8 @@ import { registerVisualHandlers } from './visuals/visuals-ipc'
 import { appWindows } from './app/windows'
 import { LibraryRepo } from './db/library-repo'
 import { PdfText } from './library/pdftext'
+import { formatSections } from '../core/pipeline/found-sections'
+import { SectionsRepo } from './db/sections-repo'
 import { formatFound } from '../core/papers/found'
 import { SourceText } from './library/source-text'
 import { LibraryReader } from './library/library-reader'
@@ -97,6 +100,7 @@ import { registerBrief } from './brief/register-brief'
 import { registerAppData } from './app/register-app-data'
 import { registerSetup } from './setup/register-setup'
 import { registerPipeline } from './pipeline/register-pipeline'
+import type { FilePipeline } from './pipeline/file-pipeline'
 import { registerCode } from './code/register-code'
 import { registerSearchHandlers } from './search/search-ipc'
 import { registerPapers } from './papers/register-papers'
@@ -193,7 +197,12 @@ function backdrop(): string {
   return hex(resolveLook(look, nativeTheme.shouldUseDarkColors ? 'dark' : 'light').bg)
 }
 
+/** The opening plays in the launch's first window only (app/opening.ts). */
+let openingAsked = false
+
 function createWindow(): void {
+  const opening = openingAsked ? '' : '?opening=1'
+  openingAsked = true
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 1380,
@@ -229,9 +238,9 @@ function createWindow(): void {
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'] + opening)
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    mainWindow.loadFile(join(__dirname, '../renderer/index.html'), { search: opening })
   }
 }
 
@@ -336,7 +345,7 @@ app.whenReady().then(() => {
     language: () => language.get(),
     check: (html, facts) => checkVisual(html, hiddenPage(), { facts })
   })
-  registerVisualHandlers(demos)
+  registerVisualHandlers(demos, repo)
   app.on('before-quit', () => demos.close())
   const graphRepo = new GraphRepo(db)
   graphRepo.failInterruptedRuns()
@@ -406,6 +415,14 @@ app.whenReady().then(() => {
   } catch (e) {
     console.error('[personas] could not make the folder', e)
   }
+  // His own visual skills (visual skills Build B): `.md` files beside the built-in four.
+  const visualSkillsDir = join(app.getPath('userData'), 'visual-skills')
+  setVisualSkillsFolder(visualSkillsDir)
+  try {
+    ensureVisualSkillsFolder(visualSkillsDir)
+  } catch (e) {
+    console.error('[visual skills] could not make the folder', e)
+  }
   // Long lessons continue from compact notes, to save his usage (study tools design §4).
   const compactor = new LessonCompactor({ repo, backend })
   const libraryReader = new LibraryReader({
@@ -414,7 +431,15 @@ app.whenReady().then(() => {
     spotlight,
     tempDir: app.getPath('temp')
   })
-  const studyClock = new StudyClock({ db, settings: settingsStore, today: localToday })
+  // Study time can be switched off as a whole in Settings › General: then nothing counts and the
+  // tutor neither hears about the sitting nor pauses for it after the probe.
+  const timeOn = (): boolean => studyTimeOn(settingsStore)
+  const studyClock = new StudyClock({
+    db,
+    settings: settingsStore,
+    today: localToday,
+    counting: timeOn
+  })
   const slipsRepo = new SlipsRepo(db)
   registerSlipsHandlers({
     slips: slipsRepo,
@@ -423,6 +448,7 @@ app.whenReady().then(() => {
   })
   const runner = new TurnRunner({
     sitting: () => studyClock.current(),
+    pauseForSitting: timeOn,
     personas,
     learner: () => profileRepo.get()?.profile.summary ?? null,
     compact: (id, signal) => compactor.notes(id, signal),
@@ -471,6 +497,15 @@ app.whenReady().then(() => {
         return formatFound(found, (q) => bank.getPastPaper(q.pastPaperId)?.session ?? '')
       }
     },
+    // Sections of his notes, slides and photos, for the lesson's subject (pipeline run 5); a
+    // lesson with no subject looks in all of them.
+    sections: {
+      find: (sessionId, a) => {
+        const subjectId = subjectsRepo.tags(sessionId)[0]?.subjectId ?? null
+        const found = new SectionsRepo(db!).find({ subjectId, ...a, limit: a.limit ?? 8 })
+        return formatSections(found, (id) => libraryRepo.getFile(id)?.name ?? '')
+      }
+    },
     // The first-run setup conversation (first-run setup design 2026-12-04, §3).
     setup: makeSetupTools({
       profile: profileRepo,
@@ -503,12 +538,15 @@ app.whenReady().then(() => {
     sessions: repo,
     emit: () => emit({ sessionId: '', kind: 'inbox', data: null })
   })
+  // Made further down (it needs the indexer); inbox PDFs reach it once it exists.
+  let filePipeline: FilePipeline | null = null
   const { telegram, telegramToken } = registerTelegram({
     inbox: inboxRepo,
     settings: settingsStore,
     subjects: subjectsRepo,
     uploadsDir,
-    emit
+    emit,
+    pipeline: () => filePipeline
   })
 
   const todayService = registerToday({
@@ -593,9 +631,12 @@ app.whenReady().then(() => {
     reviewsRepo,
     (practice) => (practice ? personas.practiceDefaultId() : personas.defaultId()),
     usageRecord.count,
-    identity.claudeConfigDir
+    identity.claudeConfigDir,
+    // His inbox's photos and PDFs live in the app's data folder; they can still be lesson files.
+    (path) => inboxRepo.hasFile(path)
   )
   registerPersonaHandlers({ personas, dir: personasDir })
+  registerVisualSkillHandlers({ dir: visualSkillsDir })
   registerProfileHandlers({ profile: profileRepo, subjects: subjectsRepo })
   registerFirstRunHandlers({ profile: profileRepo, settings: settingsStore })
   registerGraphViewHandlers({ settings: settingsStore })
@@ -647,8 +688,10 @@ app.whenReady().then(() => {
     folder: () => papersRepo.trackerFolder() ?? libraryRepo.getFolders()[0] ?? null
   })
   // Files he adds (packs and past papers first) are prepared once, in the background.
-  registerPipeline({
+  filePipeline = registerPipeline({
     db,
+    // Apple's on-device labeller sits beside the PDF helper too.
+    labelBin: join(dirname(pdfHelper), 'lc-label'),
     papers: papersRepo,
     library: libraryRepo,
     sources,
@@ -656,7 +699,10 @@ app.whenReady().then(() => {
     subjects: subjectsRepo,
     backend,
     tracker,
-    emit
+    emit,
+    pdf,
+    settings: settingsStore,
+    tempDir: app.getPath('temp')
   })
   registerCode({ count: usageRecord.count })
   registerSearchHandlers(() => db!)

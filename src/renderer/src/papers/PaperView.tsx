@@ -94,38 +94,47 @@ export function PaperView({
       )}
 
       {paper.status === 'ready' && (
-        <div className="paper-actions">
-          <button
-            className="btn btn-primary"
-            onClick={() =>
-              void window.lc
-                .invoke('papers:start', { id: paper.id, mode: 'app' })
-                .then((a) => onSit(a.id), fail)
-            }
-          >
-            {t('papers.paper.sit_here')}
-          </button>
-          <button
-            className="btn"
-            onClick={() =>
-              void window.lc.invoke('papers:print', { id: paper.id, which: 'paper' }).catch(fail)
-            }
-          >
-            {t('papers.paper.print')}
-          </button>
-          <button
-            className="btn"
-            onClick={() =>
-              void window.lc
-                .invoke('papers:start', { id: paper.id, mode: 'print' })
-                .then((a) => onSit(a.id), fail)
-            }
-          >
-            {t('papers.paper.add_written')}
-          </button>
-          {d.schemeOpen && (
+        /* Two ways to sit it, his choice each time. */
+        <div className="paper-ways">
+          <div className="paper-way">
+            <div>
+              <h2>{t('papers.paper.way_screen')}</h2>
+              <p className="muted">{t('papers.paper.way_screen_note')}</p>
+            </div>
+            <button
+              className="btn btn-primary"
+              onClick={() =>
+                void window.lc
+                  .invoke('papers:start', { id: paper.id, mode: 'app' })
+                  .then((a) => onSit(a.id), fail)
+              }
+            >
+              {t('papers.paper.sit_here')}
+            </button>
+          </div>
+          <div className="paper-way">
+            <div>
+              <h2>{t('papers.paper.way_paper')}</h2>
+              <p className="muted">{t('papers.paper.way_paper_note')}</p>
+            </div>
             <button
               className="btn"
+              onClick={() =>
+                void window.lc
+                  .invoke('papers:start', { id: paper.id, mode: 'print' })
+                  .then(async (a) => {
+                    await window.lc.invoke('papers:print', { id: paper.id, which: 'paper' })
+                    onSit(a.id)
+                  })
+                  .catch(fail)
+              }
+            >
+              {t('papers.paper.sit_on_paper')}
+            </button>
+          </div>
+          {d.schemeOpen && (
+            <button
+              className="link-button paper-way-scheme"
               onClick={() =>
                 void window.lc
                   .invoke('papers:print', { id: paper.id, which: 'markscheme' })
@@ -152,9 +161,13 @@ export function PaperView({
                     ? t('papers.paper.confirmed', { got, count: marks })
                     : a.status === 'draft'
                       ? t('papers.paper.draft', { got, marks })
-                      : a.status === 'failed'
-                        ? t('papers.paper.marking_failed')
-                        : t('papers.paper.being_marked')
+                      : a.status === 'read'
+                        ? t('papers.paper.reading_to_check')
+                        : a.status === 'reading'
+                          ? t('papers.paper.being_read')
+                          : a.status === 'failed'
+                            ? t('papers.paper.marking_failed')
+                            : t('papers.paper.being_marked')
               return (
                 <li key={a.id}>
                   <button className="link-button" onClick={() => onSit(a.id)}>

@@ -100,7 +100,7 @@ export class PaperWriter {
           if (!v.ok) return { text: v.error, isError: true }
           if (v.value.name === 'paper_done') {
             finished = true
-            return { text: 'The paper is finished.' }
+            return { text: 'The paper is finished.', endTurn: true }
           }
           const { reused, topic } = v.value
           const parts = reused ? asPrinted(v.value.parts, reused) : v.value.parts
@@ -190,6 +190,7 @@ export class PaperWriter {
       `Paper: ${paper.subject}, ${paper.paper}. ${paper.minutes} minutes, ${paper.calculator ? 'calculator allowed' : 'no calculator'}.`,
       `Topics: ${paper.topics.length ? paper.topics.join(', ') : 'any in the syllabus'}.`,
       `Target: about ${target} marks.`,
+      scopeLine(paper),
       `His description: ${paper.description || '(none)'}`,
       '',
       'Style of his past papers:',
@@ -202,7 +203,8 @@ export class PaperWriter {
         '',
         paper.mix === 'past'
           ? 'Build the paper mostly from real questions in his files: look for them with find_questions, then add them with reuse. Write new questions only where none fit.'
-          : 'Mix in some real questions from his files: look for them with find_questions, then add them with reuse.'
+          : 'Mix in some real questions from his files: look for them with find_questions, then add them with reuse.',
+        'Prefer real questions he has not used yet (find_questions lists the least used first), on the topics of the scope.'
       )
       if (topics.length)
         lines.push(
@@ -225,6 +227,16 @@ export class PaperWriter {
 }
 
 const paperId = (p: Paper): string => p.id
+
+/** What the paper covers, as he chose it on the form. */
+function scopeLine(p: Paper): string {
+  const topics = p.topics.join(', ')
+  if (p.scope === 'weak' && topics)
+    return `Scope: his weak spots (${topics}). Give them most of the marks, as exam-style questions; one that links a weak spot to another topic is welcome.`
+  if (p.scope === 'topic' && topics)
+    return `Scope: one topic only (${topics}). Every question tests it.`
+  return 'Scope: a full mock of this paper, spread across the syllabus the way the real exam is.'
+}
 
 /** find_questions calls one turn may make, so a confused turn can't run on. */
 const MAX_FINDS = 8

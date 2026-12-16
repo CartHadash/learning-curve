@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { transaction, type Db } from './connection'
-import type { TrackerImport } from '../../core/marks/tracker-import'
 import type {
   Assessment,
   ResultWithTopics,
@@ -12,83 +11,11 @@ import { RECENT_DAYS, daysBefore, isGap, topicScore } from '../../core/marks/top
 import { tMain } from '../language/i18n'
 
 type Row = Record<string, unknown>
-const MATH = 'math-aa-hl'
 const bool = (v: unknown): boolean | null => (v === null || v === undefined ? null : v === 1)
 
 /** Confirmed marks: results with per-topic marks, his topic notes and assessments. */
 export class MarksRepo {
   constructor(private readonly db: Db) {}
-
-  /** Stores an AA HL Tracker import. Rows keep their tracker ids, so importing again updates them. */
-  importTracker(t: TrackerImport): { papers: number; notes: number; assessments: number } {
-    const result = this.db.prepare(
-      `INSERT INTO results (subject_id, source, source_id, name, date, got, max, t_allowed, t_used,
-         calc, timed, well, improve, created_at)
-       VALUES (?, 'tracker', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(source, source_id) DO UPDATE SET name = excluded.name, date = excluded.date,
-         got = excluded.got, max = excluded.max, t_allowed = excluded.t_allowed,
-         t_used = excluded.t_used, calc = excluded.calc, timed = excluded.timed,
-         well = excluded.well, improve = excluded.improve
-       RETURNING id`
-    )
-    const clearTopics = this.db.prepare('DELETE FROM result_topics WHERE result_id = ?')
-    const topic = this.db.prepare(
-      'INSERT INTO result_topics (result_id, topic_id, got, max) VALUES (?, ?, ?, ?)'
-    )
-    const note = this.db.prepare(
-      `INSERT INTO topic_notes (topic_id, note, may, severity, suggestion) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(topic_id) DO UPDATE SET note = excluded.note, may = excluded.may,
-         severity = excluded.severity, suggestion = excluded.suggestion`
-    )
-    const assessment = this.db.prepare(
-      `INSERT INTO assessments (source_id, subject_id, name, date, kind, papers, reported, target, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(source_id) DO UPDATE SET name = excluded.name, date = excluded.date,
-         kind = excluded.kind, papers = excluded.papers, reported = excluded.reported,
-         target = excluded.target, note = excluded.note`
-    )
-    const now = new Date().toISOString()
-    this.db.exec('BEGIN')
-    try {
-      for (const p of t.papers) {
-        const { id } = result.get(
-          MATH,
-          p.sourceId,
-          p.name,
-          p.date,
-          p.got,
-          p.max,
-          p.tAllowed,
-          p.tUsed,
-          p.calc,
-          p.timed === null ? null : p.timed ? 1 : 0,
-          p.well,
-          p.improve,
-          now
-        ) as { id: number }
-        clearTopics.run(id)
-        for (const m of p.topics) topic.run(id, m.topicId, m.got, m.max)
-      }
-      for (const n of t.notes) note.run(n.topicId, n.note, n.may, n.severity, n.suggestion)
-      for (const a of t.assessments)
-        assessment.run(
-          a.sourceId,
-          MATH,
-          a.name,
-          a.date,
-          a.kind,
-          JSON.stringify(a.papers),
-          a.reported,
-          a.target,
-          a.note
-        )
-      this.db.exec('COMMIT')
-    } catch (e) {
-      this.db.exec('ROLLBACK')
-      throw e
-    }
-    return { papers: t.papers.length, notes: t.notes.length, assessments: t.assessments.length }
-  }
 
   /** A subject's confirmed results, newest first, each with its per-topic marks. */
   results(subjectId: string): ResultWithTopics[] {

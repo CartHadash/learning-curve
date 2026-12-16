@@ -12,6 +12,7 @@ import type {
   Paper,
   PaperAttempt,
   PaperQuestion,
+  PaperScope,
   PastPaper,
   PastQuestionView
 } from '../core/papers/types'
@@ -21,6 +22,7 @@ export type { SessionTag, Subject, Topic, SubjectWithTopics } from '../core/subj
 export type { ProficiencyLevel, TopicProficiency } from '../core/subjects/proficiency'
 import type { Job } from '../core/processes/claude-processes'
 import type { DictationEvent } from '../core/dictation/words'
+import type { KitStatus } from '../core/code/kit-status'
 import type { Topic as HomeTopic } from '../core/home/topics'
 export type { DeadlineRow } from '../core/today/deadlines'
 export type { TodayView } from '../core/today/view'
@@ -104,10 +106,10 @@ export type ExtraTab = 'deadlines' | 'papers'
 /** A part of the start screen he can hide: the Continue line, or the week mark at the bottom left. */
 export type HomePart = 'resume' | 'corner'
 /**
- * A thing he can switch on or off in Settings: a tab, the grade boundaries on a subject's page, or
- * a part of the start screen.
+ * A thing he can switch on or off in Settings: a tab, the grade boundaries on a subject's page, a
+ * part of the start screen, or study time (the clock, the sitting and the minutes) as a whole.
  */
-export type ExtraSwitch = ExtraTab | 'boundaries' | HomePart
+export type ExtraSwitch = ExtraTab | 'boundaries' | HomePart | 'time'
 
 /** The first-time tour and the exam tools (first-time tour design 2026-12-05). */
 export interface FirstRunState {
@@ -123,6 +125,11 @@ export interface FirstRunState {
   resume: boolean
   /** The start screen's week mark at the bottom left is shown (on until he switches it off). */
   corner: boolean
+  /**
+   * Study time is on (until he switches it off): the study clock counts, the lesson shows its sand
+   * clock and the sitting screen, the tutor hears about the sitting, and the week shows minutes.
+   */
+  time: boolean
 }
 
 export interface ProfileView {
@@ -225,8 +232,15 @@ const ALLOWED: Record<Channel, true> = {
   'setup:add-file': true,
   'setup:open': true,
   'personas:open-folder': true,
+  'visual-skills:list': true,
+  'visual-skills:open-folder': true,
   'settings:lesson-size': true,
   'code:run': true,
+  'code:kits': true,
+  'code:kit': true,
+  'code:install': true,
+  'code:remove': true,
+  'code:prepare': true,
   'settings:set-lesson-size': true,
   'settings:language': true,
   'settings:set-language': true,
@@ -262,10 +276,13 @@ const ALLOWED: Record<Channel, true> = {
   'turn:retry': true,
   'turn:message': true,
   'turn:jump': true,
+  'turn:plan': true,
+  'lesson:style-tip': true,
   'lesson:directions': true,
   'lesson:extend': true,
   'turn:stop': true,
   'demo:retry': true,
+  'demo:activity': true,
   'side:ask': true,
   'uploads:save': true,
   'library:get': true,
@@ -300,11 +317,14 @@ const ALLOWED: Record<Channel, true> = {
   'papers:retry': true,
   'papers:print': true,
   'pipeline:add': true,
+  'pipeline:pick': true,
   'pipeline:list': true,
   'pipeline:set': true,
   'pipeline:approve': true,
   'pipeline:retry': true,
-  'papers:retry-past': true,
+  'pipeline:import-history': true,
+  'pipeline:vision': true,
+  'pipeline:set-vision': true,
   'papers:remove-past': true,
   'papers:tracker-folder': true,
   'papers:open-tracker': true,
@@ -313,6 +333,9 @@ const ALLOWED: Record<Channel, true> = {
   'papers:save-answers': true,
   'papers:submit': true,
   'papers:mark': true,
+  'papers:mark-question': true,
+  'papers:approve-reading': true,
+  'papers:report-reading': true,
   'papers:edit-mark': true,
   'papers:confirm': true,
   'papers:practise-lost': true,
@@ -419,7 +442,6 @@ export interface PapersOverview {
     }
   >
   /** toCheck: questions that may have been cut off when read (see their pages). */
-  /** progress: the part being read now, out of how many (while it is read). */
   pastPapers: Array<
     PastPaper & {
       name: string
@@ -427,7 +449,6 @@ export interface PapersOverview {
       marks: number
       done: number
       toCheck?: number
-      progress?: { part: number; of: number } | null
     }
   >
   trackerFolder: string | null
@@ -445,6 +466,8 @@ export interface PaperDetail {
   attempts: PaperAttempt[]
   /** Whether the markscheme can be shown (after a confirmed marking). */
   schemeOpen: boolean
+  /** Whether its markscheme can be printed: once marked, or once he chose to sit it on paper. */
+  schemePrintable?: boolean
   /** Questions taken from his files, by paper question id: text or a picture of the page. */
   past: Record<string, PastQuestionView>
 }
@@ -458,6 +481,8 @@ export interface NewPaperRequest {
   minutes: number
   calculator: boolean
   mix: 'new' | 'mixed' | 'past'
+  /** Full mock, weak spots or one topic (absent: full). */
+  scope?: PaperScope
   model?: ModelId
   effort?: EffortId
 }
@@ -517,11 +542,15 @@ export const SIGN_IN_EVENT = 'setup:sign-in'
 /** Words heard while he dictates, sent to the window that is listening. */
 export const DICTATION_EVENT = 'dictation:words'
 
+/** Sent to every window while a language kit installs, and when it is done. */
+export const KIT_EVENT = 'code:kit-status'
+
 export interface LcApi {
   invoke<C extends Channel>(channel: C, payload: Req<C>): Promise<Res<C>>
   on(event: typeof TURN_UPDATE_EVENT, cb: (u: TurnUpdate) => void): () => void
   on(event: typeof SIGN_IN_EVENT, cb: (s: SignInState) => void): () => void
   on(event: typeof DICTATION_EVENT, cb: (e: DictationEvent) => void): () => void
+  on(event: typeof KIT_EVENT, cb: (s: KitStatus) => void): () => void
   /** Where a file he dropped on the window lives on his Mac ('' when it has no path). */
   pathFor(file: File): string
 }

@@ -121,7 +121,8 @@ const SHOWN: Shown = {
   papers: true,
   boundaries: false,
   resume: true,
-  corner: true
+  corner: true,
+  time: true
 }
 /** The stored answer, each part falling back to `was` where it is missing. */
 function shownFrom(s: Partial<FirstRunState> | null | undefined, was: Shown = SHOWN): Shown {
@@ -130,7 +131,8 @@ function shownFrom(s: Partial<FirstRunState> | null | undefined, was: Shown = SH
     papers: s?.papers ?? was.papers,
     boundaries: s?.boundaries ?? was.boundaries,
     resume: s?.resume ?? was.resume,
-    corner: s?.corner ?? was.corner
+    corner: s?.corner ?? was.corner,
+    time: s?.time ?? was.time
   }
 }
 
@@ -523,7 +525,9 @@ function MainApp({
     goal: string,
     sources: string[],
     options: LessonOptions,
-    practice?: { targets: number[] }
+    practice?: { targets: number[] },
+    /** From his own words: the start box or a floating idea (the tutor may suggest a style). */
+    ownStart = false
   ): Promise<void> {
     const { mode: _mode, ...choice } = options
     void _mode
@@ -531,7 +535,7 @@ function MainApp({
       goal,
       sources,
       ...choice,
-      ...(practice ? { kind: 'practice' as const, targets: practice.targets } : {})
+      ...(practice ? { kind: 'practice' as const, targets: practice.targets } : { ownStart })
     })
     setGraph(null)
     setPanel(null)
@@ -610,8 +614,9 @@ function MainApp({
           sessions={sessions}
           colours={colours}
           selectedId={panel ? null : selectedId}
-          // The tour points at its tabs, so it stays out while the tour runs.
-          open={sidebarOpen || touring !== null}
+          // While the tour runs, each stop says whether the sidebar is out: it points at its tabs,
+          // except on the lesson stops, where it would cover the plan tree. Out as it fades away.
+          open={touring ? (liveStop?.sidebar ?? true) : sidebarOpen}
           onOpenChange={setSidebarOpen}
           onTab={openTab}
           onOpenLesson={openLesson}
@@ -794,7 +799,9 @@ function MainApp({
                   />
                 ) : (
                   <NewSessionForm
-                    onCreate={createSession}
+                    onCreate={(goal, sources, options, practice) =>
+                      createSession(goal, sources, options, practice, true)
+                    }
                     resume={resumeTarget(sessions)}
                     onResume={openLesson}
                     nextDue={deadlines ? nextDue : null}

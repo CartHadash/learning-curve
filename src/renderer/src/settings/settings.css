@@ -565,3 +565,16 @@
 .slip-when {
   white-space: nowrap;
 }
+
+/* Programming languages: Install and Remove side by side (CodeLanguagesSetting). */
+.code-kit-actions {
+  display: flex;
+  gap: 8px;
+}
+.setting-group + .setting-group,
+.setting-group + .setting-rows {
+  margin-top: 14px;
+}
+.setting-group > .setting-desc {
+  margin: -4px 0 0;
+}

@@ -1,7 +1,8 @@
 /**
  * `npm run check:visuals`: tries visuals in real hidden windows, under Electron, and exits 1 on any
  * surprise. `npm run check:visuals -- <page.html> [facts]` tries one finished page instead, and
- * `-- --shots <folder>` also saves a picture of every good page, light and dark.
+ * `-- --shots <folder>` also saves a picture of every good page, light and dark, and `-- --canvas`
+ * tries only the canvas pictures.
  */
 import { app, BrowserWindow, nativeTheme, protocol } from 'electron'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -11,19 +12,30 @@ import { checkVisual } from '../../src/core/engine/visual-check'
 import { visualPage } from '../../src/main/engine/visual-page'
 import { hiddenPage, type HiddenPage } from '../../src/main/visuals/check-window'
 import { DEMO_SCHEME, serveDemo } from '../../src/main/visuals/demo-protocol'
-import { extractVisualCode } from '../../src/core/engine/demo'
 import { VISUAL_SKILL_IDS } from '../../src/core/engine/visual-skill'
 import { visualSkill } from '../../src/main/engine/visual-skills'
 import { BAD, GOOD as PARTS, type Fixture } from './fixtures'
+import parts from '../../src/main/engine/prompts/visual-parts.md?raw'
 
-/** Pages that must pass: one for each part, and the example in each skill. */
+/** The complete examples in the parts the builder is told about: those with tests. */
+const blocks = (md: string): string[] =>
+  [...md.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]).filter((js) => js.includes('tests:'))
+const facts = (js: string): number => js.match(/\bfact:/g)?.length ?? 1
+
+/** Pages that must pass: one for each part, and every example in the prompts. */
 const GOOD: Fixture[] = [
   ...PARTS,
-  ...VISUAL_SKILL_IDS.map((id) => ({
-    name: `example-${id}`,
-    js: extractVisualCode(visualSkill(id).body)!.js,
-    facts: 2
-  }))
+  ...VISUAL_SKILL_IDS.flatMap((id) =>
+    blocks(visualSkill(id).body).map((js, i, all) => ({
+      name: `example-${id}${all.length > 1 ? `-${i + 1}` : ''}`,
+      js,
+      facts: facts(js)
+    }))
+  ),
+  // The parts' first block only shows the shape of a script; the complete ones start with a note.
+  ...blocks(parts)
+    .filter((js) => js.startsWith('//'))
+    .map((js, i) => ({ name: `example-parts-${i + 1}`, js, facts: facts(js) }))
 ]
 
 const scratch = mkdtempSync(join(tmpdir(), 'lc-visuals-'))
@@ -172,6 +184,156 @@ async function loopInALesson(): Promise<void> {
   win.destroy()
 }
 
+/** The canvas pictures in the skills: Fourier circles, a field of specks, a complex function. */
+const CANVAS = GOOD.filter((f) => /ui\.canvas/.test(f.js) && /^example-/.test(f.name))
+const STAGE = "document.querySelector('.sp-stage')"
+const INKED = `(() => { const c = ${STAGE}.querySelector('canvas'); const d = c.getContext('2d')
+  .getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 3) return true; return false })()`
+const RECT = `(() => { const r = ${STAGE}.getBoundingClientRect(); const c = ${STAGE}.querySelector('canvas')
+  return { x: r.x, y: r.y, w: r.width, h: r.height, cw: c.width, dpr: devicePixelRatio, k: ${STAGE}.lcStage.k } })()`
+interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+  cw: number
+  dpr: number
+  k: number
+}
+
+/** What jsdom cannot see: canvases with ink, sized and resized, replayed, looping, still. */
+async function canvases(): Promise<void> {
+  result(
+    'the skills have three canvas pictures',
+    CANVAS.length === 3 ? '' : `found ${CANVAS.length}`
+  )
+  for (const f of CANVAS) {
+    const p = hiddenPage()
+    try {
+      await p.open(page(f.js))
+      await p.width(640)
+      await wait(300)
+      const card = await p.call<Rect>(RECT)
+      const inked = await p.call<boolean>(INKED)
+      result(
+        `${f.name}: drawn, at most 560 by 400 in the lesson`,
+        inked && card.w <= 560 && card.h <= 400 ? '' : `ink ${inked}, ${card.w} by ${card.h}`
+      )
+      await p.width(380)
+      await wait(300)
+      const narrow = await p.call<Rect>(RECT)
+      const sharp = narrow.cw === Math.round(narrow.w * narrow.dpr)
+      result(
+        `${f.name}: redrawn sharp when the window narrows`,
+        narrow.w <= 380 - 32 && sharp && (await p.call<boolean>(INKED))
+          ? ''
+          : `${narrow.w} wide, canvas ${narrow.cw}`
+      )
+    } finally {
+      p.close()
+    }
+  }
+
+  // A watch on a canvas starts by itself, and Replay takes it back to the start.
+  const fourier = CANVAS.find((f) => /pen\.circles/.test(f.js))
+  if (fourier) {
+    const p = hiddenPage()
+    try {
+      await p.open(page(fourier.js))
+      await wait(1600)
+      const moving = await p.call<{ t: number }>(`${STAGE}.lcStage.now`)
+      await p.call(
+        "[...document.querySelectorAll('button')].find((b) => b.textContent === 'Replay').click()"
+      )
+      const back = await p.call<{ step: number; t: number }>(`${STAGE}.lcStage.now`)
+      result(
+        'a canvas watch plays, and Replay starts it again',
+        moving.t > 0 && back.step === 0 && back.t < 0.05
+          ? ''
+          : `t ${moving.t}, then ${JSON.stringify(back)}`
+      )
+    } finally {
+      p.close()
+    }
+  }
+
+  // A loop goes round again, and its specks carry on rather than starting afresh.
+  const loop = page(`visual({ kind: 'watch', loop: true,
+    steps: [{ say: 'a', ms: 300, hold: 0 }, { say: 'b', ms: 300, hold: 0 }],
+    compute: () => 1,
+    draw: (ui) => ui.canvas('c', { draw: (pen) => pen.swarm('s', (x, y) => [1, 0.2 * x], { count: 400 }) }) })`)
+  {
+    const p = hiddenPage()
+    try {
+      await p.open(loop)
+      await wait(800)
+      const specks = `${STAGE}.lcStage.keep['swarm:s'].ps`
+      await p.call(`window.before = ${specks}`)
+      await wait(1400)
+      const kept = await p.call<boolean>(`${specks} === window.before`)
+      const lap = await p.call<number>('LC.lap')
+      const ended = await p.call<boolean>(
+        "document.querySelector('main').hasAttribute('data-ended')"
+      )
+      result(
+        'a looping watch goes round again, its specks drifting on',
+        lap >= 1 && !ended && kept ? '' : `lap ${lap}, ended ${ended}, specks kept ${kept}`
+      )
+    } finally {
+      p.close()
+    }
+  }
+
+  // A still stands in the middle of the whole window, its words grown with it.
+  const still = CANVAS.find((f) => /pen\.complex/.test(f.js))
+  if (still) {
+    const p = hiddenPage()
+    try {
+      await p.open(page(still.js))
+      p.win.setContentSize(1280, 800)
+      await p.win.loadURL('lc-demo://check/?full')
+      await wait(400)
+      const r = await p.call<Rect>(RECT)
+      const off = [r.x + r.w / 2 - 640, r.y + r.h / 2 - 400].map((v) => Math.abs(Math.round(v)))
+      result(
+        'a still is centred over the whole window, with larger words',
+        off[0] <= 2 && off[1] <= 24 && r.k > 1.5 && r.w > 900
+          ? ''
+          : `off by ${off}, ${r.w} wide, k ${r.k}`
+      )
+    } finally {
+      p.close()
+    }
+  }
+
+  // With Reduce Motion, each picture is a still: the circles' outline whole, the specks unmoving.
+  for (const f of CANVAS.filter((g) => /kind: 'watch'/.test(g.js))) {
+    const p = hiddenPage()
+    try {
+      await p.open(page(f.js))
+      // As if Reduce Motion were on in macOS, for this page only; then it starts again.
+      p.win.webContents.debugger.attach()
+      await p.win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+      })
+      await p.win.loadURL('lc-demo://check/')
+      await wait(1200)
+      const now = await p.call<{ t: number }>(`${STAGE}.lcStage.now`)
+      const drifting = await p.call<boolean>(
+        `Object.values(${STAGE}.lcStage.keep).some((k) => !!k.ps)`
+      )
+      result(
+        `${f.name}: with Reduce Motion, a still at the end of each scene`,
+        now.t === 1 && !drifting && (await p.call<boolean>(INKED))
+          ? ''
+          : `t ${now.t}, specks drifting ${drifting}`
+      )
+    } finally {
+      p.close()
+    }
+  }
+}
+
 async function shots(folder: string): Promise<void> {
   mkdirSync(folder, { recursive: true })
   for (const theme of ['light', 'dark'] as const) {
@@ -206,6 +368,7 @@ async function shots(folder: string): Promise<void> {
 async function run(args: string[]): Promise<void> {
   const i = args.indexOf('--shots')
   if (i >= 0) return shots(args[i + 1])
+  if (args[0] === '--canvas') return canvases()
   if (args[0]) {
     const found = await checkVisual(readFileSync(args[0], 'utf8'), hiddenPage(), {
       facts: Number(args[1] ?? 1)
@@ -216,6 +379,7 @@ async function run(args: string[]): Promise<void> {
   await realDrag()
   await fonts()
   await loopInALesson()
+  await canvases()
 }
 
 void app.whenReady().then(async () => {

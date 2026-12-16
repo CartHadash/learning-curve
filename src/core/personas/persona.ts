@@ -188,24 +188,22 @@ export function withPersona(base: string, p: Persona, use: PersonaUse, second?: 
   const head = `Teaching persona: ${p.name}.`
   const shape =
     use === 'lesson' && second
-      ? `\n\nLesson shape: ${second.name}. It decides how the lesson is built: how big each ` +
-        'step is, the order an idea comes in and how much detail goes in. The persona above ' +
-        'decides who is teaching: the tone, how you question and how checks feel. Where they ' +
-        `overlap, follow the shape on size and order and the persona on voice.\n\n<shape>\n${second.body}\n</shape>`
+      ? `\n\nLesson shape: ${second.name}. It decides how the lesson is built: the size of ` +
+        'each step, the order an idea comes in and how much detail goes in. The persona above ' +
+        'decides the voice: tone, how you question and how checks feel. Where they overlap, ' +
+        `the shape rules size and order and the persona voice.\n\n<shape>\n${second.body}\n</shape>`
       : ''
   const wrapper =
     use === 'side'
       ? `${head} Use this persona's tone and length only. Ignore anything it says about steps, ` +
         'checks, plans, roles or planted mistakes: every answer you give is correct and follows ' +
         'the rules above.'
-      : `${head} The learner chose this persona, so follow it on every step of the lesson, ` +
-        'from the first teaching step to the last. It decides how you teach and write (tone, ' +
-        "the kind of examples) and what each step's check asks the learner to " +
-        'do, such as explaining the idea to a classmate or finding a planted mistake. The ' +
-        'method above still holds throughout: you find out what the learner knows, follow ' +
-        'the plan, pose at most one question or check per turn, always with a tool, never ' +
-        'build on a step that has not landed, and use your tools as described. Only where ' +
-        'the persona asks for something the method rules out does the method decide, and ' +
-        'only on that point.'
+      : `${head} The learner chose this persona, so follow it on every step of the lesson. It ` +
+        "decides how you teach and write (tone, the kind of examples) and what each step's " +
+        'check asks the learner to do, such as explaining the idea to a classmate or finding a ' +
+        'planted mistake. The method above still holds: find out what the learner knows, follow ' +
+        'the plan, pose at most one question or check per turn, always with a tool, and never ' +
+        'build on a step that has not landed. Only where the persona asks for something the ' +
+        'method rules out does the method decide, and only on that point.'
   return `${base}\n\n${wrapper}\n\n<persona>\n${p.body}\n</persona>${shape}`
 }

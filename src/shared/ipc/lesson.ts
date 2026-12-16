@@ -1,5 +1,6 @@
 /** IPC channels for lessons, practice, turns, side questions, sheets, files and code runs. Combined into IpcContract in ../ipc.ts. */
-import type { CodeTest, TestResult } from '../../core/code/languages'
+import type { CodeTest, KitId, TestResult } from '../../core/code/languages'
+import type { KitStatus } from '../../core/code/kit-status'
 import type { TraceTable } from '../../core/code/trace'
 import type { LessonSheet } from '../../core/types'
 import type { SlipRow } from '../../core/slips/slips'
@@ -35,6 +36,8 @@ export interface LessonChannels {
       /** A practice session on these graph ideas (and/or the goal as a topic). */
       kind?: 'lesson' | 'practice'
       targets?: number[]
+      /** Started from his own words: the start box or a floating idea. */
+      ownStart?: boolean
     }
     res: Session
   }
@@ -45,18 +48,36 @@ export interface LessonChannels {
   'practice:end': { req: { sessionId: string }; res: void }
   /** The model and effort the start screen offers first (his last choice). */
   'lesson-options:defaults': { req: void; res: LessonOptions }
-  /** Runs his code from the code editor (Python or SQL) and returns what it printed. */
+  /**
+   * Runs his code from the code editor and returns what it printed. A language whose tools are
+   * missing installs them first when it can (code languages design 2026-12-15).
+   */
   'code:run': {
     req: { language: string; code: string; setup?: string; tests?: CodeTest[]; trace?: string[] }
     res: {
       output: string
       ok: boolean
       timedOut: boolean
+      /** Its tools are missing and couldn't be installed: nothing ran. */
+      missing?: boolean
       ms: number
       tests?: TestResult[]
       trace?: TraceTable
     }
   }
+  /** Each language kit's state, for Settings' Programming languages list (looked for afresh). */
+  'code:kits': { req: void; res: KitStatus[] }
+  /** One kit's state, for a code box. */
+  'code:kit': { req: { kit: KitId }; res: KitStatus }
+  /**
+   * Installs a kit: downloads the app's own copy, or for Apple's tools opens Apple's installer
+   * window. Returns at once; KIT_EVENT tells how it goes.
+   */
+  'code:install': { req: { kit: KitId }; res: KitStatus }
+  /** Removes the app's own copy of a kit. */
+  'code:remove': { req: { kit: KitId }; res: KitStatus }
+  /** A lesson in this language has started: installs its kit in the background if it can. */
+  'code:prepare': { req: { language: string }; res: KitStatus | null }
   /** How big the lesson's text is. */
   'settings:lesson-size': { req: void; res: LessonSize }
   'settings:set-lesson-size': { req: { size: LessonSize }; res: LessonSize }
@@ -89,6 +110,10 @@ export interface LessonChannels {
   }
   /** He picked an open step on the lesson map: the teacher's next turn starts on it. */
   'turn:jump': { req: { sessionId: string; nodeId: string }; res: void }
+  /** He pressed go on the sitting screen after the probe: the plan is made now. */
+  'turn:plan': { req: { sessionId: string }; res: void }
+  /** His answer to the tutor's suggestion of a better voice: switch to it, or stay. */
+  'lesson:style-tip': { req: { sessionId: string; choice: 'switch' | 'stay' }; res: Session }
   /** A finished lesson's two suggested ways on (empty for older lessons). */
   'lesson:directions': { req: { sessionId: string }; res: string[] }
   /** Continue a finished lesson in a direction: teaching opens again on the same plan. */
@@ -96,6 +121,8 @@ export interface LessonChannels {
   'turn:stop': { req: { sessionId: string }; res: void }
   /** Build a visual that couldn't be made once more. */
   'demo:retry': { req: { id: string }; res: void }
+  /** What he did inside a visual, as its page told it; checked again in main. */
+  'demo:activity': { req: { id: string; message: unknown }; res: boolean }
   'side:ask': {
     req: {
       sessionId: string

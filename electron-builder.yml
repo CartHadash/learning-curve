@@ -28,6 +28,8 @@ asarUnpack:
   - resources/**
   # Codex ships as a program in a platform package of @openai/codex; it must be runnable.
   - node_modules/@openai/codex*/**
+  # TypeScript checks his code in a utility process of its own, which loads it from a plain folder.
+  - node_modules/typescript/**
 mac:
   target:
     - target: dmg
@@ -43,3 +45,5 @@ mac:
 dmg:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
+# Electron fuses (RunAsNode, NODE_OPTIONS and --inspect off; app.asar only), set before signing.
+afterPack: scripts/after-pack.cjs

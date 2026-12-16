@@ -64,7 +64,11 @@ describe('traceAnswerLines', () => {
 describe('ask_check kind trace', () => {
   const ctx = { phase: 'teaching' as const, pendingCheckId: null, hasProbe: true, planIds: ['n1'] }
   const ask = (args: Record<string, unknown>): boolean =>
-    validateToolCall('ask_check', { prompt: 'Trace it.', ...args }, ctx).ok
+    validateToolCall(
+      'ask_check',
+      { words: 'Here is the next one.', prompt: 'Trace it.', ...args },
+      ctx
+    ).ok
   it('needs Python code to trace and one to six variable names', () => {
     expect(
       ask({ kind: 'trace', code: { language: 'python', starter: 'x = 1', trace: ['x'] } })
@@ -111,7 +115,12 @@ describe('trace names (review minors)', () => {
     const ok = (trace: string[]): boolean =>
       validateToolCall(
         'ask_check',
-        { prompt: 'T', kind: 'trace', code: { language: 'python', starter: 'x = 1', trace } },
+        {
+          words: 'Here is the next one.',
+          prompt: 'T',
+          kind: 'trace',
+          code: { language: 'python', starter: 'x = 1', trace }
+        },
         ctx
       ).ok
     expect(ok(['total '])).toBe(false)

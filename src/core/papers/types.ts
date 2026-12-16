@@ -128,6 +128,8 @@ export interface Paper {
   calculator: boolean
   /** How many past questions to mix in. */
   mix: 'new' | 'mixed' | 'past'
+  /** What the paper covers: the whole exam, his weak spots, or one topic (absent: full). */
+  scope?: PaperScope
   model: string
   effort: string
   status: 'writing' | 'ready' | 'failed'
@@ -161,6 +163,20 @@ export interface PartMark {
   pattern?: MistakePattern | null
 }
 
+/** What a generated paper covers. */
+export type PaperScope = 'full' | 'weak' | 'topic'
+
+/**
+ * One part of his handwritten answer as read from its photo, before any marking. He checks it
+ * beside the photo; `unsure` names the bits the reader could not make out for certain.
+ */
+export interface PartReading {
+  questionId: string
+  label: string
+  text: string
+  unsure: string[]
+}
+
 export interface PaperAttempt {
   id: string
   paperId: string
@@ -173,6 +189,12 @@ export interface PaperAttempt {
   photos: Record<string, string[]>
   draft: PartMark[] | null
   confirmed: PartMark[] | null
-  status: 'sitting' | 'submitted' | 'marking' | 'draft' | 'confirmed' | 'failed'
+  /** Marks he typed himself for a printed paper, keyed by "<questionId>:<label>". */
+  selfMarks?: Record<string, number>
+  /** His photographed answers as read, waiting for (or past) his check. */
+  reading?: PartReading[] | null
+  /** reading: his photos are being read; read: the reading waits for his check. */
+  status:
+    'sitting' | 'reading' | 'read' | 'submitted' | 'marking' | 'draft' | 'confirmed' | 'failed'
   error: string | null
 }

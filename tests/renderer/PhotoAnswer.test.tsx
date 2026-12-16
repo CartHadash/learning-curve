@@ -65,6 +65,29 @@ describe('photos of working', () => {
     expect(screen.queryByAltText('Photo 1 of your working')).toBeNull()
   })
 
+  it('takes up to ten photos by drop, says plainly when more are added, and sends all ten', async () => {
+    const onSubmit = vi.fn()
+    render(<CheckCard check={math} onSubmit={onSubmit} />)
+    expect(screen.getByText('or drop one here')).toBeTruthy()
+    const card = document.querySelector('.check-card')!
+    const many = Array.from({ length: 12 }, (_, i) => photo(`IMG_${i}.jpg`))
+    fireEvent.drop(card, { dataTransfer: { files: many } })
+    await screen.findByAltText('Photo 10 of your working')
+    expect(screen.queryByAltText('Photo 11 of your working')).toBeNull()
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Up to 10 photos fit in one answer, so the rest were left out.'
+    )
+    expect(screen.getByText('10 of 10')).toBeTruthy()
+    // Full: no button to add more, and another drop adds nothing.
+    expect(screen.queryByLabelText(/add a photo of your working/i)).toBeNull()
+    fireEvent.drop(card, { dataTransfer: { files: [photo('one-more.jpg')] } })
+    expect(invoke.mock.calls.filter(([c]) => c === 'uploads:save')).toHaveLength(10)
+    const submit = screen.getByRole('button', { name: /submit/i }) as HTMLButtonElement
+    await waitFor(() => expect(submit.disabled).toBe(false))
+    fireEvent.click(submit)
+    expect(onSubmit.mock.calls[0][0].photoPaths).toHaveLength(10)
+  })
+
   it('shows the photos on the answered card', () => {
     render(
       <CheckCard

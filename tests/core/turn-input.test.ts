@@ -95,6 +95,16 @@ describe('turnHeader', () => {
     expect(turnHeader(session)).toBe(turnHeader(session, []))
     expect(turnHeader(session)).not.toContain('Your last three')
   })
+  it("asks for the lesson's length while probing, only with study time on", () => {
+    const probing = { ...session, phase: 'probing' as const }
+    expect(turnHeader(probing, [], undefined, null, null, true)).toContain(
+      'Lesson length: when you call probe_done, add `minutes`'
+    )
+    expect(turnHeader(probing, [], undefined, null, null, false)).not.toContain('minutes')
+    expect(turnHeader(probing)).not.toContain('Lesson length')
+    // Once the probe is over there is nothing left to guess.
+    expect(turnHeader(session, [], undefined, null, null, true)).not.toContain('Lesson length')
+  })
 })
 
 describe('formatAnswerTurn: predictions and reading thoughts', () => {
@@ -106,5 +116,35 @@ describe('formatAnswerTurn: predictions and reading thoughts', () => {
     )
     expect(t).toContain('This was a prediction, asked before the explanation')
     expect(t).toContain('While reading: I expected the normal to be in the plane')
+  })
+})
+
+describe('shorter headers in a continuing conversation (token fix 2026-12-15)', () => {
+  it('the first turn leaves the goal line out, since its text gives the goal in full', async () => {
+    const { withoutGoal } = await import('../../src/core/engine/turn-input')
+    const s = {
+      phase: 'probing',
+      goal: 'Vectors\n\nfor the exam',
+      kind: 'lesson',
+      shortTitle: 'Vectors'
+    } as unknown as Session
+    expect(withoutGoal(turnHeader(s), s.goal)).toBe('[Phase: probing]')
+  })
+
+  it('shortens the lesson-length request once given, and keeps every other line', async () => {
+    const { resumedHeader, sourcesLine, LESSON_LENGTH_AGAIN } =
+      await import('../../src/core/engine/turn-input')
+    const { LESSON_LENGTH_LINE } = await import('../../src/core/study/sitting')
+    const files = sourcesLine([{ fileId: 3, name: 'notes.pdf' }])
+    const before = ['[Phase: probing]', 'Goal: Vectors', LESSON_LENGTH_LINE, files].join('\n')
+    expect(resumedHeader(before, before)).toBe(
+      ['[Phase: probing]', 'Goal: Vectors', LESSON_LENGTH_AGAIN, files].join('\n')
+    )
+    // Not given in full yet (a fresh conversation's first turn): sent as it is.
+    expect(resumedHeader('[Phase: probing]', before)).toBe(before)
+    const teaching = ['[Phase: teaching]', 'Goal: Vectors', 'Current plan step: Normals (n1)'].join(
+      '\n'
+    )
+    expect(resumedHeader(before, teaching)).toBe(teaching)
   })
 })

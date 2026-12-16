@@ -38,4 +38,27 @@ describe('YourData', () => {
     expect(await screen.findByText(/couldn.t measure your data/i)).toBeTruthy()
     expect(screen.getByRole('button', { name: /start fresh/i })).toBeTruthy()
   })
+
+  it('imports a question history and lists the rows that did not match', async () => {
+    const invoke = vi.fn(async (channel: string) => {
+      if (channel === 'app:data-info') return { dir: '/Users/x/LC', bytes: 1_000_000 }
+      if (channel === 'pipeline:import-history')
+        return {
+          matched: 3,
+          uses: 2,
+          unmatched: [
+            { row: 5, reason: 'no-file' },
+            { row: 8, reason: 'no-question' }
+          ]
+        }
+      return undefined
+    })
+    ;(window as unknown as { lc: unknown }).lc = { invoke, on: vi.fn(() => () => undefined) }
+    render(<YourData />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Import…' }))
+    expect(await screen.findByText(/3 rows matched questions in your files/)).toBeTruthy()
+    const table = screen.getByRole('table', { name: 'Rows that didn’t match' })
+    expect(table.textContent).toMatch(/5.*No file of yours has this name/)
+    expect(table.textContent).toMatch(/8.*No single question on this page/)
+  })
 })

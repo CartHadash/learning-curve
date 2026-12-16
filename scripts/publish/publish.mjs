@@ -343,6 +343,9 @@ function commitPublic(publicDir, identity, message, date) {
 
 const short = (sha) => sha.slice(0, 7)
 
+/** Git's raw date format in UTC ("<seconds> +0000"), so no commit shows the owner's time zone. */
+export const utcDate = (ms) => `${Math.floor(ms / 1000)} +0000`
+
 function printHits(log, hits) {
   for (const h of hits) log(`    ${h.where}  ${h.rule}  ${h.masked}`)
 }
@@ -404,7 +407,7 @@ export function publish({
     }
     if (dryRun) return 0
     writeChanges(publicDir, changes, repos)
-    commitPublic(publicDir, identity, FIRST_TITLE, new Date().toISOString())
+    commitPublic(publicDir, identity, FIRST_TITLE, utcDate(Date.now()))
     saveState(tip)
     log(`done: marked ${short(tip)} as published.`)
     return 0
@@ -420,7 +423,7 @@ export function publish({
   let failed = false
   for (const sha of list) {
     const message = publicMessage(git(privateDir, ['log', '-1', '--format=%B', sha]))
-    const date = git(privateDir, ['log', '-1', '--format=%aI', sha]).trim()
+    const date = utcDate(Number(git(privateDir, ['log', '-1', '--format=%at', sha]).trim()) * 1000)
     const title = message.split('\n')[0]
     const to = treeAt(privateDir, sha, rules)
     const changes = diffTrees(current, to)

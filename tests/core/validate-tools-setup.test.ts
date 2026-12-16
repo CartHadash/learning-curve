@@ -92,7 +92,11 @@ describe('setup tools', () => {
   })
 
   it('ask_question still works in setup', () => {
-    const r = validateToolCall('ask_question', { question: 'What do you study?' }, setup(0))
+    const r = validateToolCall(
+      'ask_question',
+      { words: 'Here is the next one.', question: 'What do you study?' },
+      setup(0)
+    )
     expect(r.ok).toBe(true)
   })
 

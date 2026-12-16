@@ -110,6 +110,7 @@ export function ConfidenceSlider({
     <div className="confidence" data-set={set || undefined}>
       <Slider
         className="confidence-range"
+        tone="confidence"
         min={0}
         max={100}
         step={10}

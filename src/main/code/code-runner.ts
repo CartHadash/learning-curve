@@ -2,19 +2,27 @@
  * Runs the code he writes in a code check, when he presses Run (design 2026-12-02). Claude never
  * runs anything: only his button reaches this.
  *
- * For now it uses Python on his Mac. Each run is its own process (`python -I`, which ignores his
- * environment variables and user packages), in a new empty folder that is deleted afterwards,
- * with no keyboard input, stopped after a few seconds, and with its output cut short past a limit.
- * SQL runs on a fresh in-memory SQLite database through Python's built-in sqlite3.
- *
- * When Learning Curve is used by other people this must work without their own Python: a bundled
- * or sandboxed runtime replaces `python` behind this same class (recorded in the design).
+ * Each run is its own process (or a compile step, then the program), in a new empty folder that
+ * is deleted afterwards, with no keyboard input, a time limit per step, and its output cut short
+ * past a limit. Python runs as `python -I`, which ignores his environment variables and user
+ * packages; SQL runs on a fresh in-memory SQLite database through Python's built-in sqlite3. The
+ * other languages (code languages design 2026-12-15) run as commands.ts describes, with the tools
+ * Toolchains finds or installs.
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import type { EventEmitter } from 'node:events'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { CodeRun, CodeTest, TestResult } from '../../core/code/languages'
+import type { Readable } from 'node:stream'
+import {
+  languageOf,
+  type CodeRun,
+  type CodeTest,
+  type KitId,
+  type TestResult
+} from '../../core/code/languages'
+import { planRun, type Step, type Tools } from './commands'
 import type { TraceTable } from '../../core/code/trace'
 import { tMain } from '../language/i18n'
 
@@ -248,6 +256,62 @@ for i, s in enumerate(statements):
         print("Done.")
 `
 
+/** A running process, as the runner needs it: a spawned program or a Node.js utility process. */
+export interface ChildLike extends EventEmitter {
+  pid?: number
+  stdout: Readable | null
+  stderr: Readable | null
+  /** Stops it at once. */
+  kill(): void
+}
+
+/** Starts a script in the app's own Node.js (Electron's utility process in the app). */
+export type NodeSpawn = (
+  script: string,
+  args: string[],
+  opts: { cwd: string; env: Record<string, string> }
+) => ChildLike
+
+/** Plain Node.js, for tests (the app passes Electron's utility process instead). */
+export const spawnNode: NodeSpawn = (script, args, opts) =>
+  spawnProgram(process.execPath, [script, ...args], opts)
+
+function spawnProgram(
+  command: string,
+  args: string[],
+  opts: { cwd: string; env: Record<string, string> }
+): ChildLike {
+  const child = spawn(command, args, {
+    cwd: opts.cwd,
+    env: opts.env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    // Its own process group, so stopping it also stops anything it started.
+    detached: true
+  })
+  const killGroup = (): void => {
+    try {
+      if (child.pid) process.kill(-child.pid, 'SIGKILL')
+    } catch {
+      // already gone
+    }
+  }
+  // When the program ends, whatever it started in the background ends with it.
+  child.on('exit', killGroup)
+  const killOne = child.kill.bind(child)
+  return Object.assign(child, {
+    kill: () => {
+      killGroup()
+      return killOne('SIGKILL')
+    }
+  }) as unknown as ChildLike
+}
+
+/** What the runner asks of Toolchains: where a kit's program is, installing it if it can. */
+export interface KitFinder {
+  locate(kit: KitId): Promise<string | null>
+  ensure(kit: KitId): Promise<string | null>
+}
+
 export class CodeRunner {
   private readonly timeoutMs: number
   private readonly maxBytes: number
@@ -255,14 +319,28 @@ export class CodeRunner {
   private readonly live = new Set<() => void>()
 
   constructor(
-    private readonly opts: { python: () => string; timeoutMs?: number; maxBytes?: number }
+    private readonly opts: {
+      python: () => string
+      timeoutMs?: number
+      maxBytes?: number
+      /** The other languages' tools (none: only Python and SQL run). */
+      kits?: KitFinder
+      /** TypeScript's compiler file. */
+      typescript?: string
+      /** Where .NET keeps its caches between runs. */
+      dotnetHome?: string
+      /** The app's own Node.js for JavaScript and TypeScript. */
+      node?: NodeSpawn
+      /** Where each run's own folder is made (the system's temporary folder by default). */
+      tmp?: string
+    }
   ) {
     this.timeoutMs = opts.timeoutMs ?? 10_000
     this.maxBytes = opts.maxBytes ?? 64 * 1024
   }
 
   async run(req: RunRequest): Promise<RunResult> {
-    const dir = mkdtempSync(join(tmpdir(), 'lc-run-'))
+    const dir = mkdtempSync(join(this.opts.tmp ?? tmpdir(), 'lc-run-'))
     try {
       let script: string
       if (req.language === 'sql') {
@@ -280,7 +358,7 @@ export class CodeRunner {
         writeFileSync(join(dir, 'main.py'), req.code)
         writeFileSync(join(dir, 'trace.json'), JSON.stringify(req.trace))
         writeFileSync(join(dir, 'run_trace.py'), TRACE_RUNNER)
-        const r = await this.exec(dir, 'run_trace.py')
+        const r = await this.python(dir, 'run_trace.py')
         const file = join(dir, 'trace_result.json')
         return existsSync(file)
           ? { ...r, trace: JSON.parse(readFileSync(file, 'utf8')) as TraceTable }
@@ -289,7 +367,7 @@ export class CodeRunner {
         writeFileSync(join(dir, 'main.py'), req.code)
         writeFileSync(join(dir, 'tests.json'), JSON.stringify(req.tests))
         writeFileSync(join(dir, 'run_tests.py'), TESTS_RUNNER)
-        const r = await this.exec(dir, 'run_tests.py')
+        const r = await this.python(dir, 'run_tests.py')
         const file = join(dir, 'results.json')
         // A test his failing code kept from running is marked `not_run`; its words are added here.
         const tests: TestResult[] = existsSync(file)
@@ -309,15 +387,8 @@ export class CodeRunner {
       } else if (req.language === 'python') {
         writeFileSync(join(dir, 'main.py'), req.code)
         script = 'main.py'
-      } else {
-        return {
-          output: tMain('main.data.code.cant_run_language', { language: req.language }),
-          ok: false,
-          timedOut: false,
-          ms: 0
-        }
-      }
-      return await this.exec(dir, script)
+      } else return await this.other(req, dir)
+      return await this.python(dir, script)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -328,41 +399,108 @@ export class CodeRunner {
     for (const stop of [...this.live]) stop()
   }
 
-  private exec(dir: string, script: string): Promise<RunResult> {
+  /** The tools a language needs, installed first when they are missing and can be. */
+  private async tools(language: string): Promise<Tools> {
+    const kits = this.opts.kits
+    const tools: Tools = { xcode: false, typescript: this.opts.typescript, runMs: this.timeoutMs }
+    if (!kits) return tools
+    if (['c', 'cpp', 'rust'].includes(language)) tools.xcode = (await kits.locate('xcode')) !== null
+    // Rust is only downloaded when Apple's linker is there to finish its programs.
+    if (language === 'rust' && tools.xcode) tools.rustc = await kits.ensure('rust')
+    if (language === 'java') tools.java = await kits.ensure('java')
+    if (language === 'csharp') {
+      tools.dotnet = await kits.ensure('dotnet')
+      const home = this.opts.dotnetHome
+      if (home) {
+        mkdirSync(home, { recursive: true })
+        tools.dotnetHome = home
+        tools.dotnetFirst = !existsSync(join(home, FIRST_BUILD_DONE))
+      }
+    }
+    return tools
+  }
+
+  /** A language other than Python and SQL: its steps one after another, or why it can't run. */
+  private async other(req: RunRequest, dir: string): Promise<RunResult> {
+    const tools = await this.tools(req.language)
+    const plan = planRun(req.language, req.code, dir, tools)
+    if (plan === null)
+      return {
+        output: tMain('main.data.code.cant_run_language', { language: req.language }),
+        ok: false,
+        timedOut: false,
+        ms: 0
+      }
+    if ('missing' in plan)
+      return {
+        output: tMain(`main.data.code.missing.${plan.missing}`, {
+          language: languageOf(req.language).label
+        }),
+        ok: false,
+        timedOut: false,
+        missing: true,
+        ms: 0
+      }
+    for (const [name, text] of Object.entries(plan.files)) writeFileSync(join(dir, name), text)
+    let output = ''
+    let ms = 0
+    let last: RunResult | null = null
+    for (const step of plan.steps) {
+      const r = await this.exec(dir, step, this.maxBytes - Buffer.byteLength(output))
+      output += r.output
+      ms += r.ms
+      last = { ...r, output, ms }
+      if (!r.ok) break
+    }
+    if (last?.ok && req.language === 'csharp' && tools.dotnetHome)
+      writeFileSync(join(tools.dotnetHome, FIRST_BUILD_DONE), '')
+    return last ?? { output: '', ok: true, timedOut: false, ms: 0 }
+  }
+
+  private python(dir: string, script: string): Promise<RunResult> {
+    return this.exec(dir, {
+      command: this.opts.python(),
+      args: ['-I', '-u', '-X', 'utf8', script],
+      env: {
+        PATH: '/usr/bin:/bin',
+        HOME: dir,
+        LANG: 'en_GB.UTF-8',
+        // Plots are drawn off screen; a window would never be seen.
+        MPLBACKEND: 'Agg'
+      },
+      timeoutMs: this.timeoutMs
+    })
+  }
+
+  private exec(dir: string, step: Step, maxBytes = this.maxBytes): Promise<RunResult> {
     const started = Date.now()
+    const limit = Math.max(0, maxBytes)
     return new Promise((resolve) => {
-      const child = spawn(this.opts.python(), ['-I', '-u', '-X', 'utf8', script], {
-        cwd: dir,
-        // A short environment of its own: nothing of the app's or his shell's leaks in.
-        env: {
-          PATH: '/usr/bin:/bin',
-          HOME: dir,
-          LANG: 'en_GB.UTF-8',
-          // Plots are drawn off screen; a window would never be seen.
-          MPLBACKEND: 'Agg'
-        },
-        stdio: ['ignore', 'pipe', 'pipe'],
-        // Its own process group, so stopping it also stops anything it started.
-        detached: true
-      })
+      const opts = { cwd: dir, env: step.env }
+      let child: ChildLike
+      try {
+        child = step.node
+          ? (this.opts.node ?? spawnNode)(step.command, step.args, opts)
+          : spawnProgram(step.command, step.args, opts)
+      } catch (e) {
+        resolve({
+          output: `${tMain('main.data.code.program_not_started', { error: e instanceof Error ? e.message : String(e) })}\n`,
+          ok: false,
+          timedOut: false,
+          ms: 0
+        })
+        return
+      }
       const chunks: Buffer[] = []
       let size = 0
       let cut = false
       let timedOut = false
       let stopped = false
       let done = false
+      let exitCode: number | null = null
       let grace: ReturnType<typeof setTimeout> | undefined
-      /** Kills the whole process group: his program and anything it started. */
-      const killGroup = (): void => {
-        try {
-          if (child.pid) process.kill(-child.pid, 'SIGKILL')
-        } catch {
-          // already gone
-        }
-      }
       const stop = (): void => {
-        killGroup()
-        child.kill('SIGKILL')
+        child.kill()
         // A process that left the group can keep the output open; never wait for it for long.
         grace ??= setTimeout(() => finish(null), 1000)
       }
@@ -373,8 +511,8 @@ export class CodeRunner {
       this.live.add(stopFromOutside)
       const take = (b: Buffer): void => {
         if (cut) return
-        if (size + b.length > this.maxBytes) {
-          chunks.push(b.subarray(0, this.maxBytes - size))
+        if (size + b.length > limit) {
+          chunks.push(b.subarray(0, limit - size))
           cut = true
           stop()
           return
@@ -382,16 +520,15 @@ export class CodeRunner {
         chunks.push(b)
         size += b.length
       }
-      child.stdout.on('data', take)
-      child.stderr.on('data', take)
+      child.stdout?.on('data', take)
+      child.stderr?.on('data', take)
       const timer = setTimeout(() => {
         timedOut = true
         stop()
-      }, this.timeoutMs)
-      // When his program ends, whatever it started in the background ends with it.
-      child.on('exit', () => {
-        killGroup()
-        grace ??= setTimeout(() => finish(child.exitCode), 1000)
+      }, step.timeoutMs)
+      child.on('exit', (code: number | null) => {
+        exitCode = code
+        grace ??= setTimeout(() => finish(code), 1000)
       })
       const finish = (code: number | null, error?: Error): void => {
         if (done) return
@@ -399,15 +536,20 @@ export class CodeRunner {
         clearTimeout(timer)
         clearTimeout(grace)
         this.live.delete(stopFromOutside)
-        child.stdout.destroy()
-        child.stderr.destroy()
+        child.stdout?.destroy()
+        child.stderr?.destroy()
         let output = Buffer.concat(chunks).toString('utf8')
         if (error)
-          output += `${tMain('main.data.code.python_not_started', { error: error.message })}\n`
+          output += `${tMain(
+            step.command === this.opts.python()
+              ? 'main.data.code.python_not_started'
+              : 'main.data.code.program_not_started',
+            { error: error.message }
+          )}\n`
         if (cut)
           output += `\n${tMain('main.data.code.cut_short', { kb: Math.round(this.maxBytes / 1024) })}\n`
         if (timedOut)
-          output += `\n${tMain('main.data.code.stopped_after', { count: Math.round(this.timeoutMs / 1000) })}\n`
+          output += `\n${tMain('main.data.code.stopped_after', { count: Math.round(step.timeoutMs / 1000) })}\n`
         else if (stopped) output += `\n${tMain('main.data.code.stopped')}\n`
         resolve({
           output,
@@ -416,8 +558,11 @@ export class CodeRunner {
           ms: Date.now() - started
         })
       }
-      child.on('error', (e) => finish(null, e))
-      child.on('close', (code) => finish(code))
+      child.on('error', (e: Error) => finish(null, e))
+      child.on('close', (code: number | null) => finish(code ?? exitCode))
     })
   }
 }
+
+/** Written once a .NET run has built its caches: later builds get the shorter limit. */
+const FIRST_BUILD_DONE = '.first-build-done'

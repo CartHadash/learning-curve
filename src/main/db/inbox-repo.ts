@@ -50,6 +50,11 @@ export class InboxRepo {
     return id
   }
 
+  /** Whether a file is one of the inbox's own (a photo or PDF it brought in). */
+  hasFile(path: string): boolean {
+    return !!this.db.prepare('SELECT 1 FROM inbox_files WHERE path = ? LIMIT 1').get(path)
+  }
+
   get(id: number): InboxItem | null {
     const r = this.db.prepare('SELECT * FROM inbox_items WHERE id = ?').get(id) as Row | undefined
     return r ? this.toItem(r) : null

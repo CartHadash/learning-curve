@@ -2,7 +2,8 @@ import { useId, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MAX_PHOTOS, photoUrl } from './photos'
 
-/** Thumbnails of the attached photos, and the button to add more (paste and drop work too). */
+/** Thumbnails of the attached photos, and the button to add more (dropping works too, and pasting
+ * on a check). Up to MAX_PHOTOS; the count shows once there is one. */
 export function PhotoAttach({
   photos,
   busy,
@@ -20,13 +21,19 @@ export function PhotoAttach({
 }): JSX.Element {
   const { t } = useTranslation()
   const inputId = useId()
+  const full = photos.length >= MAX_PHOTOS
+  const hint = busy
+    ? t('lesson.photos.adding')
+    : full
+      ? t('lesson.photos.full', { max: MAX_PHOTOS })
+      : t('lesson.photos.or_drop')
   return (
     <div className="photo-attach">
       {photos.length > 0 && (
         <PhotoStrip photos={photos} onRemove={disabled ? undefined : onRemove} />
       )}
       <div className="photo-attach-row">
-        {photos.length < MAX_PHOTOS && (
+        {!full && (
           <label className="btn btn-quiet photo-add" htmlFor={inputId} aria-disabled={disabled}>
             {photos.length ? t('lesson.photos.add_another') : t('lesson.photos.add_first')}
             <input
@@ -45,8 +52,13 @@ export function PhotoAttach({
           </label>
         )}
         <span className={error ? 'error-text' : 'hint'} role={error ? 'alert' : undefined}>
-          {error ?? (busy ? t('lesson.photos.adding') : t('lesson.photos.or_paste'))}
+          {error ?? hint}
         </span>
+        {photos.length > 0 && (
+          <span className="photo-count">
+            {t('lesson.photos.count', { n: photos.length, max: MAX_PHOTOS })}
+          </span>
+        )}
       </div>
     </div>
   )

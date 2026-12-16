@@ -69,8 +69,10 @@ export function PapersScreen({
       }
     })
   }, [load, loadJobs])
-  const act = (channel: 'papers:retry-past' | 'papers:remove-past', id: number): void =>
-    void window.lc.invoke(channel, { id }).then(load, (e: unknown) => setError(clean(e)))
+  const remove = (id: number): void =>
+    void window.lc
+      .invoke('papers:remove-past', { id })
+      .then(load, (e: unknown) => setError(clean(e)))
 
   const waiting = view?.papers.filter((p) => p.waiting) ?? []
 
@@ -198,18 +200,11 @@ export function PapersScreen({
                       <td>{p.paper}</td>
                       <td>{p.session}</td>
                       <td>
-                        {p.status === 'pending' && p.progress ? (
-                          <div className="past-progress">
-                            {t('papers.screen.reading_part', p.progress)}
-                            <progress value={p.progress.part - 1} max={p.progress.of} />
-                          </div>
-                        ) : p.status === 'pending' ? (
-                          t('papers.screen.waiting')
-                        ) : p.status === 'failed' ? (
-                          (p.error ?? t('papers.screen.read_failed'))
-                        ) : (
-                          `${t('papers.screen.done_of', { done: p.done, total: p.questions })}${p.toCheck ? ` · ${t('papers.screen.to_check', { n: p.toCheck })}` : ''}`
-                        )}
+                        {p.status === 'pending'
+                          ? t('papers.screen.waiting')
+                          : p.status === 'failed'
+                            ? t('papers.screen.old_failed')
+                            : `${t('papers.screen.done_of', { done: p.done, total: p.questions })}${p.toCheck ? ` · ${t('papers.screen.to_check', { n: p.toCheck })}` : ''}`}
                       </td>
                       <td className="past-actions">
                         {p.status === 'done' && p.questions > 0 && (
@@ -218,17 +213,9 @@ export function PapersScreen({
                           </button>
                         )}
                         {p.status === 'failed' && removing !== p.id && (
-                          <>
-                            <button
-                              className="btn btn-quiet"
-                              onClick={() => act('papers:retry-past', p.id)}
-                            >
-                              {t('papers.screen.read_again')}
-                            </button>
-                            <button className="btn btn-quiet" onClick={() => setRemoving(p.id)}>
-                              {t('papers.screen.remove')}
-                            </button>
-                          </>
+                          <button className="btn btn-quiet" onClick={() => setRemoving(p.id)}>
+                            {t('papers.screen.remove')}
+                          </button>
                         )}
                         {removing === p.id && (
                           <>
@@ -240,7 +227,7 @@ export function PapersScreen({
                               className="btn btn-quiet danger"
                               onClick={() => {
                                 setRemoving(null)
-                                act('papers:remove-past', p.id)
+                                remove(p.id)
                               }}
                             >
                               {t('papers.screen.remove')}

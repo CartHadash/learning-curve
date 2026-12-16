@@ -22,12 +22,16 @@ class FakeBackend implements ModelBackend {
     this.calls.push(req)
     if (this.finish) {
       req.onText('Thanks, that is all I need.')
-      await req.onToolCall('setup_done', {
+      const done = await req.onToolCall('setup_done', {
         summary: 'An IB DP2 student taking Physics HL, with nothing new since last time.'
       })
+      if (!done.endTurn) throw new Error('setup_done should end the turn')
     } else {
       req.onText('Hello again. What has changed?')
-      await req.onToolCall('ask_question', { question: 'What has changed?' })
+      await req.onToolCall('ask_question', {
+        words: 'Here is the next one.',
+        question: 'What has changed?'
+      })
     }
     return { sessionId: `sdk-${this.calls.length}` }
   }

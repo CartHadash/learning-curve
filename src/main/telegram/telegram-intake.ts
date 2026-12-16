@@ -3,6 +3,7 @@
  * open it long-polls Telegram; on launch it collects what waited (Telegram keeps it about a day).
  * Only his linked chat is ever downloaded from. The saved offset means no update is handled twice.
  */
+import type { FilePipeline } from '../pipeline/file-pipeline'
 import type { InboxRepo } from '../db/inbox-repo'
 import { groupNew } from '../../core/inbox/group'
 import { parseUpdates, type TgMedia } from '../../core/telegram/updates'
@@ -75,10 +76,13 @@ export class TelegramIntake {
       /** The client for the saved token, or null when there is none. */
       client: () => TgClient | null
       savePhoto: (name: string, bytes: Uint8Array) => Promise<string>
-      savePdf: (bytes: Uint8Array) => string
+      /** Saves a PDF under the name it was sent with (made safe, unique in its folder). */
+      savePdf: (name: string | null, bytes: Uint8Array) => string
       guessSubject: (text: string) => string | null
       emit: () => void
       sleep?: (ms: number) => Promise<void>
+      /** The file pipeline, once it exists: an inbox PDF or photo is prepared as soon as it arrives. */
+      pipeline?: () => Pick<FilePipeline, 'add' | 'set'> | null
     }
   ) {}
 
@@ -214,24 +218,42 @@ export class TelegramIntake {
     const bytes = await client.download(await client.getFile(m.fileId))
     const path =
       m.kind === 'pdf'
-        ? this.deps.savePdf(bytes)
+        ? this.deps.savePdf(m.fileName, bytes)
         : await this.deps.savePhoto(m.fileName ?? `${m.fileId}.jpg`, bytes)
     const at = m.date * 1000
     const open = this.deps.inbox.openPhotoItems().filter((o) => o.folder === TELEGRAM_FOLDER)
     const [g] = groupNew([{ path, folder: TELEGRAM_FOLDER, at }], open)
     const item = g?.itemId ? this.deps.inbox.get(g.itemId) : null
+    const subjectId = this.deps.guessSubject(`${m.caption ?? ''} ${m.fileName ?? ''}`)
     this.deps.inbox.addFiles(
       g?.itemId ?? null,
       {
         folder: TELEGRAM_FOLDER,
         kind: m.kind === 'pdf' ? 'pdf' : 'photos',
-        subjectId: this.deps.guessSubject(`${m.caption ?? ''} ${m.fileName ?? ''}`),
+        subjectId,
         note: m.caption
       },
       [{ path, upload: m.kind === 'pdf' ? null : path, at }]
     )
     // A caption on a later photo of the same group fills an empty note.
     if (item && !item.note && m.caption) this.deps.inbox.setNote(item.id, m.caption)
+    await this.prepare(path, subjectId)
+  }
+
+  /**
+   * Starts preparing an inbox PDF or photo in the background (a photo's text is read on the
+   * device and split into a section). The subject from the caption is given when the job has none
+   * yet. A failure here leaves the file in the inbox, where he can still use it by hand.
+   */
+  private async prepare(path: string, subjectId: string | null): Promise<void> {
+    const pipeline = this.deps.pipeline?.()
+    if (!pipeline) return
+    try {
+      const [job] = await pipeline.add([path])
+      if (job && !job.subjectId && subjectId) pipeline.set(job.fileId, { subjectId })
+    } catch (e) {
+      console.error('[telegram] prepare', message(e))
+    }
   }
 
   /** Polls until stopped, backing off after errors. */

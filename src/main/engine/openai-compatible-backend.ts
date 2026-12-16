@@ -19,6 +19,7 @@ import {
   type JoinedCall,
   type ToolCallDelta
 } from '../../core/ai/chat-stream'
+import { WordsWatcher } from '../../core/engine/partial-words'
 import {
   describeFault,
   rejectsEffort,
@@ -27,7 +28,13 @@ import {
 } from '../../core/ai/provider-errors'
 import type { Job } from '../../core/processes/claude-processes'
 import { tMain } from '../language/i18n'
-import { BackendError, type TurnImage, type TurnRequest, type TurnResult } from './model-backend'
+import {
+  BackendError,
+  type ToolResult,
+  type TurnImage,
+  type TurnRequest,
+  type TurnResult
+} from './model-backend'
 
 export interface CompatibleEndpoint {
   provider: ProviderId
@@ -201,19 +208,23 @@ export class OpenAiCompatibleBackend {
             : {})
         })
         if (!round.calls.length) break
-        await this.runTools(turn, round.calls)
-        if (req.toolless) break
+        const ended = await this.runTools(turn, round.calls)
+        // A learner-facing tool ends the turn: no further request just to finish it.
+        if (req.toolless || ended) break
       }
 
       if (resumable(req.job)) this.remember(sessionId, endpoint, turn.messages.slice(1))
       // How full the context is: the last round that reported usage.
       const last = usages.at(-1)
+      // A new conversation's first request reads only the instructions, tools and first message.
+      const base = req.resumeId === null ? usages[0]?.prompt_tokens : undefined
       return {
         sessionId,
         ...(usages.length ? { usage: sumChatUsage(usages) } : {}),
         ...(last
           ? { contextTokens: (last.prompt_tokens ?? 0) + (last.completion_tokens ?? 0) }
           : {}),
+        ...(base ? { baseTokens: base } : {}),
         ...(turn.models.size ? { models: [...turn.models] } : {})
       }
     } catch (e) {
@@ -241,6 +252,7 @@ export class OpenAiCompatibleBackend {
     const res = await this.open(turn, this.wantsEffort(turn))
     const out: Round = { text: '', calls: [] }
     const joiner = new ToolCallJoiner()
+    const words = new WordsWatcher(turn.req.onWords)
     const reader = res.body?.getReader()
     if (!reader) return out
 
@@ -268,7 +280,7 @@ export class OpenAiCompatibleBackend {
             finished = true
             break
           }
-          this.chunk(turn, data, out, joiner)
+          this.chunk(turn, data, out, joiner, words)
         }
         if (read.done) {
           streamEnded = true
@@ -284,7 +296,13 @@ export class OpenAiCompatibleBackend {
     return out
   }
 
-  private chunk(turn: Turn, data: string, out: Round, joiner: ToolCallJoiner): void {
+  private chunk(
+    turn: Turn,
+    data: string,
+    out: Round,
+    joiner: ToolCallJoiner,
+    words: WordsWatcher
+  ): void {
     let chunk: ChatChunk
     try {
       chunk = JSON.parse(data) as ChatChunk
@@ -307,7 +325,10 @@ export class OpenAiCompatibleBackend {
         out.text += delta.content
         turn.wroteText = true
       }
-      if (Array.isArray(delta?.tool_calls)) joiner.add(delta.tool_calls)
+      if (Array.isArray(delta?.tool_calls)) {
+        joiner.add(delta.tool_calls)
+        joiner.calls().forEach((c, i) => words.update(i, c.name, c.arguments))
+      }
     }
   }
 
@@ -379,20 +400,26 @@ export class OpenAiCompatibleBackend {
     return new BackendError(code, message, shown)
   }
 
-  /** Answers every call of a round, then shows the model any pictures the tools returned. */
-  private async runTools(turn: Turn, calls: readonly JoinedCall[]): Promise<void> {
+  /**
+   * Answers every call of a round, then shows the model any pictures the tools returned. True when
+   * a call ended the turn (ToolResult.endTurn).
+   */
+  private async runTools(turn: Turn, calls: readonly JoinedCall[]): Promise<boolean> {
     const offered = new Set<string>(turn.req.toolless ? [] : (turn.req.tools ?? LESSON_TOOLS))
     const pictures: ContentPart[] = []
+    let ended = false
     for (const call of calls) {
-      const content = await this.answer(turn.req, call, offered, pictures)
+      const result = await this.answer(turn.req, call, offered, pictures)
       if (turn.signal.aborted) throw stopped()
-      turn.messages.push({ role: 'tool', tool_call_id: call.id, content })
+      if (result.endTurn && !result.isError) ended = true
+      turn.messages.push({ role: 'tool', tool_call_id: call.id, content: result.text })
     }
     if (pictures.length)
       turn.messages.push({
         role: 'user',
         content: [{ type: 'text', text: PICTURES_NOTE }, ...pictures]
       })
+    return ended
   }
 
   private async answer(
@@ -400,15 +427,17 @@ export class OpenAiCompatibleBackend {
     call: JoinedCall,
     offered: ReadonlySet<string>,
     pictures: ContentPart[]
-  ): Promise<string> {
-    if (!offered.has(call.name)) return `Unknown tool: ${call.name}`
+  ): Promise<ToolResult> {
+    const refuse = (text: string): ToolResult => ({ text, isError: true })
+    if (!offered.has(call.name)) return refuse(`Unknown tool: ${call.name}`)
     const name = call.name as ToolName
     const parsed = parseToolArgs(call.arguments)
-    if (!parsed.ok) return `Invalid arguments for ${name}: the arguments are not valid JSON.`
+    if (!parsed.ok)
+      return refuse(`Invalid arguments for ${name}: the arguments are not valid JSON.`)
     const valid = validateToolArgs(name, parsed.value)
-    if (!valid.ok) return `Invalid arguments for ${name}: ${valid.error}`
+    if (!valid.ok) return refuse(`Invalid arguments for ${name}: ${valid.error}`)
     const result = await req.onToolCall(name, valid.value)
     if (result.image) pictures.push(imagePart(result.image))
-    return result.text
+    return result
   }
 }

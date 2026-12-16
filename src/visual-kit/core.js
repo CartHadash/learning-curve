@@ -146,7 +146,11 @@
     host.classList.add('lc-text')
     return { update: (text) => LC.rich(host, text) }
   }
-  LC.parts.box = (host) => ({ update: (fn, state) => fn(host, state) })
+  LC.parts.box = (host) => {
+    // The page's own drawing: centred, and as large as the room allows.
+    host.classList.add('lc-own')
+    return { update: (fn, state) => fn(host, state) }
+  }
 
   /** Tells the lesson how tall the page is, so its frame fits. */
   function tellHeight(main) {
@@ -160,10 +164,95 @@
     }).observe(main)
   }
 
+  // ---------- What the learner did, for the tutor ----------
+
+  /*
+   * A short summary of this opening of the page: his answers to its questions, the settings he
+   * stopped at, how far he stepped and how often he played a watch again. Sent to the lesson a
+   * moment after each change, and only once there is something to tell (a page just looked at
+   * says nothing). The app checks and cuts it again: this is only a courtesy to keep it small.
+   */
+  const TELL_MS = 700
+  const SETTLE_MS = 450
+  const trail = {
+    run: 'r' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36),
+    asks: [],
+    controls: {},
+    order: [],
+    steps: null,
+    replays: 0
+  }
+  let telling = null
+  const short = (v, max) => {
+    const s = String(v === undefined || v === null ? '' : v)
+    return s.length > max ? s.slice(0, max) : s
+  }
+  const tell = () => {
+    if (window.parent === window) return
+    if (telling !== null) window.clearTimeout(telling)
+    telling = window.setTimeout(() => {
+      telling = null
+      const controls = trail.order.map((n) => trail.controls[n]).filter((c) => c.tried.length)
+      const steps = trail.steps && trail.steps.reached > 1 ? trail.steps : undefined
+      if (!trail.asks.length && !controls.length && !steps && !trail.replays) return
+      const activity = { asks: trail.asks, controls, steps, replays: trail.replays }
+      window.parent.postMessage({ type: 'lc-visual-activity', run: trail.run, activity }, '*')
+    }, TELL_MS)
+  }
+  const settling = {}
+  LC.trail = {
+    /** He checked an answer to one of the page's questions, or asked to see it (a = null). */
+    ask: (question, a, right) => {
+      const q = short(question, 200)
+      let entry = trail.asks.find((x) => x.q === q)
+      if (!entry) {
+        if (trail.asks.length >= 6) return
+        entry = { q, tries: [], shown: false }
+        trail.asks.push(entry)
+      }
+      if (a === null) entry.shown = true
+      else if (entry.tries.length < 6) entry.tries.push({ a: short(a, 80), right: !!right })
+      tell()
+    },
+    /** A control he moved: counted where he stops, not every value a drag passes. */
+    control: (name, label, text, start) => {
+      if (settling[name]) window.clearTimeout(settling[name])
+      settling[name] = window.setTimeout(() => {
+        settling[name] = null
+        let c = trail.controls[name]
+        if (!c) {
+          if (trail.order.length >= 8) return
+          c = trail.controls[name] = { name, label: short(label, 60), tried: [], last: '' }
+          trail.order.push(name)
+        }
+        const value = short(text, 24)
+        c.last = value
+        // Back where it started is no try of its own, but it is where he left it.
+        if (value !== start && !c.tried.includes(value) && c.tried.length < 12) c.tried.push(value)
+        tell()
+      }, SETTLE_MS)
+    },
+    knows: (name) => Object.prototype.hasOwnProperty.call(trail.controls, name),
+    step: (i, of) => {
+      const reached = Math.max(trail.steps ? trail.steps.reached : 0, i + 1)
+      trail.steps = { reached, of }
+      tell()
+    },
+    replay: () => {
+      trail.replays += 1
+      tell()
+    }
+  }
+
   // ---------- The page ----------
+
+  // Opened over the whole window, the page has room to lay itself out wide (DemoCard asks so).
+  if (/[?&]full(&|=|$)/.test(window.location.search))
+    document.documentElement.dataset.frame = 'full'
 
   const probe = {
     ready: false,
+    kind: 'hands-on',
     steps: 0,
     controls: [],
     errors,
@@ -176,11 +265,42 @@
   }
   window.__visual = probe
 
+  /** A hands-on visual is moved by the learner; a watch plays a process by itself. */
+  const KINDS = ['hands-on', 'watch']
+  /** A watch scene's motion when it doesn't say, and the stillness after it to read its line. */
+  const SCENE_MS = 2400
+  const HOLD_MS = 1200
+  const bounded = (v, min, max, missing) =>
+    typeof v === 'number' && isFinite(v) ? Math.min(max, Math.max(min, v)) : missing
+  const sceneMs = (s) => bounded(s.ms, 200, 20000, SCENE_MS)
+  const holdMs = (s) => bounded(s.hold, 0, 10000, HOLD_MS)
+  const sceneLength = (s) => sceneMs(s) + holdMs(s)
+  /** A watch starts a moment after it comes into view, so the eye has landed first. */
+  const START_MS = 500
+  const reduced = () => !!(LC.motion && LC.motion.reduced)
+
   window.visual = (def) => {
     for (const k of ['compute', 'draw'])
       if (typeof def[k] !== 'function') throw new Error('visual() needs a ' + k + ' function')
+    const kind = def.kind === undefined ? 'hands-on' : def.kind
+    if (!KINDS.includes(kind))
+      throw new Error('A visual\'s kind is "watch" or left out, not "' + kind + '"')
+    const watch = kind === 'watch'
+    if (watch && def.params && Object.keys(def.params).length)
+      throw new Error('A watch has no controls: leave params out')
+    if (watch && def.ask && def.ask.length)
+      throw new Error('A watch asks nothing: leave ask out and let the lesson ask')
+    if (watch && !def.steps)
+      throw new Error('A watch needs steps: the scenes it plays, each with say and ms')
+    if (def.loop !== undefined && def.loop !== false && !(watch && def.loop === true))
+      throw new Error('Only a watch can loop, with loop: true')
+    /** A watch that goes round again after its last scene, until it is paused or out of view. */
+    const loop = watch && def.loop === true
+    probe.kind = kind
+    /** How many times a looping watch has gone round since it last started from the beginning. */
+    LC.lap = 0
 
-    const params = def.params || {}
+    const params = watch ? {} : def.params || {}
     const first = {}
     for (const name in params) first[name] = params[name].value
     let values = { ...first }
@@ -188,17 +308,26 @@
     let steps = []
     let state
     let playing = null
+    /** How far the scene on screen has got, from 0 to 1; a hands-on visual is always at its end. */
+    let t = 1
 
     // ----- Elements -----
     const main = LC.el('main', 'lc')
+    main.dataset.kind = kind
+    // A still: nothing to move, step through or answer, so over the whole window it stands alone.
+    if (!watch && !Object.keys(params).length && !def.steps && !(def.ask && def.ask.length))
+      main.dataset.still = ''
     const bar = LC.el('div', 'lc-bar')
     const say = LC.el('p', 'lc-say')
     say.setAttribute('role', 'status')
     const askHost = LC.el('div', 'lc-ask')
     askHost.hidden = true
+    // Every control in one place, under the picture, with the numbers they give.
+    const dock = LC.el('div', 'lc-dock')
     const controls = LC.el('div', 'lc-controls')
     const stage = LC.el('div', 'lc-stage' + (def.layout === 'side' ? ' lc-side' : ''))
     const readout = LC.el('dl', 'lc-readout')
+    dock.append(controls, readout)
 
     const back = LC.button(LC.words.back, () => move(step - 1))
     const next = LC.button(LC.words.next, () => move(step + 1), 'lc-strong')
@@ -211,21 +340,83 @@
     const trouble = LC.el('p', 'lc-trouble', LC.words.cant_show)
     trouble.setAttribute('role', 'status')
     trouble.hidden = true
-    main.append(bar, say, controls, askHost, trouble, stage, readout)
+
+    // A watch: the picture, its line underneath like a subtitle, then Pause and Replay.
+    const player = LC.el('div', 'lc-player')
+    const toggle = LC.button(LC.words.play, () => (running ? pause(true) : resume()), 'lc-toggle')
+    const replay = LC.button(LC.words.replay, () => again(), 'lc-quiet')
+    const progress = LC.el('div', 'lc-progress')
+    progress.setAttribute('role', 'progressbar')
+    progress.setAttribute('aria-label', LC.words.progress)
+    progress.setAttribute('aria-valuemin', '0')
+    progress.setAttribute('aria-valuemax', '100')
+    player.append(toggle, progress, replay)
+
+    if (watch) main.append(stage, say, readout, player, trouble)
+    else main.append(bar, say, askHost, trouble, stage, dock)
     document.body.append(main)
     tellHeight(main)
 
-    // ----- Controls -----
+    // ----- Controls, in their groups -----
     const widgets = {}
+    const groups = new Map()
+    const groupFor = (name) => {
+      const key = name === undefined || name === null ? '' : String(name)
+      let body = groups.get(key)
+      if (body) return body
+      const host = LC.el('div', 'lc-group')
+      if (key) {
+        const heading = LC.el('p', 'lc-key')
+        heading.id = LC.id()
+        LC.rich(heading, key)
+        host.setAttribute('role', 'group')
+        host.setAttribute('aria-labelledby', heading.id)
+        host.append(heading)
+      }
+      body = LC.el('div', 'lc-group-body')
+      host.append(body)
+      controls.append(host)
+      groups.set(key, body)
+      return body
+    }
+    /** A control's value as he sees it, for the tutor's summary. */
+    const shownAs = (name, v) => {
+      const p = params[name]
+      try {
+        if (p.type === 'switch') return v ? 'on' : 'off'
+        if (p.type === 'choice') {
+          const o = p.options.find((x) => (Array.isArray(x) ? x[0] : x) === v)
+          return Array.isArray(o) ? o[1] : String(v)
+        }
+        return String(p.format ? p.format(v) : v)
+      } catch {
+        return String(v)
+      }
+    }
+    const tried = (name) =>
+      LC.trail.control(
+        name,
+        params[name].label || name,
+        shownAs(name, values[name]),
+        shownAs(name, first[name])
+      )
     for (const name in params) {
       const w = makeControl(params[name], (v) => {
         stop()
         values[name] = v
         render()
+        tried(name)
       })
       widgets[name] = w
-      controls.append(w.host)
+      groupFor(params[name].group).append(w.host)
       probe.controls.push({ name, values: w.tries })
+    }
+    // Columns that make even rows: two by two for four, three across for three, five or six.
+    for (const body of groups.values()) {
+      const n = [...body.children].filter((c) => !c.classList.contains('lc-wide')).length
+      const cols = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3
+      body.style.setProperty('--cols', String(cols))
+      body.style.setProperty('--cols-narrow', String(Math.min(cols, 2)))
     }
     controls.hidden = !controls.childElementCount
     bar.hidden = !def.steps
@@ -253,6 +444,7 @@
     const move = (i) => {
       stop()
       go(i)
+      LC.trail.step(step, steps.length)
     }
     const stop = () => {
       if (playing) window.clearTimeout(playing)
@@ -261,6 +453,7 @@
     }
     const tick = () => {
       go(step + 1)
+      LC.trail.step(step, steps.length)
       // A question is there to be answered before the next step gives it away.
       if (step >= steps.length - 1 || ui.asking) stop()
       else playing = window.setTimeout(tick, PLAY_MS)
@@ -271,12 +464,39 @@
       playing = window.setTimeout(tick, PLAY_MS)
       play.textContent = LC.words.pause
     }
+    /**
+     * A part moves sliders itself, as a dragged point on a plane does: each value is kept inside
+     * its slider and on its steps, so the picture shows only settings the slider could make.
+     */
+    LC.change = (patch) => {
+      if (watch) return
+      let moved = false
+      for (const name in patch) {
+        const p = params[name]
+        const v = Number(patch[name])
+        if (!p || p.type !== 'slider' || !Number.isFinite(v)) continue
+        const by = p.step === undefined ? 1 : p.step
+        const snapped = by > 0 ? p.min + Math.round((v - p.min) / by) * by : v
+        const fit = Number(Math.min(p.max, Math.max(p.min, snapped)).toFixed(10))
+        if (values[name] !== fit) {
+          values[name] = fit
+          moved = true
+          tried(name)
+        }
+      }
+      if (!moved) return
+      stop()
+      render()
+    }
     const resetAll = () => {
       stop()
+      if (LC.motion) LC.motion.stopAll()
       values = { ...first }
       step = 0
       if (LC.ask) LC.ask.restart()
       render()
+      // What he had moved is now back where it started, and the summary says so.
+      for (const name in params) if (LC.trail.knows(name)) tried(name)
     }
 
     // ----- Drawing -----
@@ -303,19 +523,27 @@
 
     const compute = (p, i) => def.compute({ ...first, ...p }, i === undefined ? 0 : i)
 
+    /** Whether the last drawing worked. */
+    let fine = true
     const render = () => {
-      let fine = true
+      fine = true
       try {
         readSteps()
+        if (watch && !steps.length) throw new Error('A watch needs at least one scene in steps')
         state = def.compute({ ...values }, step)
-        ui.asking = LC.ask ? LC.ask.update(askHost, ctx()) : false
+        ui.asking = LC.ask && !watch ? LC.ask.update(askHost, ctx()) : false
         drawn = new Set()
-        def.draw(ui, state, { ...values }, step)
+        // Where the visual is now, for parts that keep moving between frames.
+        LC.now = { step, t }
+        def.draw(ui, state, { ...values }, step, t)
         for (const [key, part] of [...shown])
           if (!drawn.has(key)) {
             part.host.remove()
             shown.delete(key)
           }
+        // Pictures side by side are matched to each other once all of them are drawn.
+        const all = [...shown.values()]
+        for (const part of all) if (part.settle) part.settle(all)
         if (LC.ask) LC.ask.attach((id) => shown.get('grid:' + id))
         drawReadout()
       } catch (e) {
@@ -326,6 +554,7 @@
       trouble.hidden = fine
       stage.hidden = !fine
       if (!fine) for (const part of [readout, askHost]) part.hidden = true
+      dock.hidden = controls.hidden && readout.hidden
       for (const name in widgets) widgets[name].show(values[name])
       nav.hidden = !steps.length || !fine
       say.hidden = nav.hidden
@@ -358,30 +587,194 @@
       )
     }
 
+    // ----- Watching: the scenes play by themselves, one after another -----
+    let pos = 0 // milliseconds into the scene on screen
+    let running = false
+    let frame = null
+    let last = null
+    let held = false // paused by the learner, so coming back into view doesn't start it again
+    let ended = false
+    let starting = null
+
+    /** A new scene's line fades in; with Reduce Motion the whole picture does, calmly. */
+    const arrive = () => {
+      const quiet = reduced()
+      const fade = (el, from, ms) => {
+        if (typeof el.animate === 'function')
+          el.animate([{ opacity: from }, { opacity: 1 }], {
+            duration: ms,
+            easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)'
+          })
+      }
+      fade(say, 0, 240)
+      if (quiet) fade(stage, 0.15, 520)
+    }
+    const segments = []
+    let told = -1
+    const showProgress = () => {
+      if (segments.length !== steps.length) {
+        segments.length = 0
+        progress.replaceChildren(
+          ...steps.map(() => {
+            const seg = LC.el('i', 'lc-seg')
+            seg.append(LC.el('i'))
+            segments.push(seg)
+            return seg
+          })
+        )
+      }
+      const scene = steps[step] ? sceneLength(steps[step]) : 1
+      segments.forEach((seg, i) => {
+        const p = i < step ? 1 : i > step ? 0 : Math.min(1, pos / scene)
+        if (seg.lcP !== p) seg.style.setProperty('--p', String((seg.lcP = p)))
+      })
+      let done = pos
+      let total = 0
+      steps.forEach((s, i) => {
+        total += sceneLength(s)
+        if (i < step) done += sceneLength(s)
+      })
+      const percent = total ? Math.round((100 * Math.min(done, total)) / total) : 0
+      if (percent !== told) progress.setAttribute('aria-valuenow', String((told = percent)))
+    }
+    const paint = () => {
+      t = reduced() || !steps[step] ? 1 : Math.min(1, pos / sceneMs(steps[step]))
+      render()
+      showProgress()
+      // A scene that can't be drawn stops the show instead of failing sixty times a second.
+      if (!fine && running) pause(false)
+    }
+    const frameAt = (now) => {
+      frame = null
+      if (!running) return
+      if (last === null) last = now
+      // After a hidden tab or a slow frame it carries on from where it was, without a jump.
+      pos += Math.min(100, Math.max(0, now - last))
+      last = now
+      while (pos >= sceneLength(steps[step])) {
+        if (step >= steps.length - 1 && loop && !reduced()) {
+          pos -= sceneLength(steps[step])
+          step = 0
+          LC.lap += 1
+          arrive()
+          continue
+        }
+        if (step >= steps.length - 1) {
+          pos = sceneLength(steps[step])
+          finish()
+          break
+        }
+        pos -= sceneLength(steps[step])
+        step += 1
+        arrive()
+      }
+      paint()
+      if (running) frame = window.requestAnimationFrame(frameAt)
+    }
+    const resume = () => {
+      held = false
+      if (ended) {
+        restart()
+        LC.trail.replay()
+      }
+      if (running || !fine) return
+      running = true
+      last = null
+      toggle.textContent = LC.words.pause
+      main.dataset.playing = ''
+      frame = window.requestAnimationFrame(frameAt)
+    }
+    const pause = (byLearner) => {
+      if (byLearner) held = true
+      running = false
+      if (frame !== null) window.cancelAnimationFrame(frame)
+      frame = null
+      toggle.textContent = LC.words.play
+      delete main.dataset.playing
+    }
+    const finish = () => {
+      pause(false)
+      ended = true
+      main.dataset.ended = ''
+    }
+    const restart = () => {
+      LC.lap = 0
+      ended = false
+      delete main.dataset.ended
+      pos = 0
+      if (step !== 0) arrive()
+      step = 0
+      paint()
+    }
+    const again = () => {
+      pause(false)
+      restart()
+      resume()
+      LC.trail.replay()
+    }
+    const waitToBeSeen = () => {
+      const want = () => {
+        starting = null
+        if (!held && !ended && !running) resume()
+      }
+      if (typeof window.IntersectionObserver !== 'function') {
+        starting = window.setTimeout(want, START_MS)
+        return
+      }
+      new window.IntersectionObserver(
+        (entries) => {
+          const seen = entries[entries.length - 1].isIntersecting
+          if (starting !== null) window.clearTimeout(starting)
+          starting = null
+          if (seen) starting = window.setTimeout(want, START_MS)
+          else if (running) pause(false)
+        },
+        { threshold: 0.5 }
+      ).observe(stage)
+    }
+
     // ----- The hook for the hidden check -----
     probe.set = (name, v) => {
       values[name] = v
       render()
     }
-    probe.goto = (i) => move(i)
-    probe.reset = resetAll
+    probe.goto = (i) => {
+      if (!watch) return move(i)
+      // The check looks at each scene as it starts, half way and at its end.
+      pause(true)
+      ended = false
+      delete main.dataset.ended
+      step = Math.max(0, Math.min(i, steps.length - 1))
+      for (const f of [0, 0.5, 1]) {
+        pos = f * sceneMs(steps[step] || {})
+        paint()
+      }
+    }
+    probe.reset = () => {
+      if (!watch) return resetAll()
+      pause(true)
+      restart()
+    }
     probe.reveal = () => {
-      if (LC.ask) LC.ask.reveal(def)
+      if (LC.ask && !watch) LC.ask.reveal(def)
       render()
     }
     probe.parts = () => shown.size
     probe.runTests = () =>
-      (def.tests || []).map((t) => {
+      (def.tests || []).map((test) => {
         try {
-          return { fact: String(t.fact), ok: t.run(compute) === true }
+          return { fact: String(test.fact), ok: test.run(compute) === true }
         } catch (e) {
-          return { fact: String(t.fact), ok: false, error: String((e && e.message) || e) }
+          return { fact: String(test.fact), ok: false, error: String((e && e.message) || e) }
         }
       })
 
     readSteps()
     applySets()
-    render()
+    if (watch) {
+      paint()
+      waitToBeSeen()
+    } else render()
     probe.ready = true
   }
 
@@ -444,7 +837,8 @@
 
   function choice(p, change) {
     const options = p.options.map((o) => (Array.isArray(o) ? o : [o, String(o)]))
-    const host = LC.el('fieldset', 'lc-choice')
+    // A long row of options takes the whole width of its group.
+    const host = LC.el('fieldset', 'lc-choice' + (options.length > 3 ? ' lc-wide' : ''))
     const legend = LC.el('legend')
     LC.rich(legend, p.label)
     const row = LC.el('div', 'lc-options')

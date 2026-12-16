@@ -282,4 +282,27 @@ describe('StudyClock per lesson', () => {
     expect(again.beat(a.id).lessonSeconds).toBe(45)
     expect(clock.minutesBetween('2026-12-13', '2026-12-14').get('2026-12-13')).toBe(1)
   })
+
+  it('with study time off, beats count nothing and the tutor hears of no sitting', async () => {
+    const { StudyClock } = await import('../../src/main/study/study-clock')
+    const a = sessions.createSession('Vectors', 'sonnet')
+    let on = true
+    const clock = new StudyClock({
+      db,
+      settings: dbSettings(db),
+      today: () => '2026-12-13',
+      counting: () => on
+    })
+    clock.beat(a.id)
+    on = false
+    clock.beat(a.id)
+    clock.beat()
+    expect(clock.view(a.id).lessonSeconds).toBe(15)
+    expect(clock.minutesBetween('2026-12-13', '2026-12-14').get('2026-12-13')).toBe(0)
+    expect(clock.current()).toBeNull()
+    // Back on: the minutes already stored are still there, and the sitting is told again.
+    on = true
+    expect(clock.current()).not.toBeNull()
+    expect(clock.beat(a.id).lessonSeconds).toBe(30)
+  })
 })
