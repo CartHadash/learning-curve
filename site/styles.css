@@ -1241,6 +1241,7 @@ p {
   margin-top: 40px;
   color: var(--muted);
 }
+.dl-sub a,
 .dl-guide a {
   color: var(--text-2);
   text-underline-offset: 3px;
