@@ -15,8 +15,9 @@ describe('Guide copy is short (he scrolled too much, 2026-12-06)', () => {
 
   it('the privacy page is about a third shorter than at first (4357 / 4559 characters)', () => {
     const total = (p: object): number => strings(p).join('').length
-    expect(total(en.privacy)).toBeLessThanOrEqual(2900)
-    expect(total(ru.privacy)).toBeLessThanOrEqual(3100)
+    // +60 on 2026-12-17 for the daily update check, which the page must name: still a third shorter.
+    expect(total(en.privacy)).toBeLessThanOrEqual(2960)
+    expect(total(ru.privacy)).toBeLessThanOrEqual(3160)
   })
 
   it('the page is wide enough to read without much scrolling', () => {

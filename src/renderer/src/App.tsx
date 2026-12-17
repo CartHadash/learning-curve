@@ -14,6 +14,7 @@ import { NewSessionForm } from './components/NewSessionForm'
 import { resumeTarget } from './components/sessionFilter'
 import { Sidebar, type Tab } from './components/Sidebar'
 import { SignInBanner } from './components/SignInBanner'
+import { UpdateBanner } from './components/UpdateBanner'
 import { LessonView } from './lesson/LessonView'
 import { SettingsScreen } from './settings/SettingsScreen'
 import { SETTINGS_SECTIONS, type SettingsSection } from './settings/sections'
@@ -678,6 +679,7 @@ function MainApp({
                       : (signIn?.message ?? null)
                 }
               />
+              <UpdateBanner />
               {chatError && (
                 <div className="banner banner-row" role="alert">
                   <span>{chatError}</span>

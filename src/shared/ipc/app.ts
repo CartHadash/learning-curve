@@ -4,6 +4,17 @@ import type { DictationLocale, DictationPrefs } from '../../core/dictation/words
 
 import type { SearchResults } from '../ipc'
 
+/** In-app updates (docs/plans/2026-12-17-updater.md): where the update to a newer release stands. */
+export type UpdateState =
+  | { step: 'none' }
+  | { step: 'available'; version: string; page: string }
+  | { step: 'downloading'; version: string; percent: number }
+  | { step: 'installing'; version: string }
+  /** network: the download failed; unsigned: not his signature, so refused; manual: the dmg
+   * was opened for him to drag the app across; installed: the last start updated the app. */
+  | { step: 'failed'; version: string; reason: 'network' | 'unsigned' | 'manual' }
+  | { step: 'installed'; version: string }
+
 export interface AppChannels {
   /** The app's language (Russian version design 2026-12-03): his choice, or the Mac's. */
   'settings:language': { req: void; res: Language }
@@ -31,4 +42,13 @@ export interface AppChannels {
   'app:show-data': { req: void; res: void }
   /** Moves the app's data to the Bin and restarts it empty (needs the typed phrase). */
   'app:start-fresh': { req: { confirm: string }; res: void }
+  /** In-app updates: where it stands now; changes come as UPDATE_EVENT. */
+  'update:state': { req: void; res: UpdateState }
+  /** Downloads, checks and installs the update on offer, then restarts the app. */
+  'update:install': { req: void; res: void }
+  /** Hides the notice until the next check. */
+  'update:dismiss': { req: void; res: void }
+  /** Whether the app looks for updates (Settings › General). */
+  'update:checks': { req: void; res: boolean }
+  'update:set-checks': { req: { on: boolean }; res: boolean }
 }

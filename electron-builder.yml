@@ -43,7 +43,7 @@ mac:
   # Ad-hoc by default; scripts/build-mac.mjs signs with his local certificate when present.
   identity: '-'
 dmg:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: Learning-Curve-${version}-${arch}.${ext}
 npmRebuild: false
 # Electron fuses (RunAsNode, NODE_OPTIONS and --inspect off; app.asar only), set before signing.
 afterPack: scripts/after-pack.cjs

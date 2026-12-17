@@ -344,5 +344,18 @@
         }
       }
     }
+  },
+  "update": {
+    "available": "Готова к установке версия Learning Curve {{version}}.",
+    "whats_new": "Что нового",
+    "later": "Позже",
+    "install": "Обновить и перезапустить",
+    "downloading": "Загружается Learning Curve {{version}}: {{percent}}%",
+    "installing": "Устанавливается Learning Curve {{version}}. Приложение закроется и сразу откроется снова.",
+    "installed": "Learning Curve обновлён до версии {{version}}.",
+    "retry": "Повторить",
+    "failed_network": "Не удалось загрузить обновление. Проверьте подключение и попробуйте ещё раз.",
+    "failed_unsigned": "Это обновление не подписано разработчиком Learning Curve, поэтому оно не установлено.",
+    "failed_manual": "Обновление открыто в Finder: перетащите Learning Curve в папку «Программы» и замените старую версию."
   }
 }

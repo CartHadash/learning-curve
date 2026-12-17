@@ -84,7 +84,7 @@
     },
     "nothing": {
       "title": "Nothing else",
-      "body": "The app itself has no analytics, crash reports, automatic updates or account, and usage numbers stay here unless you send the report. A library page leaves this Mac only when a lesson, your graph, a paper or setup uses it. Claude Code and Codex may send their own usage and error reports to Anthropic and OpenAI."
+      "body": "No analytics, crash reports or account. Once a day the app asks GitHub for a new version, installed only if you choose. Usage numbers stay here unless you send the report. A library page leaves this Mac only when a lesson, your graph, a paper or setup uses it. Claude Code and Codex may send their own usage and error reports to Anthropic and OpenAI."
     }
   }
 }

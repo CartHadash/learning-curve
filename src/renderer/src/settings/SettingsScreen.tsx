@@ -19,6 +19,7 @@ import { FirstRunContext } from '../first-run/FirstRunContext'
 import { ExtrasSetting } from './ExtrasSetting'
 import { PictureSetting } from './PictureSetting'
 import { TourSetting } from './TourSetting'
+import { UpdateSetting } from './UpdateSetting'
 import { Glyph } from '../components/icons'
 import type { GlyphName } from '../components/glyphShapes'
 import { SETTINGS_SECTIONS, type SettingsSection } from './sections'
@@ -103,6 +104,7 @@ function Section(props: { section: SettingsSection; inbox: ReactNode }): JSX.Ele
           <DictationSetting />
           <ExtrasSetting />
           <CodeLanguagesSetting />
+          <UpdateSetting />
           <TourSetting />
         </>
       )

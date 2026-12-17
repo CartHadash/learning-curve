@@ -336,5 +336,18 @@
         }
       }
     }
+  },
+  "update": {
+    "available": "Learning Curve {{version}} is ready to install.",
+    "whats_new": "What’s new",
+    "later": "Later",
+    "install": "Update and restart",
+    "downloading": "Downloading Learning Curve {{version}}: {{percent}}%",
+    "installing": "Installing Learning Curve {{version}}. The app will close and reopen in a moment.",
+    "installed": "Learning Curve is now on version {{version}}.",
+    "retry": "Try again",
+    "failed_network": "The update couldn’t be downloaded. Check your connection and try again.",
+    "failed_unsigned": "This update isn’t signed by Learning Curve’s developer, so it wasn’t installed.",
+    "failed_manual": "The update is open in Finder: drag Learning Curve into Applications and replace the old one."
   }
 }

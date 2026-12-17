@@ -13,6 +13,10 @@
 2. Open the `.dmg` and drag Learning Curve to Applications.
 3. The app isn't notarised by Apple yet, so macOS stops it the first time. On macOS 14 and earlier, Control-click the app and choose Open. On macOS 15 and later, open it once, then go to System Settings › Privacy & Security and press Open Anyway.
 
+## Updating
+
+From version 0.2.1 on, the app tells you when a new version is out and installs it when you press **Update and restart**. It installs only builds signed by the developer, and you keep all your lessons and settings. To update by hand instead, quit the app and drag the new version into Applications, choosing Replace. Settings › General turns the check off.
+
 ## Connect an AI
 
 - **Claude.** Lessons on a Claude plan run through Claude Code, which must be installed on your Mac. If it isn't, Settings › AI model shows the command to install it in Terminal; after that, press Check again. The first launch walks you through signing in.

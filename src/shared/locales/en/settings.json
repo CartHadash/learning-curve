@@ -182,7 +182,9 @@
     "code_install": "Install",
     "code_remove": "Remove",
     "code_apple": "Install opens Apple's own installer window.",
-    "code_failed": "The last download didn't work. Check the internet connection and try again."
+    "code_failed": "The last download didn't work. Check the internet connection and try again.",
+    "updates": "Look for updates",
+    "updates_note": "Once a day the app asks GitHub whether a newer version is out. Nothing about you is sent, and nothing installs until you choose Update."
   },
   "ai": {
     "intro": "Which AI teaches you. Lessons, practice and everything else use it.",

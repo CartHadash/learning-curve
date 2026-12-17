@@ -56,7 +56,8 @@ import type { TodayChannels } from './ipc/today'
 import type { HomeChannels } from './ipc/home'
 import type { SetupChannels } from './ipc/setup'
 import type { AiChannels } from './ipc/ai'
-import type { AppChannels } from './ipc/app'
+import type { AppChannels, UpdateState } from './ipc/app'
+export type { UpdateState } from './ipc/app'
 
 /** Everything the lesson screen needs to draw one session. */
 export interface SessionView {
@@ -400,6 +401,11 @@ const ALLOWED: Record<Channel, true> = {
   'app:privacy-info': true,
   'app:show-data': true,
   'app:start-fresh': true,
+  'update:state': true,
+  'update:install': true,
+  'update:dismiss': true,
+  'update:checks': true,
+  'update:set-checks': true,
   'tags:get': true,
   'tags:set': true,
   'tags:confirm': true,
@@ -545,12 +551,16 @@ export const DICTATION_EVENT = 'dictation:words'
 /** Sent to every window while a language kit installs, and when it is done. */
 export const KIT_EVENT = 'code:kit-status'
 
+/** Sent to every window when the in-app update changes step. */
+export const UPDATE_EVENT = 'update:changed'
+
 export interface LcApi {
   invoke<C extends Channel>(channel: C, payload: Req<C>): Promise<Res<C>>
   on(event: typeof TURN_UPDATE_EVENT, cb: (u: TurnUpdate) => void): () => void
   on(event: typeof SIGN_IN_EVENT, cb: (s: SignInState) => void): () => void
   on(event: typeof DICTATION_EVENT, cb: (e: DictationEvent) => void): () => void
   on(event: typeof KIT_EVENT, cb: (s: KitStatus) => void): () => void
+  on(event: typeof UPDATE_EVENT, cb: (s: UpdateState) => void): () => void
   /** Where a file he dropped on the window lives on his Mac ('' when it has no path). */
   pathFor(file: File): string
 }

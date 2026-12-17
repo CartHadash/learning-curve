@@ -1,0 +1,296 @@
+/**
+ * In-app updates (docs/plans/2026-12-17-updater.md): looks for a newer release on GitHub, and on
+ * his word downloads it, checks it is his signed build, swaps it in and restarts the app.
+ * Everything outside this file (network, disk tools, quitting) comes in through UpdaterDeps, so
+ * the whole flow is tested with fakes.
+ */
+import { createHash } from 'node:crypto'
+import { createWriteStream } from 'node:fs'
+import {
+  access,
+  constants,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile
+} from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import type { UpdateState } from '../../shared/ipc'
+import {
+  allowedHost,
+  isNewer,
+  readRelease,
+  RELEASES_API,
+  signedByHim,
+  updateMessage,
+  type ReleaseFile,
+  type Update
+} from '../../core/update/release'
+import { readSwapLog, SWAP_SCRIPT } from '../../core/update/swap-script'
+
+const DAY = 24 * 60 * 60 * 1000
+const FIRST_CHECK = 10_000
+/** The bundle id every Learning Curve build carries (electron-builder.yml). */
+const BUNDLE_ID = 'app.learningcurve'
+
+export interface UpdaterDeps {
+  version: string
+  arch: string
+  /** The public key the release must be signed with (public-key.ts); '' turns updates off. */
+  publicKey: string
+  /** The running app's bundle (…/Learning Curve.app), or null when it can't be updated in place. */
+  bundle: string | null
+  /** Where downloads and the swap's log go (userData/updates). */
+  dir: string
+  settings: { get(key: string): string | null; set(key: string, value: string | null): void }
+  /** Only fetch from GitHub; `feed` replaces the releases address (LC_UPDATE_FEED, for testing). */
+  fetch: typeof fetch
+  feed?: string
+  /** Runs a program and resolves with its output (hdiutil, ditto, codesign, plutil). */
+  run: (file: string, args: string[]) => Promise<string>
+  /** Starts the swap script detached, so it outlives the app. */
+  spawnDetached: (file: string, args: string[]) => void
+  openPath: (path: string) => Promise<string>
+  quit: () => void
+  pid: number
+  send: (state: UpdateState) => void
+}
+
+class UpdateError extends Error {
+  constructor(readonly reason: 'network' | 'unsigned' | 'manual') {
+    super(reason)
+  }
+}
+
+export class Updater {
+  private state: UpdateState = { step: 'none' }
+  private offer: Update | null = null
+  private timer: ReturnType<typeof setInterval> | null = null
+  private first: ReturnType<typeof setTimeout> | null = null
+  private busy = false
+
+  constructor(private readonly d: UpdaterDeps) {}
+
+  get current(): UpdateState {
+    return this.state
+  }
+
+  get checksOn(): boolean {
+    return this.d.settings.get('update_checks') !== 'off'
+  }
+
+  setChecks(on: boolean): boolean {
+    this.d.settings.set('update_checks', on ? null : 'off')
+    if (!on) {
+      this.stop()
+      if (this.state.step === 'available') this.set({ step: 'none' })
+    } else this.start()
+    return this.checksOn
+  }
+
+  /** Reads what the last swap did, then checks soon after start and once a day. */
+  async start(): Promise<void> {
+    if (!this.d.publicKey || this.timer) return
+    await this.readLastSwap()
+    // A dmg is kept only while he may still need it to drag the app across by hand.
+    if (this.state.step !== 'failed') await this.removeDownloads()
+    if (!this.checksOn) return
+    const check = (): void => void this.check().catch(() => undefined)
+    this.timer = setInterval(check, DAY)
+    this.first = setTimeout(check, FIRST_CHECK)
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer)
+    if (this.first) clearTimeout(this.first)
+    this.timer = null
+    this.first = null
+  }
+
+  /** Asks GitHub for the latest release; a newer one for this Mac becomes the offer. */
+  async check(): Promise<void> {
+    if (this.busy || !this.checksOn || !this.d.publicKey) return
+    const res = await this.get(this.d.feed ?? RELEASES_API, 'application/vnd.github+json')
+    const update = readRelease(await res.json(), this.d.arch)
+    if (!update || !isNewer(this.d.version, update.version) || this.busy) return
+    this.offer = update
+    this.set({ step: 'available', version: update.version, page: update.page })
+  }
+
+  dismiss(): void {
+    if (this.state.step !== 'downloading' && this.state.step !== 'installing')
+      this.set({ step: 'none' })
+  }
+
+  /** Download, check, stage and swap; any failure leaves the app as it was and says why. */
+  async install(): Promise<void> {
+    const update = this.offer
+    if (!update || this.busy) return
+    this.busy = true
+    try {
+      await mkdir(this.d.dir, { recursive: true })
+      const dmg = join(this.d.dir, update.dmg.name)
+      this.set({ step: 'downloading', version: update.version, percent: 0 })
+      const sha256 = await this.download(update.dmg, dmg, (percent) =>
+        this.set({ step: 'downloading', version: update.version, percent })
+      )
+      const signature = await (await this.get(update.sig.url)).text()
+      if (update.dmg.sha256 && update.dmg.sha256 !== sha256) throw new UpdateError('network')
+      const message = updateMessage(update.version, update.dmg.name, sha256)
+      if (!signedByHim(this.d.publicKey, message, signature)) throw new UpdateError('unsigned')
+
+      this.set({ step: 'installing', version: update.version })
+      const bundle = this.d.bundle
+      if (!bundle || !(await writable(dirname(bundle)))) {
+        await this.d.openPath(dmg)
+        throw new UpdateError('manual')
+      }
+      const staged = await this.stage(dmg, bundle, update.version)
+      const script = join(this.d.dir, 'swap.sh')
+      await writeFile(script, SWAP_SCRIPT, { mode: 0o700 })
+      await rm(this.logPath, { force: true })
+      this.d.settings.set('update_installing', update.version)
+      this.d.spawnDetached('/bin/sh', [
+        script,
+        String(this.d.pid),
+        bundle,
+        staged,
+        dmg,
+        this.logPath,
+        '/usr/bin/open'
+      ])
+      this.d.quit()
+    } catch (e) {
+      const reason = e instanceof UpdateError ? e.reason : 'network'
+      this.set({ step: 'failed', version: update.version, reason })
+    } finally {
+      this.busy = false
+    }
+  }
+
+  private get logPath(): string {
+    return join(this.d.dir, 'last-swap.txt')
+  }
+
+  private set(state: UpdateState): void {
+    this.state = state
+    this.d.send(state)
+  }
+
+  /** A GET that follows redirects only to GitHub (or the test feed's own files). */
+  private async get(url: string, accept = 'application/octet-stream'): Promise<Response> {
+    let next = url
+    for (let hop = 0; hop < 5; hop++) {
+      if (!this.mayFetch(next)) throw new UpdateError('network')
+      const res = await this.d.fetch(next, {
+        redirect: 'manual',
+        headers: { 'User-Agent': 'Learning-Curve-updater', Accept: accept }
+      })
+      const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+      if (to) {
+        next = new URL(to, next).toString()
+        continue
+      }
+      if (!res.ok) throw new UpdateError('network')
+      return res
+    }
+    throw new UpdateError('network')
+  }
+
+  private mayFetch(url: string): boolean {
+    return allowedHost(url) || (this.d.feed !== undefined && url.startsWith('file://'))
+  }
+
+  /** Streams the file to `dest`, never past its size, and returns its SHA-256 (hex). */
+  private async download(
+    file: ReleaseFile,
+    dest: string,
+    progress: (percent: number) => void
+  ): Promise<string> {
+    const res = await this.get(file.url)
+    if (!res.body) throw new UpdateError('network')
+    const hash = createHash('sha256')
+    const out = createWriteStream(dest)
+    let got = 0
+    let shown = 0
+    try {
+      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+        got += chunk.length
+        if (got > file.size) throw new UpdateError('network')
+        hash.update(chunk)
+        if (!out.write(chunk)) await new Promise<void>((r) => out.once('drain', () => r()))
+        const percent = Math.floor((got / file.size) * 100)
+        if (percent > shown) progress((shown = percent))
+      }
+    } finally {
+      await new Promise<void>((r) => out.end(() => r()))
+    }
+    if (got !== file.size) throw new UpdateError('network')
+    return hash.digest('hex')
+  }
+
+  /**
+   * Copies the app out of the dmg next to the running one, and checks it is a Learning Curve of
+   * the offered version with an intact signature. Returns the staged copy.
+   */
+  private async stage(dmg: string, bundle: string, version: string): Promise<string> {
+    const mount = await mkdtemp(join(this.d.dir, 'mount-'))
+    const staged = join(dirname(bundle), `.Learning Curve ${version}.app`)
+    await rm(staged, { recursive: true, force: true })
+    let mounted = false
+    try {
+      await this.d.run('/usr/bin/hdiutil', [
+        'attach',
+        '-nobrowse',
+        '-readonly',
+        '-noautoopen',
+        '-mountpoint',
+        mount,
+        dmg
+      ])
+      mounted = true
+      await this.d.run('/usr/bin/ditto', [join(mount, basename(bundle)), staged])
+      const plist = join(staged, 'Contents', 'Info.plist')
+      const read = async (key: string): Promise<string> =>
+        (await this.d.run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', plist])).trim()
+      if ((await read('CFBundleIdentifier')) !== BUNDLE_ID) throw new UpdateError('unsigned')
+      if ((await read('CFBundleShortVersionString')) !== version) throw new UpdateError('unsigned')
+      await this.d.run('/usr/bin/codesign', ['--verify', '--deep', '--strict', staged])
+      return staged
+    } catch (e) {
+      await rm(staged, { recursive: true, force: true })
+      if (e instanceof UpdateError) throw e
+      await this.d.openPath(dmg)
+      throw new UpdateError('manual')
+    } finally {
+      if (mounted) await this.d.run('/usr/bin/hdiutil', ['detach', mount, '-force']).catch(() => '')
+      await rm(mount, { recursive: true, force: true })
+    }
+  }
+
+  private async removeDownloads(): Promise<void> {
+    const names = await readdir(this.d.dir).catch(() => [] as string[])
+    for (const name of names)
+      if (name.endsWith('.dmg')) await rm(join(this.d.dir, name), { force: true })
+  }
+
+  /** After a swap: "updated" once, or the fallback when macOS refused the swap. */
+  private async readLastSwap(): Promise<void> {
+    const version = this.d.settings.get('update_installing')
+    if (!version) return
+    this.d.settings.set('update_installing', null)
+    const result = readSwapLog(await readFile(this.logPath, 'utf8').catch(() => null))
+    await rm(this.logPath, { force: true })
+    if (result === 'ok' && this.d.version === version) this.set({ step: 'installed', version })
+    else if (result === 'swap-failed') this.set({ step: 'failed', version, reason: 'manual' })
+  }
+}
+
+async function writable(dir: string): Promise<boolean> {
+  return access(dir, constants.W_OK).then(
+    () => true,
+    () => false
+  )
+}

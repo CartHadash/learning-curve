@@ -98,6 +98,7 @@ import { registerTelegram } from './telegram/register-telegram'
 import { registerToday } from './today/register-today'
 import { registerBrief } from './brief/register-brief'
 import { registerAppData } from './app/register-app-data'
+import { registerUpdates } from './update/register-updates'
 import { registerSetup } from './setup/register-setup'
 import { registerPipeline } from './pipeline/register-pipeline'
 import type { FilePipeline } from './pipeline/file-pipeline'
@@ -596,6 +597,8 @@ app.whenReady().then(() => {
       db = null
     }
   })
+  // In-app updates: a newer signed release on GitHub, installed on his word.
+  registerUpdates({ settings: settingsStore, trial: identity.trial })
   // Lessons left mid-way since last time still taught something worth keeping; then ideas from
   // before names existed are named once (graph conciseness 2026-12-03).
   const namer = new GraphNamer({ graph: graphRepo, backend })

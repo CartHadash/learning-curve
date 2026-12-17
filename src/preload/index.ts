@@ -3,6 +3,7 @@ import {
   CHANNELS,
   DICTATION_EVENT,
   KIT_EVENT,
+  UPDATE_EVENT,
   SIGN_IN_EVENT,
   TURN_UPDATE_EVENT,
   type LcApi
@@ -23,7 +24,8 @@ const api: LcApi = {
       event !== TURN_UPDATE_EVENT &&
       event !== SIGN_IN_EVENT &&
       event !== DICTATION_EVENT &&
-      event !== KIT_EVENT
+      event !== KIT_EVENT &&
+      event !== UPDATE_EVENT
     )
       throw new Error(`Unknown event: ${event}`)
     const handler = (_e: Electron.IpcRendererEvent, u: unknown): void =>
