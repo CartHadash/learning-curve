@@ -1,8 +1,8 @@
 // The marble hall: six figures, one per teaching voice. Pointing at one (or focusing it with the
 // keyboard) turns it towards you, lights it, eases the camera in on it, dims everything else, and
 // shows what it is like.
-// Figures load from assets/busts/<id>.glb (see tools/busts: one matching set, already sized so every
-// face is the same); if a file can't be read, a turned-marble stand-in takes its place.
+// Figures load from assets/busts/<id>.glb (one matching set, already sized so every face is the
+// same); if a file can't be read, a turned-marble stand-in takes its place.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
