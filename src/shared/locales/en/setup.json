@@ -31,7 +31,7 @@
   "conversation": {
     "skip": "Skip for now",
     "label": "Your reply",
-    "placeholder": "Write to Claude",
+    "placeholder": "Your reply",
     "drop_here": "Let go to add this file to your library",
     "send": "Send",
     "stop": "Stop",
@@ -40,14 +40,14 @@
     "reading": "Reading {{name}}…",
     "added_file": "I’ve added {{name}}.",
     "files": "Files added to your library",
-    "queued_one": "Your message goes to Claude when this reply is finished.",
-    "queued_other": "Your {{count}} messages go to Claude when this reply is finished.",
+    "queued_one": "Your message is sent when this reply is finished.",
+    "queued_other": "Your {{count}} messages are sent when this reply is finished.",
     "check_sign_in": "Check your sign-in",
     "key_refused": "The AI didn’t accept the key. Choose the AI again and check its key.",
     "change_ai": "Change AI"
   },
   "summary": {
-    "label": "What Claude learned about you",
+    "label": "What your teacher learned about you",
     "subjects": "Your subjects",
     "exams": "Exams in {{month}}",
     "style": "Style: {{persona}}",

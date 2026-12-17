@@ -136,7 +136,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
         'Made the update key: the private half is in your Keychain, the public half in src/core/update/public-key.ts. Commit that file.'
       )
     } else if (command === 'sign' && dmg) {
-      const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
+      // --version X signs a test build of another version; a release signs package.json's.
+      const flag = process.argv.indexOf('--version')
+      const version =
+        flag > 0
+          ? process.argv[flag + 1]
+          : JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
       console.log(`Signed: ${await signDmg(dmg, version)}. Upload it to the release with the dmg.`)
     } else {
       console.error('Use: npm run update-key, or npm run sign-update -- <path to dmg>')

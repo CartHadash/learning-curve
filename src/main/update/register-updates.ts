@@ -1,6 +1,8 @@
 /** IPC and Electron wiring for in-app updates (docs/plans/2026-12-17-updater.md). */
 import { execFile, spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { Readable } from 'node:stream'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
@@ -25,7 +27,9 @@ function bundlePath(): string | null {
 const fetchWithFeed: typeof fetch = async (input, init) => {
   const url = String(input)
   if (!url.startsWith('file://')) return fetch(input, init)
-  return new Response(await readFile(fileURLToPath(url)))
+  const path = fileURLToPath(url)
+  await stat(path) // a missing file fails here, as a missing download would
+  return new Response(Readable.toWeb(createReadStream(path)) as ReadableStream)
 }
 
 export function registerUpdates(o: {

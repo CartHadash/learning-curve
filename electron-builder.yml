@@ -23,6 +23,9 @@ files:
   # Claude Code is the one installed on his Mac (src/main/ai/claude-status.ts finds it): the app carries no
   # copy, so the SDK's platform packages (the 350 MB claude program) stay out.
   - '!node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+  # Earlier builds' output (dist, dist-trial…): packed in, it made a 5 GB app (2026-12-17).
+  - '!dist/**'
+  - '!dist-*/**'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,vitest.config.mts}'
 asarUnpack:
   - resources/**
