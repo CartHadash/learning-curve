@@ -9,6 +9,8 @@
 /resources/
 /scripts/
 !/scripts/publish/private-*
+# The landing page's private bust scripts.
+!/scripts/site/
 
 /package.json
 /package-lock.json
