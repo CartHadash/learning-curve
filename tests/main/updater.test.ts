@@ -161,11 +161,16 @@ describe('Updater', () => {
     expect(d.quit).not.toHaveBeenCalled()
   })
 
-  it('refuses a dmg holding another app or another version', async () => {
+  it('refuses a dmg holding another app than the one running', async () => {
     const { updater, d } = setUp({
       run: vi.fn(async (file: string, args: string[]) => {
         if (file.endsWith('ditto')) mkdirSync(args[1], { recursive: true })
-        return file.endsWith('plutil') ? 'com.someone.else' : ''
+        if (!file.endsWith('plutil')) return ''
+        if (args[1] !== 'CFBundleIdentifier') return '0.2.2' // the right version, so only the id fails
+        // The running app is Learning Curve; the dmg holds another app.
+        return args.at(-1)?.includes('.Learning Curve 0.2.2.app')
+          ? 'com.someone.else'
+          : 'app.learningcurve'
       })
     })
     await updater.check()

@@ -40,7 +40,6 @@ const ASK_TIMEOUT = 30_000
 /** A signature is 88 characters; anything much larger isn't one. */
 const MAX_SIG = 1024
 /** The bundle id every Learning Curve build carries (electron-builder.yml). */
-const BUNDLE_ID = 'app.learningcurve'
 
 export interface UpdaterDeps {
   version: string
@@ -295,7 +294,19 @@ export class Updater {
       const plist = join(staged, 'Contents', 'Info.plist')
       const read = async (key: string): Promise<string> =>
         (await this.d.run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', plist])).trim()
-      if ((await read('CFBundleIdentifier')) !== BUNDLE_ID) throw new UpdateError('unsigned')
+      // The same app as the one running (the Trial only ever updates to a Trial).
+      const own = join(bundle, 'Contents', 'Info.plist')
+      const ownId = (
+        await this.d.run('/usr/bin/plutil', [
+          '-extract',
+          'CFBundleIdentifier',
+          'raw',
+          '-o',
+          '-',
+          own
+        ])
+      ).trim()
+      if (!ownId || (await read('CFBundleIdentifier')) !== ownId) throw new UpdateError('unsigned')
       if ((await read('CFBundleShortVersionString')) !== version) throw new UpdateError('unsigned')
       await this.d.run('/usr/bin/codesign', ['--verify', '--deep', '--strict', staged])
       return staged
