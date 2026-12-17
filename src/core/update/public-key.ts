@@ -3,4 +3,4 @@
  * The private half lives only in his Keychain. Empty: no key yet, so the app neither checks for
  * nor installs updates.
  */
-export const UPDATE_PUBLIC_KEY = ''
+export const UPDATE_PUBLIC_KEY = '5tzkqbtsVLcAkkDJBCd+2eJcWEoZuHJflXUtPm2KI1Y='
