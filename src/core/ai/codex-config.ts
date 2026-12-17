@@ -62,6 +62,10 @@ export const LOCKDOWN: Readonly<Record<string, unknown>> = deepFreeze({
     enable_mcp_apps: false
   },
   agents: { enabled: false },
+  // Codex's own bundled skills (image generation, OpenAI docs, skill creator and installer) are
+  // listed in every request otherwise: about 5,000 characters a turn the tutor never uses.
+  // Confirmed against the 0.174 binary on 2026-12-17 by recording what it sends.
+  skills: { bundled: { enabled: false } },
   project_doc_max_bytes: 0,
   notify: []
 })

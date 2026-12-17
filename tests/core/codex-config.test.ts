@@ -47,6 +47,12 @@ describe('codexEnv', () => {
   })
 })
 
+describe('LOCKDOWN', () => {
+  it("turns off Codex's bundled skills, which it would list in every request", () => {
+    expect(LOCKDOWN).toMatchObject({ skills: { bundled: { enabled: false } } })
+  })
+})
+
 describe('THREAD_LOCKDOWN', () => {
   it('is read-only with no approvals or web', () => {
     expect(THREAD_LOCKDOWN).toEqual({
