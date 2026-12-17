@@ -364,6 +364,39 @@ describe('MarginNotes', () => {
     vi.unstubAllGlobals()
   })
 
+  it('moves a note out of the way when the column moves up without changing size', async () => {
+    // A banner above the box closes: the box moves up and no observer reports it (2026-12-17).
+    pane = rect(0, 0, 860, 900)
+    column = rect(130, 400, 600, 200)
+    vi.spyOn(Math, 'random').mockImplementation(seededRandom(8))
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      shouldAdvanceTime: true
+    })
+    mount()
+    await notes()
+    // Where each note is drawn: its spot plus the drift offset the motion loop adds.
+    const spots = (): Array<{ y: number }> =>
+      [...document.querySelectorAll<HTMLElement>('.note-spot')]
+        .filter((el) => el.style.top)
+        .map((el) => {
+          const shift = /translate3d\([^,]+,\s*([-\d.]+)px/.exec(el.style.transform)
+          return { y: parseFloat(el.style.top) + (shift ? parseFloat(shift[1]) : 0) }
+        })
+    // One sits above it, where the moved column will be.
+    expect(spots().some((s) => s.y + 64 > 250 - 24 && s.y < 400 - 24)).toBe(true)
+    act(() => vi.advanceTimersByTime(300))
+    column = rect(130, 250, 600, 200)
+    act(() => vi.advanceTimersByTime(600))
+    vi.useRealTimers()
+    await waitFor(() => {
+      const now = spots()
+      expect(now.length).toBeGreaterThan(0)
+      // Nothing overlaps the moved column (250 to 450 px down), with its pad.
+      for (const s of now) expect(s.y + 64 <= 250 - 24 || s.y >= 450 + 24).toBe(true)
+    })
+  })
+
   /** Each placed note: its title (which note it is) and its spot in the pane. */
   const placed = async (): Promise<Array<{ title: string; x: number; y: number }>> => {
     await waitFor(() => {

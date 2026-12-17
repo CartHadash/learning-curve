@@ -318,12 +318,26 @@ export function MarginNotes(props: {
     // The piles arrive after the first paint; the notes step out of their way then.
     const clearEl = props.clear?.current
     if (clearEl) watch?.observe(clearEl)
+    // The column can also move without changing size (a banner above it closes or opens), which
+    // no observer reports: where it sits in the pane is checked a few times a second.
+    let at = ''
+    const moved = window.setInterval(() => {
+      const paneEl = layer.current
+      const col = props.column.current
+      if (!paneEl || !col) return
+      const p = paneEl.getBoundingClientRect()
+      const c = col.getBoundingClientRect()
+      const now = `${Math.round(c.left - p.left)},${Math.round(c.top - p.top)}`
+      if (at && now !== at) refit(false)
+      at = now
+    }, 250)
     return () => {
       on = false
       media?.removeEventListener?.('change', change)
       window.removeEventListener('resize', resize)
       clearTimeout(timer)
       clearTimeout(grown)
+      clearInterval(moved)
       watch?.disconnect()
     }
   }, [props.column, props.clear])
