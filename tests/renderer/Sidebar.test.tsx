@@ -176,6 +176,15 @@ describe('Sidebar', () => {
     expect(s.onTab).toHaveBeenCalledWith('learn')
   })
 
+  it('names the search box and each filter on the control itself', () => {
+    setup()
+    expect(screen.getByRole('searchbox').getAttribute('aria-label')).toBe('Search lessons')
+    const group = screen.getByRole('radiogroup', { name: 'Which lessons' })
+    expect(
+      Array.from(group.querySelectorAll('input')).map((r) => r.getAttribute('aria-label'))
+    ).toEqual(['Teach', 'Practice', 'All'])
+  })
+
   it('searches lesson titles and filters by kind', () => {
     const s = setup()
     fireEvent.change(screen.getByLabelText('Search lessons'), { target: { value: 'vectors' } })

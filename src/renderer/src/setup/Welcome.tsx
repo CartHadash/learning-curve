@@ -305,6 +305,7 @@ export function Welcome({
               <input
                 type="radio"
                 name="setup-language"
+                aria-label={l.label}
                 checked={language === l.id}
                 onChange={() => pickLanguage(l.id)}
               />

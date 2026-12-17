@@ -8,12 +8,12 @@ import { DeadlinesScreen } from './deadlines/DeadlinesScreen'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ClaudeStatus, Session } from '../../core/types'
-import { signInMessage } from '../../core/setup/sign-in'
 import type { LessonOptions } from '../../core/lesson/lesson-options'
 import { NewSessionForm } from './components/NewSessionForm'
 import { resumeTarget } from './components/sessionFilter'
 import { Sidebar, type Tab } from './components/Sidebar'
 import { SignInBanner } from './components/SignInBanner'
+import { aiBannerMessage } from './components/ai-banner'
 import { UpdateBanner } from './components/UpdateBanner'
 import { LessonView } from './lesson/LessonView'
 import { SettingsScreen } from './settings/SettingsScreen'
@@ -33,7 +33,7 @@ import { SetupScreen } from './setup/SetupScreen'
 import { TitleBar } from './components/TitleBar'
 import { RunSetupContext } from './setup/rerun'
 import { FirstRunContext, type FirstRunValue } from './first-run/FirstRunContext'
-import { AiContext, onClaudeLogin } from './ai/AiContext'
+import { AiContext } from './ai/AiContext'
 import type { AiView } from '../../core/ai/providers'
 import { Tour } from './tour/Tour'
 import { STOPS, type Stop } from './tour/stops'
@@ -670,15 +670,7 @@ function MainApp({
               key={contentKey}
               className={`${panel || selectedId ? 'content wide' : 'content start'} ${entrance}`}
             >
-              <SignInBanner
-                message={
-                  !aiKnown || !onClaudeLogin(ai)
-                    ? null
-                    : signIn?.status
-                      ? signInMessage(signIn.status, t)
-                      : (signIn?.message ?? null)
-                }
-              />
+              <SignInBanner message={aiKnown ? aiBannerMessage(ai, signIn, t) : null} />
               <UpdateBanner />
               {chatError && (
                 <div className="banner banner-row" role="alert">

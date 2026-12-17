@@ -3,6 +3,7 @@
  * plan for today, recurring mistakes and the countdown. The Toddle feed is cached in his local
  * database, so the panel still shows deadlines when the internet is down.
  */
+import type { Subject } from '../../core/subjects/types'
 import type { SubjectsRepo } from '../db/subjects-repo'
 import type { MarksRepo } from '../db/marks-repo'
 import type { SessionsRepo } from '../db/sessions-repo'
@@ -68,7 +69,7 @@ export class TodayService {
    * `key` is a row's key; null means no subject.
    */
   setDeadlineSubject(key: string, subjectId: string | null): void {
-    if (subjectId !== null && !this.deps.subjects.subject(subjectId))
+    if (subjectId !== null && !this.current(subjectId))
       throw new Error(tMain('main.brief.today.unknown_subject'))
     if (key.startsWith('toddle:') && key.length > 'toddle:'.length) {
       const uid = key.slice('toddle:'.length)
@@ -84,9 +85,18 @@ export class TodayService {
     this.deps.deadlines.update(id, { title: own.title, due: own.due, subjectId })
   }
 
+  /**
+   * A subject he has now, or null. A removed subject stays stored (re-adding it brings back its
+   * lessons and marks), so a deadline keeps its link to one but shows no subject meanwhile, rather
+   * than the name and colour of a subject he no longer has.
+   */
+  private current(id: string): Subject | null {
+    return this.deps.subjects.subjects().find((s) => s.id === id) ?? null
+  }
+
   private subjectOf(title: string, subjectId: string | null): DeadlineRow['subject'] {
     const id = subjectId ?? this.deps.subjects.matchSubject(title)
-    const s = id ? this.deps.subjects.subject(id) : null
+    const s = id ? this.current(id) : null
     if (!s) return null
     const name = s.level === 'HL' || s.level === 'SL' ? `${s.name} ${s.level}` : s.name
     return { id: s.id, name, colour: s.colour }
@@ -113,7 +123,7 @@ export class TodayService {
     if (title.length > 200) throw new Error(tMain('main.brief.today.too_long'))
     if (!isRealDate(String(p.due))) throw new Error(tMain('main.brief.today.choose_day'))
     if (p.due < today) throw new Error(tMain('main.brief.today.choose_later_day'))
-    const subjectId = p.subjectId && this.deps.subjects.subject(p.subjectId) ? p.subjectId : null
+    const subjectId = p.subjectId && this.current(p.subjectId) ? p.subjectId : null
     return { title, due: p.due, subjectId }
   }
 

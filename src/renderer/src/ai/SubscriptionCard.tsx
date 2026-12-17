@@ -127,12 +127,52 @@ export function UseThis(props: {
   )
 }
 
-/** A card's status line and its buttons. */
-function Lines(props: { line: ReactNode; actions?: ReactNode; note?: string }): JSX.Element {
+/**
+ * "Check again" with something to show for it: busy while it asks, then `checked` until the state
+ * changes some other way, so a check that finds nothing new still says so.
+ */
+function useCheck(ask: () => Promise<boolean>): {
+  checking: boolean
+  checked: boolean
+  check: () => void
+  clear: () => void
+} {
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const check = (): void => {
+    setChecking(true)
+    setChecked(false)
+    void ask()
+      .then((answered) => setChecked(answered))
+      .finally(() => setChecking(false))
+  }
+  const clear = useCallback(() => setChecked(false), [])
+  return { checking, checked, check, clear }
+}
+
+/** The "Check again" button, which reads "Checking…" while it asks. */
+function CheckAgain(props: { checking: boolean; onCheck: () => void }): JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <button className="btn btn-quiet" onClick={props.onCheck} disabled={props.checking}>
+      {props.checking ? t('settings.ai.checking') : t('settings.ai.check_again')}
+    </button>
+  )
+}
+
+/** A card's status line and its buttons; `after` is what the last check found, read out too. */
+function Lines(props: {
+  line: ReactNode
+  actions?: ReactNode
+  note?: string
+  after?: string | null
+  busy?: boolean
+}): JSX.Element {
   return (
     <>
-      <div role="status" className="ai-sub-line">
+      <div role="status" className="ai-sub-line" aria-busy={props.busy || undefined}>
         {props.line}
+        {props.after && <p className="ai-check-note">{props.after}</p>}
       </div>
       {props.actions && <div className="ai-actions">{props.actions}</div>}
       {props.note && <p className="ai-card-note">{props.note}</p>}
@@ -149,12 +189,25 @@ function ClaudeConnect(props: {
   const [status, setStatus] = useState<ClaudeStatus | null>(null)
   const [waiting, setWaiting] = useState(false)
 
+  const ask = useCallback(
+    (): Promise<boolean> =>
+      Promise.resolve(window.lc.invoke('claude:status', undefined)).then(
+        (r) => {
+          setStatus(r?.status ?? null)
+          return !!r?.status
+        },
+        () => {
+          setStatus(null)
+          return false
+        }
+      ),
+    []
+  )
+  const { checking, checked, check, clear } = useCheck(ask)
   const load = useCallback((): void => {
-    void window.lc.invoke('claude:status', undefined).then(
-      (r) => setStatus(r?.status ?? null),
-      () => setStatus(null)
-    )
-  }, [])
+    clear()
+    void ask()
+  }, [ask, clear])
 
   useEffect(() => {
     if (!claudeStatus) return
@@ -223,11 +276,15 @@ function ClaudeConnect(props: {
                 {t('settings.ai.connect')}
               </button>
             )}
-            <button className="btn btn-quiet" onClick={load}>
-              {t('settings.ai.check_again')}
-            </button>
+            <CheckAgain checking={checking} onCheck={check} />
           </>
         ) : null
+      }
+      busy={checking}
+      after={
+        checked && !connected && !waiting
+          ? t(missing ? 'settings.ai.still_missing_claude' : 'settings.ai.still_signed_out_claude')
+          : null
       }
     />
   )
@@ -256,22 +313,36 @@ function ChatGptConnect(props: {
     }
   }, [connected])
 
+  const ask = useCallback(
+    (): Promise<boolean> =>
+      Promise.resolve(window.lc.invoke('chatgpt:status', undefined)).then(
+        (s) => {
+          setState(isChatGptState(s) ? s : null)
+          return isChatGptState(s)
+        },
+        (e: unknown) => {
+          onError(clean(e))
+          return false
+        }
+      ),
+    [onError]
+  )
+  const { checking, checked, check, clear } = useCheck(ask)
   const load = useCallback((): void => {
-    void window.lc.invoke('chatgpt:status', undefined).then(
-      (s) => setState(isChatGptState(s) ? s : null),
-      (e: unknown) => onError(clean(e))
-    )
-  }, [onError])
+    clear()
+    void ask()
+  }, [ask, clear])
 
   useEffect(() => {
     load()
     // Each step of a sign-in arrives with its state; a failure's reason is only in that push.
     return window.lc.on('turn:update', (u) => {
       if (u.kind !== 'chatgpt') return
+      clear()
       if (isChatGptState(u.data)) setState(u.data)
       else load()
     })
-  }, [load])
+  }, [load, clear])
 
   const send = (channel: 'chatgpt:connect' | 'chatgpt:cancel' | 'chatgpt:open'): void => {
     onError(null)
@@ -299,11 +370,16 @@ function ChatGptConnect(props: {
         <button className="btn btn-quiet" onClick={() => send('chatgpt:connect')}>
           {t('settings.ai.connect')}
         </button>
-        <button className="btn btn-quiet" onClick={load}>
-          {t('settings.ai.check_again')}
-        </button>
+        <CheckAgain checking={checking} onCheck={check} />
       </>
     ) : null
+  // What a check that found it still not connected says, with what to do next.
+  const still =
+    checked && state && state.step !== 'waiting' && !shown?.connected
+      ? state.login === 'missing'
+        ? t('settings.ai.still_missing_chatgpt')
+        : t('settings.ai.still_signed_out_chatgpt')
+      : null
 
   // Codex lists no models, so each tier is his plan's default or an id he types.
   const commit = (tier: TierField, model: string): Promise<boolean> => {
@@ -326,6 +402,8 @@ function ChatGptConnect(props: {
         line={shown && <p className={shown.connected ? 'ai-sub-ok' : undefined}>{shown.line}</p>}
         actions={actions}
         note={t('settings.ai.chatgpt.note')}
+        busy={checking}
+        after={still}
       />
       {shown?.connected && (
         <div className="ai-sub-models">

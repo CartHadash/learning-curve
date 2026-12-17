@@ -192,9 +192,10 @@
   },
   "sign_in": {
     "not_installed": "Claude Code is not installed on this Mac, so lessons on your Claude plan cannot run. Install it in Terminal with `curl -fsSL https://claude.ai/install.sh | bash`, then press Check again in Settings › AI model.",
-    "signed_out": "Claude Code is signed out. Open Terminal, run `claude auth login`, then press Retry.",
+    "signed_out": "Claude Code is signed out. Open Terminal, run `claude auth login`, then press Retry, or choose another AI model in Settings › AI model.",
     "expires_one": "Your Claude Code sign-in expires in {{count}} day. Run `claude auth login` in Terminal to renew it before then.",
-    "expires_other": "Your Claude Code sign-in expires in {{count}} days. Run `claude auth login` in Terminal to renew it before then."
+    "expires_other": "Your Claude Code sign-in expires in {{count}} days. Run `claude auth login` in Terminal to renew it before then.",
+    "chosen_waiting": "{{providerStart}} isn't ready to teach yet, so finish setting it up in Settings › AI model."
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

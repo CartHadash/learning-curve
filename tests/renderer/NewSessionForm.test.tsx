@@ -86,6 +86,13 @@ describe('NewSessionForm', () => {
     expect(onCreate).toHaveBeenCalledWith('Vectors', [], { model: 'opus', effort: 'low' })
   })
 
+  it('names Teach and Practice on the radios themselves, for any screen reader or audit', () => {
+    render(<NewSessionForm onCreate={vi.fn()} />)
+    const group = screen.getByRole('radiogroup', { name: 'Teach or practise' })
+    const radios = Array.from(group.querySelectorAll('input[type="radio"]'))
+    expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['Teach', 'Practice'])
+  })
+
   it('is only the question, the box and its quiet lines: no Today card, resume card or graph', async () => {
     render(<NewSessionForm onCreate={vi.fn()} resume={lesson} onResume={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'What do you want to learn?' })).toBeTruthy()

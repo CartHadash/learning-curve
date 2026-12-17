@@ -210,6 +210,27 @@ describe('TodayService: Toddle and weak topics', () => {
       expect(rows[0].subject?.name).toMatch(/Math/)
     })
 
+    it('shows no subject on a deadline once its subject is removed, and again once it is back', async () => {
+      url = 'https://example.test/cal.ics'
+      await today.refreshToddle(async () => FEED('Physics lab report', '20261204'))
+      today.addDeadline({ title: 'IA draft', due: DAY, subjectId: 'math-aa-hl' }, DAY)
+      const physics = today.deadlines(DAY).find((r) => r.title === 'Physics lab report')?.subject
+      expect(physics).not.toBeNull()
+      const subjectOf = (title: string): string | null =>
+        today.deadlines(DAY).find((r) => r.title === title)?.subject?.id ?? null
+      subjects.setRemoved('math-aa-hl', true)
+      subjects.setRemoved(physics!.id, true)
+      // His own deadline and the Toddle one guessed from its title both lose the name and colour.
+      expect(subjectOf('IA draft')).toBeNull()
+      expect(subjectOf('Physics lab report')).toBeNull()
+      // A removed subject can't be chosen for a deadline either.
+      const key = today.deadlines(DAY).find((r) => r.title === 'IA draft')!.key
+      expect(() => today.setDeadlineSubject(key, 'math-aa-hl')).toThrow()
+      // The link is kept, so adding the subject back brings it back.
+      subjects.setRemoved('math-aa-hl', false)
+      expect(subjectOf('IA draft')).toBe('math-aa-hl')
+    })
+
     it('hides a Toddle deadline he says is not one, even if the stored list is broken', async () => {
       url = 'https://example.test/cal.ics'
       await today.refreshToddle(async () => FEED('Assembly', '20261203'))

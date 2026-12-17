@@ -288,6 +288,50 @@ describe('AiChooser: subscriptions', () => {
     expect(calls('chatgpt:status').length).toBe(before + 1)
   })
 
+  it('ChatGPT Check again says when it is still not connected, and is busy while it asks', async () => {
+    render(<AiChooser />)
+    const gpt = await screen.findByRole('article', { name: GPT })
+    await within(gpt).findByRole('button', { name: 'Connect' })
+    expect(within(gpt).queryByText(/Still not connected/)).toBeNull()
+    // The check holds until it is let go, so the busy state can be seen.
+    let answer: (s: ChatGptState) => void = () => undefined
+    invoke.mockImplementationOnce(() => new Promise<ChatGptState>((resolve) => (answer = resolve)))
+    fireEvent.click(within(gpt).getByRole('button', { name: 'Check again' }))
+    const busy = within(gpt).getByRole('button', { name: 'Checking…' }) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    expect(within(gpt).getByRole('status').getAttribute('aria-busy')).toBe('true')
+    await act(async () => answer({ step: 'status', login: 'signed-out' }))
+    const status = within(gpt).getByRole('status')
+    expect(within(status).getByText(/Still not connected\. Press Connect/)).toBeTruthy()
+    expect(status.getAttribute('aria-busy')).toBeNull()
+    // A sign-in that moves on clears it.
+    await fire({ kind: 'chatgpt', data: { step: 'waiting', since: 1, hasUrl: false } })
+    expect(within(gpt).queryByText(/Still not connected/)).toBeNull()
+  })
+
+  it('ChatGPT Check again that finds it connected says nothing extra', async () => {
+    render(<AiChooser />)
+    const gpt = await screen.findByRole('article', { name: GPT })
+    await within(gpt).findByRole('button', { name: 'Connect' })
+    chatgpt = { step: 'status', login: 'chatgpt' }
+    await act(async () => {
+      fireEvent.click(within(gpt).getByRole('button', { name: 'Check again' }))
+    })
+    expect(within(gpt).getByText('Connected')).toBeTruthy()
+    expect(within(gpt).queryByText(/Still not connected/)).toBeNull()
+  })
+
+  it('Claude Check again without Claude Code says it is still not installed', async () => {
+    claudeStatusNow = { installed: false, loggedIn: false, expiresInDays: null }
+    render(<AiChooser claudeStatus />)
+    const claude = await screen.findByRole('article', { name: SUB })
+    await within(claude).findByText(/Claude Code is not installed on this Mac\./)
+    await act(async () => {
+      fireEvent.click(within(claude).getByRole('button', { name: 'Check again' }))
+    })
+    expect(within(claude).getByText(/Claude Code still isn’t installed/)).toBeTruthy()
+  })
+
   it('copes with a ChatGPT status that answers nothing', async () => {
     chatgpt = undefined
     render(<AiChooser />)

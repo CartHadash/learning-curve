@@ -198,11 +198,12 @@
   },
   "sign_in": {
     "not_installed": "Claude Code не установлен на этом Mac, поэтому уроки по Вашему плану Claude не запускаются. Установите его в Терминале командой `curl -fsSL https://claude.ai/install.sh | bash` и нажмите «Проверить снова» в Настройках › Модель ИИ.",
-    "signed_out": "Вы вышли из Claude Code. Откройте Терминал, выполните `claude auth login` и нажмите «Повторить».",
+    "signed_out": "Вы вышли из Claude Code. Откройте Терминал, выполните `claude auth login` и нажмите «Повторить» или выберите другую модель ИИ в Настройках › Модель ИИ.",
     "expires_one": "Вход в Claude Code истечёт через {{count}} день. Чтобы продлить его заранее, выполните `claude auth login` в Терминале.",
     "expires_few": "Вход в Claude Code истечёт через {{count}} дня. Чтобы продлить его заранее, выполните `claude auth login` в Терминале.",
     "expires_many": "Вход в Claude Code истечёт через {{count}} дней. Чтобы продлить его заранее, выполните `claude auth login` в Терминале.",
-    "expires_other": "Вход в Claude Code истечёт через {{count}} дня. Чтобы продлить его заранее, выполните `claude auth login` в Терминале."
+    "expires_other": "Вход в Claude Code истечёт через {{count}} дня. Чтобы продлить его заранее, выполните `claude auth login` в Терминале.",
+    "chosen_waiting": "{{providerStart}}: настройка ещё не закончена, поэтому учить пока нельзя. Закончите её в Настройках › Модель ИИ."
   },
   "shortcuts": {
     "title": "Сочетания клавиш",

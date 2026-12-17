@@ -98,4 +98,32 @@ describe('what follows the Claude login', () => {
     render(<App />)
     expect(await screen.findByText(/Claude Code is signed out/)).toBeTruthy()
   })
+
+  it('points to Settings as the way round a Claude sign-in', async () => {
+    render(<App />)
+    expect(await screen.findByText(/choose another AI model in Settings › AI model/)).toBeTruthy()
+  })
+
+  it('names the AI he chose, and its own fix, while that one is not ready yet', async () => {
+    // He chose ChatGPT in setup but never connected it, so Claude is still the one in use.
+    const view = viewWith('claude-sub')
+    view.chosen = 'chatgpt-sub'
+    view.providers['chatgpt-sub'].missing = ['connect']
+    ai = view
+    render(<App />)
+    expect(
+      await screen.findByText(/ChatGPT \(subscription\) isn't ready to teach yet.*connect ChatGPT/)
+    ).toBeTruthy()
+    expect(screen.queryByText(/Claude Code is signed out/)).toBeNull()
+  })
+
+  it('names an API-key provider the same way', async () => {
+    const view = viewWith('claude-sub')
+    view.chosen = 'openai'
+    view.providers.openai.missing = ['key']
+    ai = view
+    render(<App />)
+    expect(await screen.findByText(/OpenAI isn't ready to teach yet.*save an API key/)).toBeTruthy()
+    expect(screen.queryByText(/claude auth login/)).toBeNull()
+  })
 })

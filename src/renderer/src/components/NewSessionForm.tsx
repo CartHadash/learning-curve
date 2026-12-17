@@ -404,6 +404,7 @@ export function NewSessionForm({
                     <input
                       type="radio"
                       name="start-mode"
+                      aria-label={t(`app.home.modes.${m}`)}
                       checked={mode === m}
                       onChange={() => setMode(m)}
                     />

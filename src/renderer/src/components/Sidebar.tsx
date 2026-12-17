@@ -261,6 +261,7 @@ export function Sidebar(props: {
             id="lesson-search"
             className="side-search"
             type="search"
+            aria-label={t('app.sidebar.search_label')}
             placeholder={t('app.sidebar.search_placeholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -272,6 +273,7 @@ export function Sidebar(props: {
                   type="radio"
                   name="session-filter"
                   className="visually-hidden"
+                  aria-label={t(`app.sidebar.filters.${f}`)}
                   checked={filter === f}
                   onChange={() => setFilter(f)}
                 />
