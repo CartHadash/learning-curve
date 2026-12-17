@@ -75,7 +75,7 @@ export function UpdateBanner(): JSX.Element | null {
   }
 
   return (
-    <div className="banner banner-row" role="status">
+    <div className="banner banner-row update-banner" role="status">
       <span>{text}</span>
       {actions}
     </div>

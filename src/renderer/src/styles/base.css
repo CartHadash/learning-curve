@@ -791,6 +791,27 @@ h1 {
   flex-shrink: 0;
 }
 
+/* The update notice: a small strip that sits above the page, not a full warning panel. */
+.banner.update-banner {
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 5px 6px 5px 14px;
+  font-size: 12.5px;
+  gap: 10px;
+}
+
+.update-banner .banner-actions {
+  gap: 4px;
+}
+
+.update-banner .btn {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
 .banner code {
   font-family: var(--font-mono);
   font-size: 0.86em;
