@@ -251,7 +251,7 @@
     "type_model": "Type a model id",
     "search_models": "Search models",
     "no_models": "No model matches.",
-    "chatgpt_models": "Leave a tier empty to use your plan's default model, or type a model id your plan offers.",
+    "chatgpt_models": "Pick the model each tier uses from the ones your plan offers. Left empty, Quick uses its fast model, and Standard and Most careful its first choice.",
     "connected_one": "Connected: {{count}} model available.",
     "connected_other": "Connected: {{count}} models available.",
     "claude_key_note": "Uses Haiku, Sonnet and Opus, billed to your Anthropic account.",

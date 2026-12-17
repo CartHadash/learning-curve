@@ -127,15 +127,31 @@ const clean = (v: string | undefined): string => v?.trim() ?? ''
  * What a blank tier uses. Standard: the catalogue's. Quick and Most careful: the catalogue's own
  * tier, else the stored Standard, else the catalogue's Standard.
  */
-export function tierDefaults(id: ProviderId, stored: Partial<TierModels>): TierModels {
-  const d = CATALOGUE[id].defaults
+export function tierDefaults(
+  id: ProviderId,
+  stored: Partial<TierModels>,
+  /** Fills a tier the catalogue leaves blank (ChatGPT: the models its sign-in lists). */
+  fallback?: TierModels
+): TierModels {
+  const c = CATALOGUE[id].defaults
+  const d = fallback
+    ? {
+        quick: c.quick || fallback.quick,
+        standard: c.standard || fallback.standard,
+        careful: c.careful || fallback.careful
+      }
+    : c
   const standard = clean(stored.standard) || d.standard
   return { quick: d.quick || standard, standard: d.standard, careful: d.careful || standard }
 }
 
 /** The model each tier runs: the stored one, else its default. */
-export function effectiveModels(id: ProviderId, stored: Partial<TierModels>): TierModels {
-  const d = tierDefaults(id, stored)
+export function effectiveModels(
+  id: ProviderId,
+  stored: Partial<TierModels>,
+  fallback?: TierModels
+): TierModels {
+  const d = tierDefaults(id, stored, fallback)
   return {
     quick: clean(stored.quick) || d.quick,
     standard: clean(stored.standard) || d.standard,
@@ -153,7 +169,11 @@ export interface ProviderFields {
   effective: TierModels
 }
 
-export function providerFields(cfg: AiConfig, id: ProviderId): ProviderFields {
+export function providerFields(
+  cfg: AiConfig,
+  id: ProviderId,
+  fallback?: TierModels
+): ProviderFields {
   const preset = CATALOGUE[id]
   const stored = cfg.providers[id]
   // A stored address for a provider bound to one host is used only while it is still on it.
@@ -172,8 +192,8 @@ export function providerFields(cfg: AiConfig, id: ProviderId): ProviderFields {
   return {
     address,
     models: { quick: m.quick ?? '', standard: m.standard ?? '', careful: m.careful ?? '' },
-    defaults: tierDefaults(id, m),
-    effective: effectiveModels(id, m)
+    defaults: tierDefaults(id, m, fallback),
+    effective: effectiveModels(id, m, fallback)
   }
 }
 

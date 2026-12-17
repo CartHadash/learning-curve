@@ -50,6 +50,7 @@ export function registerAiHandlers(deps: {
   }
 
   handle('ai:get', () => ai.view())
+  handle('ai:chatgpt-models', () => ai.codexModels().map((m) => m.slug))
   handle('ai:choose', (p) => done(ai.choose(provider(p))))
   handle('ai:set', (p) => {
     const id = provider(p)

@@ -17,8 +17,6 @@ const planName = (plan: string): string => {
   return p.charAt(0).toUpperCase() + p.slice(1)
 }
 
-const NO_MODELS: readonly string[] = []
-
 const isChatGptState = (v: unknown): v is ChatGptState =>
   typeof v === 'object' &&
   v !== null &&
@@ -243,6 +241,20 @@ function ChatGptConnect(props: {
   const { t } = useTranslation()
   const { view, onView, onError } = props
   const [state, setState] = useState<ChatGptState | null>(null)
+  // The models the sign-in lists, read once it is connected (Codex fetches the list on first use).
+  const [models, setModels] = useState<readonly string[]>([])
+  const connected = state ? chatGptLine(state, t).connected : false
+  useEffect(() => {
+    if (!connected) return
+    let live = true
+    void window.lc.invoke('ai:chatgpt-models', undefined).then(
+      (list) => live && setModels(Array.isArray(list) ? list : []),
+      () => undefined
+    )
+    return () => {
+      live = false
+    }
+  }, [connected])
 
   const load = useCallback((): void => {
     void window.lc.invoke('chatgpt:status', undefined).then(
@@ -322,7 +334,7 @@ function ChatGptConnect(props: {
             <TierPickers
               id="chatgpt-sub"
               pv={view.providers['chatgpt-sub']}
-              models={NO_MODELS}
+              models={models}
               onCommit={commit}
             />
           </div>

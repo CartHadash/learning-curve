@@ -18,6 +18,7 @@ import {
   type ProviderView,
   type TierModels
 } from '../../core/ai/providers'
+import { codexTierDefaults, type CodexModel } from '../../core/ai/codex-models'
 import { providerVars } from '../../core/ai/provider-errors'
 import type { ErrorCode } from '../../core/engine/errors'
 import type { CompatibleEndpoint } from '../engine/openai-compatible-backend'
@@ -53,9 +54,21 @@ export class AiSettings {
       secrets: SecretBox
       /** Whether ChatGPT is connected, as last checked. */
       connected?: () => boolean
+      /** The models the ChatGPT sign-in lists ([] when unknown). */
+      codexModels?: () => CodexModel[]
     }
   ) {
     this.connected = deps.connected ?? (() => false)
+  }
+
+  /** ChatGPT's blank tiers run the models its sign-in lists. */
+  private fallback(id: ProviderId): TierModels | undefined {
+    return id === 'chatgpt-sub' ? codexTierDefaults(this.codexModels()) : undefined
+  }
+
+  /** The models the ChatGPT sign-in lists, for Settings' pickers. */
+  codexModels(): CodexModel[] {
+    return this.deps.codexModels?.() ?? []
   }
 
   config(): AiConfig {
@@ -63,7 +76,7 @@ export class AiSettings {
   }
 
   private missing(cfg: AiConfig, id: ProviderId): Missing[] {
-    return missingFor(id, providerFields(cfg, id), {
+    return missingFor(id, providerFields(cfg, id, this.fallback(id)), {
       key: CATALOGUE[id].key === 'none' ? false : this.deps.secrets.get(id) !== null,
       connected: this.connected()
     })
@@ -93,7 +106,7 @@ export class AiSettings {
     const cfg = this.config()
     const providers = {} as Record<ProviderId, ProviderView>
     for (const id of PROVIDER_IDS) {
-      const { address, models, defaults } = providerFields(cfg, id)
+      const { address, models, defaults } = providerFields(cfg, id, this.fallback(id))
       providers[id] = {
         address,
         models,
@@ -194,7 +207,7 @@ export class AiSettings {
     // Before the missing check: a ChatGPT that reads as not connected still goes to Codex, whose
     // own sign-in check gives the ChatGPT sentence (signed out, an API key, or Codex missing).
     if (CATALOGUE[id].kind === 'codex')
-      return { kind: 'codex', models: providerFields(cfg, id).effective }
+      return { kind: 'codex', models: providerFields(cfg, id, this.fallback(id)).effective }
     const first = this.missing(cfg, id)[0]
     if (first) {
       const names = providerVars(id, tMain)
@@ -229,7 +242,7 @@ export class AiSettings {
     this.known(id)
     const preset = CATALOGUE[id]
     if (preset.kind !== 'compatible') return null
-    const fields = providerFields(this.config(), id)
+    const fields = providerFields(this.config(), id, this.fallback(id))
     let baseUrl = fields.address ?? ''
     if (preset.addressEditable && address !== undefined) {
       const result = normalizeAddress(id, address)

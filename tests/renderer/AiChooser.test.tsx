@@ -829,7 +829,7 @@ describe('AiChooser: model pickers', () => {
     expect(within(local).getByText('Connected: 1 model available.')).toBeTruthy()
   })
 
-  it('ChatGPT connected: three tiers on the plan default, and no model list asked for', async () => {
+  it('ChatGPT connected: three tiers on the plan default, and its own model list asked for', async () => {
     chatgpt = { step: 'status', login: 'chatgpt' }
     render(<AiChooser />)
     const gpt = await screen.findByRole('article', { name: GPT })
@@ -838,10 +838,11 @@ describe('AiChooser: model pickers', () => {
       expect(tier(gpt, name).textContent).toContain("Default: your plan's model")
     expect(
       within(gpt).getByText(
-        "Leave a tier empty to use your plan's default model, or type a model id your plan offers."
+        'Pick the model each tier uses from the ones your plan offers. Left empty, Quick uses its fast model, and Standard and Most careful its first choice.'
       )
     ).toBeTruthy()
     expect(calls('ai:check')).toHaveLength(0)
+    await waitFor(() => expect(calls('ai:chatgpt-models')).toHaveLength(1))
     await pick(tier(gpt, 'Most careful'), 'Type a model id')
     const input = within(gpt).getByRole('textbox', { name: 'Most careful' })
     fireEvent.change(input, { target: { value: 'gpt-plan' } })

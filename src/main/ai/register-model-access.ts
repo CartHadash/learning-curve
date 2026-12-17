@@ -8,6 +8,7 @@ import { homedir } from 'node:os'
 import { join } from 'path'
 import { app, ipcMain } from 'electron'
 import { codexEnv, codexHome } from '../../core/ai/codex-config'
+import { listedCodexModels } from '../../core/ai/codex-models'
 import { recordUsage, weekPercentFor } from '../../core/usage/usage'
 import type { SessionsRepo } from '../db/sessions-repo'
 import type { UsageRepo } from '../db/usage-repo'
@@ -84,7 +85,16 @@ export function registerModelAccess(deps: {
   const ai = new AiSettings({
     settings: settingsStore,
     secrets,
-    connected: () => auth.last() === 'chatgpt'
+    connected: () => auth.last() === 'chatgpt',
+    // The list Codex keeps for the sign-in; unreadable or missing reads as none.
+    codexModels: () => {
+      try {
+        const file = join(codexHome(app.getPath('userData')), 'models_cache.json')
+        return listedCodexModels(JSON.parse(readFileSync(file, 'utf8')))
+      } catch {
+        return []
+      }
+    }
   })
   // The plan's figure is only for Claude on his login: for another AI the ring hides.
   ipcMain.handle('usage:get', () => (ai.config().active === 'claude-sub' ? planUsage : null))

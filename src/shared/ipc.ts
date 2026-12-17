@@ -411,6 +411,7 @@ const ALLOWED: Record<Channel, true> = {
   'tags:confirm': true,
   'tracks:add': true,
   'ai:get': true,
+  'ai:chatgpt-models': true,
   'ai:choose': true,
   'ai:set': true,
   'ai:save-key': true,

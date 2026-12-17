@@ -21,6 +21,8 @@ export interface AiChannels {
   'usage:save': { req: void; res: string | null }
   'claude:status': { req: void; res: { status: ClaudeStatus; message: string | null } }
   'ai:get': { req: void; res: AiView }
+  /** The models the ChatGPT sign-in lists, Codex's own pick first ([] when unknown). */
+  'ai:chatgpt-models': { req: void; res: string[] }
   'ai:choose': { req: { provider: ProviderId }; res: AiView }
   'ai:set': {
     req: { provider: ProviderId; address?: string; models?: Partial<TierModels> }
