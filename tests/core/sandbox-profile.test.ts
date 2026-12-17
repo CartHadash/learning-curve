@@ -66,4 +66,20 @@ describe('sandboxProfile', () => {
       sandboxProfile({ home: '/Users/sam', writable: ['/t")(allow default'.replace('"', '\n')] })
     ).toThrow()
   })
+
+  it('lets runs look at (not read) the folders above a readable one, which Java and .NET need', () => {
+    const profile = sandboxProfile({
+      home: '/Users/a',
+      writable: ['/tmp/run'],
+      appData: '/Users/a/Library/Application Support/LC',
+      readable: ['/Users/a/Library/Application Support/LC/toolchains']
+    })
+    const line = profile.split('\n').find((l) => l.startsWith('(allow file-read-metadata'))!
+    expect(line).toContain('(literal "/Users/a/Library/Application Support/LC")')
+    expect(line).toContain('(literal "/Users")')
+    expect(line).not.toContain('toolchains')
+    expect(profile).not.toMatch(
+      /allow file-read\* \(subpath "\/Users\/a\/Library\/Application Support\/LC"\)/
+    )
+  })
 })

@@ -73,6 +73,16 @@ export function sbplString(path: string): string {
 const trimEnd = (p: string): string => (p.length > 1 ? p.replace(/\/+$/, '') : p)
 
 /** The profile, as text for `sandbox-exec -p`. */
+/** Every folder above these paths, from the root down, once each. */
+function ancestorsOf(paths: string[]): string[] {
+  const out = new Set<string>()
+  for (const path of paths) {
+    const parts = trimEnd(path).split('/').filter(Boolean)
+    for (let i = 1; i < parts.length; i++) out.add(`/${parts.slice(0, i).join('/')}`)
+  }
+  return [...out]
+}
+
 export function sandboxProfile(p: SandboxPaths): string {
   const home = trimEnd(p.home)
   const under = (rel: string): string => sbplString(`${home}/${rel}`)
@@ -96,7 +106,12 @@ export function sandboxProfile(p: SandboxPaths): string {
     `(deny file-read* (prefix ${under(APP_DATA_PREFIX)})${p.appData ? ` (subpath ${sbplString(trimEnd(p.appData))})` : ''})`,
     ...(p.readable?.length
       ? [
-          `(allow file-read* ${p.readable.map((r) => `(subpath ${sbplString(trimEnd(r))})`).join(' ')})`
+          `(allow file-read* ${p.readable.map((r) => `(subpath ${sbplString(trimEnd(r))})`).join(' ')})`,
+          // The folders above a readable one may be looked at (not listed or read): Java and .NET
+          // work out their own full path through them, and crashed without it (2026-12-17).
+          `(allow file-read-metadata ${ancestorsOf(p.readable)
+            .map((d) => `(literal ${sbplString(d)})`)
+            .join(' ')})`
         ]
       : []),
     // Writing: only the run's own folders, and the harmless devices.

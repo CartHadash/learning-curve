@@ -37,6 +37,8 @@ export interface Tools {
   dotnetHome?: string
   /** The first .NET run builds its caches, so it gets longer. */
   dotnetFirst?: boolean
+  /** .NET's own build folder for single-file programs, which C# runs may write in. */
+  dotnetRunfile?: string
   /** TypeScript's compiler (typescript/lib/typescript.js). */
   typescript?: string
   /** The time limit for running the program itself (LIMITS.run unless a test says otherwise). */
@@ -259,18 +261,28 @@ export function planRun(
         steps: [
           {
             command: tools.dotnet,
-            args: ['build', 'main.cs', '-nologo', '-v', 'q', '-clp:NoSummary'],
+            // No package audit: it looks online, which the sandbox refuses, and printed a warning
+            // above his output. A single file uses no packages to audit.
+            args: [
+              'build',
+              'main.cs',
+              '-nologo',
+              '-v',
+              'q',
+              '-clp:NoSummary',
+              '-p:NuGetAudit=false'
+            ],
             env: dotnetEnv,
             timeoutMs: tools.dotnetFirst ? LIMITS.dotnetFirstBuild : LIMITS.dotnetBuild,
             compile: true,
-            writable: [home]
+            writable: tools.dotnetRunfile ? [home, tools.dotnetRunfile] : [home]
           },
           {
             command: tools.dotnet,
             args: ['run', '--no-build', 'main.cs'],
             env: dotnetEnv,
             timeoutMs: runMs,
-            writable: [home]
+            writable: tools.dotnetRunfile ? [home, tools.dotnetRunfile] : [home]
           }
         ]
       }

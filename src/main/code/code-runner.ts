@@ -522,6 +522,22 @@ export class CodeRunner {
         tools.dotnetHome = home
         tools.dotnetFirst = !existsSync(join(home, FIRST_BUILD_DONE))
       }
+      // .NET 10 keeps a single-file program's build in ~/Library/Application Support/dotnet/
+      // runfile, found through macOS itself (HOME and --artifacts-path don't move it). It is made
+      // here, outside the sandbox, and C# runs may write in it and nowhere else of his.
+      const runfile = join(
+        this.opts.sandbox?.home ?? homedir(),
+        'Library',
+        'Application Support',
+        'dotnet',
+        'runfile'
+      )
+      try {
+        mkdirSync(runfile, { recursive: true })
+        tools.dotnetRunfile = runfile
+      } catch {
+        // Unwritable: the build then says so itself.
+      }
     }
     return tools
   }
