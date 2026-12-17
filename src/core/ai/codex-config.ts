@@ -44,6 +44,9 @@ export const LOCKDOWN: Readonly<Record<string, unknown>> = deepFreeze({
   tools: { web_search: false },
   features: {
     shell_tool: false,
+    // After posing a question GPT called `sleep` for 30 seconds to wait for the answer, so the
+    // lesson looked stuck (2026-12-17); the feature is named beside shell_tool in the 0.174 binary.
+    sleep_tool: false,
     view_image: false,
     apps: false,
     multi_agent: false,

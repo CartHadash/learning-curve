@@ -51,6 +51,10 @@ describe('LOCKDOWN', () => {
   it("turns off Codex's bundled skills, which it would list in every request", () => {
     expect(LOCKDOWN).toMatchObject({ skills: { bundled: { enabled: false } } })
   })
+
+  it("turns off Codex's sleep tool, with which GPT waited 30 s for an answer after each question", () => {
+    expect(LOCKDOWN).toMatchObject({ features: { sleep_tool: false } })
+  })
 })
 
 describe('THREAD_LOCKDOWN', () => {
