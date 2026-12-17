@@ -1,6 +1,7 @@
 // The Codex backend with a fake Codex object only: no codex program runs, no ~/.codex is read,
 // and the keys in the environment are fake sk-test values.
 import { statSync } from 'node:fs'
+import { withOtherModelsNote } from '../../src/core/ai/other-models-note'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -266,7 +267,7 @@ describe('CodexBackend: the thread it starts', () => {
     await r.backend.run(BLANK, req())
     const config = r.created[0].config
     expect(config).toMatchObject(LOCKDOWN as Record<string, unknown>)
-    expect(config.developer_instructions).toBe('You are a teacher.')
+    expect(config.developer_instructions).toBe(withOtherModelsNote('You are a teacher.'))
     const servers = config.mcp_servers as Record<string, Record<string, unknown>>
     expect(servers.learning).toEqual({
       url: 'http://127.0.0.1:9/mcp',

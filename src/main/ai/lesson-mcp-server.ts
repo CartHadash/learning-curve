@@ -10,6 +10,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { ZodRawShape } from 'zod'
 import { TOOL_DESCRIPTIONS, TOOL_SHAPES, type ToolName } from '../../core/engine/tool-schemas'
 import { toolContent } from '../engine/lesson-tools'
+import { tidyToolArgs } from '../../core/engine/tidy-tool-args'
 import type { TurnRequest } from '../engine/model-backend'
 
 export interface LessonMcpServer {
@@ -39,6 +40,14 @@ export async function startLessonMcpServer(o: {
   /** One MCP server and transport per session, all serving the same tools. */
   const makeSession = async (): Promise<StreamableHTTPServerTransport> => {
     const mcp = new McpServer({ name: 'learning', version: '1.0.0' })
+    // GPT sends null for an optional field it leaves out; the SDK's own check would refuse it
+    // before the call reaches us. Nulls are dropped first, then the SDK checks as before. The
+    // method is the SDK's (1.32), not public API: the server test fails loudly if it moves.
+    const sdk = mcp as unknown as {
+      validateToolInput: (tool: unknown, args: unknown, name: string) => Promise<unknown>
+    }
+    const check = sdk.validateToolInput.bind(mcp)
+    sdk.validateToolInput = (tool, args, name) => check(tool, tidyToolArgs(args), name)
     for (const name of o.tools)
       mcp.registerTool(
         name,

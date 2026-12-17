@@ -17,6 +17,7 @@ import { Diagram } from './Diagram'
 import { PlotBlock } from '../plot/PlotBlock'
 import { rehypeWordSpans } from './wordSpans'
 import { repairTableLines } from './tableLines'
+import { dollarMath } from '../../../core/engine/math-delimiters'
 import { Glyph } from '../components/icons'
 import { languageOfFence, type LanguageId } from '../../../core/code/languages'
 
@@ -177,7 +178,7 @@ export function MarkdownMath({
       }
       components={components}
     >
-      {repairTableLines(markdown)}
+      {repairTableLines(dollarMath(markdown))}
     </ReactMarkdown>
   )
   return inline ? <span className="md md-inline">{body}</span> : <div className="md">{body}</div>

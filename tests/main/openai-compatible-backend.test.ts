@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { withOtherModelsNote } from '../../src/core/ai/other-models-note'
 import {
   OpenAiCompatibleBackend,
   type CompatibleEndpoint,
@@ -175,7 +176,10 @@ describe('OpenAiCompatibleBackend', () => {
     expect(bodies[0].model).toBe('big')
     expect(bodies[0].stream).toBe(true)
     expect(bodies[0].stream_options.include_usage).toBe(true)
-    expect(bodies[0].messages[0]).toEqual({ role: 'system', content: 'You teach.' })
+    expect(bodies[0].messages[0]).toEqual({
+      role: 'system',
+      content: withOtherModelsNote('You teach.')
+    })
     expect(bodies[0].messages[1]).toEqual({ role: 'user', content: 'Hello' })
     expect(bodies[0].tools?.map((t) => t.function.name)).toEqual(LESSON_TOOLS)
 
@@ -250,6 +254,25 @@ describe('OpenAiCompatibleBackend', () => {
     const onToolCall = vi.fn(async () => ({ text: 'No.', isError: true, endTurn: true }))
     await backend(fn).run(endpoint, req({ onToolCall }))
     expect(fn).toHaveBeenCalledTimes(2)
+  })
+
+  it('treats a null optional field as left out (GPT sends null where Claude omits it)', async () => {
+    const { fn } = fakeFetch(
+      ok([
+        toolPiece({
+          id: 'c1',
+          name: 'ask_question',
+          args: '{"words":"Next.","question":"Which level?","options":null}'
+        })
+      ]),
+      ok([text('done')])
+    )
+    const onToolCall = vi.fn(async () => ({ text: 'ok' }))
+    await backend(fn).run(endpoint, req({ onToolCall }))
+    expect(onToolCall).toHaveBeenCalledWith('ask_question', {
+      words: 'Next.',
+      question: 'Which level?'
+    })
   })
 
   it('refuses bad arguments', async () => {
@@ -396,7 +419,7 @@ describe('OpenAiCompatibleBackend', () => {
       )
       expect(second.sessionId).toBe(first.sessionId)
       expect(bodies[1].messages).toEqual([
-        { role: 'system', content: 'New prompt.' },
+        { role: 'system', content: withOtherModelsNote('New prompt.') },
         { role: 'user', content: 'one' },
         { role: 'assistant', content: 'Hi!' },
         { role: 'user', content: 'two' }

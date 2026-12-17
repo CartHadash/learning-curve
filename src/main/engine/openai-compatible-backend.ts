@@ -11,6 +11,8 @@ import { isEffort } from '../../core/lesson/lesson-options'
 import { modelFor, type ProviderId, type TierModels } from '../../core/ai/providers'
 import { scrub } from '../../core/ai/scrub'
 import { chatTools, parseToolArgs, validateToolArgs } from '../../core/ai/tool-json'
+import { tidyToolArgs } from '../../core/engine/tidy-tool-args'
+import { withOtherModelsNote } from '../../core/ai/other-models-note'
 import {
   SseLines,
   sumChatUsage,
@@ -175,7 +177,7 @@ export class OpenAiCompatibleBackend {
         model: modelFor(endpoint.models, req.model),
         secrets: endpoint.key ? [endpoint.key] : [],
         messages: [
-          { role: 'system', content: req.systemPrompt },
+          { role: 'system', content: withOtherModelsNote(req.systemPrompt) },
           ...earlier,
           {
             role: 'user',
@@ -434,7 +436,7 @@ export class OpenAiCompatibleBackend {
     const parsed = parseToolArgs(call.arguments)
     if (!parsed.ok)
       return refuse(`Invalid arguments for ${name}: the arguments are not valid JSON.`)
-    const valid = validateToolArgs(name, parsed.value)
+    const valid = validateToolArgs(name, tidyToolArgs(parsed.value))
     if (!valid.ok) return refuse(`Invalid arguments for ${name}: ${valid.error}`)
     const result = await req.onToolCall(name, valid.value)
     if (result.image) pictures.push(imagePart(result.image))

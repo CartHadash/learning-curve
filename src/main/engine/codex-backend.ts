@@ -6,6 +6,7 @@
  * every way out closes the server, removes the folder and takes the job off the sidebar.
  */
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { withOtherModelsNote } from '../../core/ai/other-models-note'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CodexOptions } from '@openai/codex-sdk'
@@ -159,7 +160,7 @@ export class CodexBackend {
       if (userStopped) throw stopped()
 
       const { config, server: ours } = codexConfig({
-        instructions: req.systemPrompt,
+        instructions: withOtherModelsNote(req.systemPrompt),
         tools: server ? { url: server.url } : null,
         theirs: mcpServerNames(this.theirConfig() ?? '')
       })

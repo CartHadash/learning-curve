@@ -62,6 +62,21 @@ describe('lesson MCP server', () => {
     })
   })
 
+  it('treats a null optional field as left out (GPT sends null where Claude omits it)', async () => {
+    const { server, onToolCall } = await start(['ask_question'])
+    const r = await (
+      await connect(server)
+    ).callTool({
+      name: 'ask_question',
+      arguments: { words: 'Next one.', question: 'Which level?', options: null, single: null }
+    })
+    expect(r.isError).toBeFalsy()
+    expect(onToolCall).toHaveBeenCalledWith('ask_question', {
+      words: 'Next one.',
+      question: 'Which level?'
+    })
+  })
+
   it('refuses arguments its schema rejects', async () => {
     const { server, onToolCall } = await start(['ask_question'])
     const r = await (
