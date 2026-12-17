@@ -378,6 +378,7 @@ const ALLOWED: Record<Channel, true> = {
   'cards:grade': true,
   'today:get': true,
   'home:notes': true,
+  'home:throw': true,
   'study:state': true,
   'study:beat': true,
   'study:set-sitting': true,

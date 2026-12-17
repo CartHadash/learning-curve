@@ -446,8 +446,55 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .note-throw {
+    transition: none;
+  }
+
   .week-pile {
     animation: none;
     transition: none;
   }
+}
+
+/* Thrown away (his pick, 2026-12-17): flung off with a quick drag, or this ×, shown on hover and
+   keyboard focus like the graph cards' ×. */
+.note-fling {
+  position: relative;
+}
+
+.note {
+  touch-action: none;
+  user-select: none;
+}
+
+.note-throw {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease);
+}
+
+.note-spot:hover .note-throw,
+.note-spot:focus-within .note-throw {
+  opacity: 1;
+}
+
+/* As the graph cards' ×. */
+.note-throw:hover,
+.note-throw:focus-visible {
+  background: var(--line);
+  color: var(--text);
 }

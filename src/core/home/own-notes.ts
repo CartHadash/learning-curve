@@ -46,3 +46,48 @@ export function pickOwnNotes(input: {
     })
   return notes
 }
+
+/**
+ * The key a thrown-away note is remembered by (his pick, 2026-12-17: gone for good). A mistake
+ * comes back once he makes it again (its count changes), a deadline if its date moves; a fading
+ * idea stays away.
+ */
+export function throwKey(note: OwnNote): string {
+  if (note.kind === 'fading') return `fading:${note.ideaId}`
+  if (note.kind === 'mistake') return `mistake:${note.pattern}:${note.count}`
+  return `deadline:${note.key}:${note.due}`
+}
+
+/** A start-screen question's key: its title, so the same question in another language is another. */
+export const questionKey = (title: string): string => `q:${title}`
+
+/** At most this many thrown keys are kept, the oldest dropped first. */
+export const THROWN_MAX = 500
+
+/** The thrown keys stored in settings; anything malformed reads as none. */
+export function readThrown(raw: string | null): string[] {
+  try {
+    const list: unknown = JSON.parse(raw ?? '[]')
+    return Array.isArray(list) ? list.filter((k): k is string => typeof k === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Whether `key` could be a thrown note's key: one of the four kinds, and not absurdly long. */
+export const isThrowKey = (key: unknown): key is string =>
+  typeof key === 'string' && key.length <= 300 && /^(q|fading|mistake|deadline):./.test(key)
+
+/**
+ * `list` with `key` added last (once). Questions and his own notes are each trimmed to THROWN_MAX,
+ * oldest first, so the many keys a recurring mistake leaves never push thrown questions out.
+ */
+export function addThrown(list: readonly string[], key: string): string[] {
+  const all = [...list.filter((k) => k !== key), key]
+  const isQ = (k: string): boolean => k.startsWith('q:')
+  const keep = new Set([
+    ...all.filter(isQ).slice(-THROWN_MAX),
+    ...all.filter((k) => !isQ(k)).slice(-THROWN_MAX)
+  ])
+  return all.filter((k) => keep.has(k))
+}

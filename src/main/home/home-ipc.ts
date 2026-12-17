@@ -9,7 +9,14 @@ import type { GraphRepo } from '../db/graph-repo'
 import type { SessionsRepo } from '../db/sessions-repo'
 import type { ReviewsRepo } from '../db/reviews-repo'
 import type { TodayView } from '../../core/today/view'
-import { pickOwnNotes, type OwnNote } from '../../core/home/own-notes'
+import {
+  addThrown,
+  isThrowKey,
+  pickOwnNotes,
+  readThrown,
+  throwKey,
+  type OwnNote
+} from '../../core/home/own-notes'
 import { weekOf, type WeekDay } from '../../core/home/week'
 import type { StudyClock } from '../study/study-clock'
 import { isSitting } from '../../core/study/sitting'
@@ -28,16 +35,23 @@ export interface HomeDeps {
   deadlines: () => boolean
   /** The study clock: minutes studied each day, and whether he is studying now. */
   study?: StudyClock
+  /** Where the notes he threw away are kept (`home.thrown`); without it nothing is skipped. */
+  settings?: Settings
 }
+
+const THROWN = 'home.thrown'
 
 /** His own notes and this week's days, for `today` (YYYY-MM-DD). */
 export function homeNotes(
   deps: HomeDeps,
   today: string
-): { own: OwnNote[]; week: WeekDay[]; studying: boolean } {
+): { own: OwnNote[]; week: WeekDay[]; studying: boolean; thrown: string[] } {
+  const thrown = readThrown(deps.settings?.get(THROWN) ?? null)
+  const gone = new Set(thrown)
   const areas = new Map(deps.graph.areas().map((a) => [a.id, a.name]))
   const fading = deps.reviews
     .fading(today)
+    .filter((id) => !gone.has(throwKey({ kind: 'fading', ideaId: id, name: '', area: null })))
     .slice(0, 1)
     .flatMap((id) => {
       const idea = deps.graph.get(id)
@@ -51,10 +65,14 @@ export function homeNotes(
       ]
     })
   const view = deps.today.get(today)
+  // A thrown note makes way for the next one of its kind.
   const own = pickOwnNotes({
     fading,
-    mistakes: view.mistakes,
-    deadlines: deps.deadlines() ? view.deadlines : [],
+    mistakes: view.mistakes.filter((m) => !gone.has(throwKey({ kind: 'mistake', ...m }))),
+    deadlines: (deps.deadlines() ? view.deadlines : []).filter(
+      (d) =>
+        !gone.has(throwKey({ kind: 'deadline', key: d.key, title: '', due: d.due, colour: null }))
+    ),
     today
   })
   const monday = weekOf(today, [], [])[0].day
@@ -67,7 +85,12 @@ export function homeNotes(
     deps.sessions.answersBetween(from, to),
     deps.study?.minutesBetween(monday, addDays(monday, 7))
   )
-  return { own, week, studying: deps.study?.view().studying ?? false }
+  return {
+    own,
+    week,
+    studying: deps.study?.view().studying ?? false,
+    thrown: thrown.filter((k) => k.startsWith('q:'))
+  }
 }
 
 const KNOWN = new Set<string>(TOPICS)
@@ -160,6 +183,11 @@ export function registerHomeHandlers(
   }
 ): void {
   handle('home:notes', () => homeNotes(deps, deps.localToday()))
+  handle('home:throw', (p) => {
+    const key = typeof p === 'object' && p !== null ? (p as { key?: unknown }).key : null
+    if (!isThrowKey(key)) throw new Error('home:throw: not a note key')
+    deps.settings.set(THROWN, JSON.stringify(addThrown(readThrown(deps.settings.get(THROWN)), key)))
+  })
   const clock = deps.study
   if (clock) {
     // A lesson names itself, so its own seconds come back too.

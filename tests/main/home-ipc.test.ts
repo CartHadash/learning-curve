@@ -72,6 +72,45 @@ describe('homeNotes', () => {
     expect(res.week[0].day).toBe('2026-11-30')
   })
 
+  it('skips what he threw away, showing the next mistake and passing on thrown questions', () => {
+    const settings = dbSettings(db)
+    settings.set(
+      'home.thrown',
+      JSON.stringify([
+        'mistake:early-rounding:3',
+        'deadline:own:1:2026-12-07',
+        'q:Why is the sky blue?'
+      ])
+    )
+    const view = todayView({
+      mistakes: [
+        { pattern: 'early-rounding', label: 'Rounding too early', count: 3 },
+        { pattern: 'sign-slip', label: 'Dropping a minus sign', count: 2 }
+      ]
+    })
+    const res = homeNotes(
+      { graph, sessions, reviews, today: { get: () => view }, deadlines: () => true, settings },
+      '2026-12-04'
+    )
+    expect(res.own).toEqual([
+      { kind: 'mistake', pattern: 'sign-slip', label: 'Dropping a minus sign', count: 2 }
+    ])
+    expect(res.thrown).toEqual(['q:Why is the sky blue?'])
+  })
+
+  it('brings a thrown mistake back once he makes it again', () => {
+    const settings = dbSettings(db)
+    settings.set('home.thrown', JSON.stringify(['mistake:early-rounding:3']))
+    const again = todayView({
+      mistakes: [{ pattern: 'early-rounding', label: 'Rounding too early', count: 4 }]
+    })
+    const res = homeNotes(
+      { graph, sessions, reviews, today: { get: () => again }, deadlines: () => false, settings },
+      '2026-12-04'
+    )
+    expect(res.own.map((n) => n.kind)).toEqual(['mistake'])
+  })
+
   it('leaves deadline notes out when the extras are off', () => {
     const res = homeNotes(
       { graph, sessions, reviews, today: { get: () => todayView() }, deadlines: () => false },

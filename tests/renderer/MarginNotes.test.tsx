@@ -51,6 +51,7 @@ function mount(
     appearance?: Appearance
     own?: OwnNote[]
     subjects?: Array<{ name: string; colour: string }>
+    thrown?: string[]
   } = {}
 ): { invoke: ReturnType<typeof vi.fn>; onPick: ReturnType<typeof vi.fn> } {
   const invoke = vi.fn(async (channel: string) => {
@@ -67,7 +68,7 @@ function mount(
           }
         )
       case 'home:notes':
-        return { own: opts.own ?? OWN, week: [] }
+        return { own: opts.own ?? OWN, week: [], thrown: opts.thrown ?? [] }
       case 'subjects:list':
         return opts.subjects ?? []
       default:
@@ -91,8 +92,12 @@ function mount(
 
 const notes = async (): Promise<HTMLElement[]> => {
   const group = await screen.findByRole('group', { name: 'Ideas to learn' })
-  await waitFor(() => expect(within(group).getAllByRole('button').length).toBeGreaterThan(3))
-  return within(group).getAllByRole('button')
+  const only = (): HTMLElement[] =>
+    within(group)
+      .getAllByRole('button')
+      .filter((b) => b.classList.contains('note'))
+  await waitFor(() => expect(only().length).toBeGreaterThan(3))
+  return only()
 }
 
 const QUESTIONS = en.questions as Array<{ topic: string; title: string; prompt: string }>
@@ -151,6 +156,98 @@ describe('MarginNotes', () => {
     const picked = onPick.mock.calls[0][0] as PickedNote
     expect(picked.mode).toBe('practice')
     expect(picked.prompt).toBe(en.own.mistake_prompt.replace('{{label}}', 'Rounding too early'))
+  })
+
+  describe('throwing a note away', () => {
+    const titleOf = (b: HTMLElement): string => b.querySelector('.note-title')!.textContent!
+    const throwsOf = (invoke: ReturnType<typeof vi.fn>): unknown[] =>
+      invoke.mock.calls.filter((c) => c[0] === 'home:throw').map((c) => c[1])
+    const gone = async (title: string): Promise<void> =>
+      waitFor(() =>
+        expect(
+          document.querySelectorAll('.note-title').length &&
+            [...document.querySelectorAll('.note-title')].some((t) => t.textContent === title)
+        ).toBe(false)
+      )
+
+    it('its × throws a question away for good, and never picks it', async () => {
+      const { invoke, onPick } = mount()
+      const q = (await notes()).find((b) => b.classList.contains('note-question'))!
+      const title = titleOf(q)
+      fireEvent.click(screen.getByRole('button', { name: `Throw away “${title}”` }))
+      await waitFor(() => expect(throwsOf(invoke)).toEqual([{ key: `q:${title}` }]))
+      await gone(title)
+      expect(onPick).not.toHaveBeenCalled()
+    })
+
+    it('a quick drag flings it off; his own note is kept by what it is', async () => {
+      const { invoke, onPick } = mount()
+      const mistake = (await notes())[1]
+      fireEvent.pointerDown(mistake, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
+      fireEvent.pointerMove(mistake, { pointerId: 1, buttons: 1, clientX: 160, clientY: 90 })
+      fireEvent.pointerUp(mistake, { pointerId: 1, clientX: 260, clientY: 80 })
+      fireEvent.click(mistake)
+      await waitFor(() => expect(throwsOf(invoke)).toEqual([{ key: 'mistake:early-rounding:3' }]))
+      await gone('Rounding too early')
+      expect(onPick).not.toHaveBeenCalled()
+    })
+
+    it('a slow drag only moves it: nothing is thrown or picked', async () => {
+      const { invoke, onPick } = mount()
+      const q = (await notes()).find((b) => b.classList.contains('note-question'))!
+      const now = performance.now()
+      const at = (ms: number): number => now + ms
+      const ev = (type: string, x: number, t: number): Event => {
+        const e = new MouseEvent(type, {
+          bubbles: true,
+          clientX: x,
+          clientY: 100,
+          button: 0,
+          buttons: type === 'pointerup' ? 0 : 1
+        })
+        Object.defineProperty(e, 'pointerId', { value: 1 })
+        Object.defineProperty(e, 'timeStamp', { value: t })
+        return e
+      }
+      await act(async () => {
+        q.dispatchEvent(ev('pointerdown', 100, at(0)))
+        q.dispatchEvent(ev('pointermove', 110, at(200)))
+        q.dispatchEvent(ev('pointermove', 120, at(400)))
+        q.dispatchEvent(ev('pointerup', 125, at(600)))
+      })
+      fireEvent.click(q)
+      expect(onPick).not.toHaveBeenCalled()
+      expect(throwsOf(invoke)).toEqual([])
+      // The next plain click is a pick again.
+      fireEvent.click(q)
+      expect(onPick).toHaveBeenCalledTimes(1)
+    })
+
+    it('a twitch between press and release never throws a note away', async () => {
+      const { invoke } = mount()
+      const q = (await notes()).find((b) => b.classList.contains('note-question'))!
+      fireEvent.pointerDown(q, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
+      fireEvent.pointerMove(q, { pointerId: 1, buttons: 1, clientX: 110, clientY: 100 })
+      fireEvent.pointerUp(q, { pointerId: 1, clientX: 110, clientY: 100 })
+      await act(async () => new Promise((r) => setTimeout(r, 600)))
+      expect(throwsOf(invoke)).toEqual([])
+    })
+
+    it('Delete on a focused note throws it away', async () => {
+      const { invoke } = mount()
+      const fading = (await notes())[0]
+      fireEvent.keyDown(fading, { key: 'Delete' })
+      await waitFor(() => expect(throwsOf(invoke)).toEqual([{ key: 'fading:1' }]))
+    })
+
+    it('never shows a question he threw away before', async () => {
+      const keep = QUESTIONS.slice(0, 2).map((q) => q.title)
+      mount({ own: [], thrown: QUESTIONS.slice(2).map((q) => `q:${q.title}`) })
+      const group = await screen.findByRole('group', { name: 'Ideas to learn' })
+      await waitFor(() => expect(within(group).getAllByRole('button').length).toBeGreaterThan(0))
+      const shown = [...group.querySelectorAll('.note-title')].map((t) => t.textContent)
+      expect(shown.sort()).toEqual([...keep].sort())
+    })
   })
 
   it('moves when "Let them move" is on and the window is in front', async () => {

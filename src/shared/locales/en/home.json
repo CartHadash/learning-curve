@@ -1,5 +1,6 @@
 {
   "notes_label": "Ideas to learn",
+  "throw_note": "Throw away “{{title}}”",
   "undo": "Undo",
   "replaced": "The note's prompt replaced your text. Undo brings it back.",
   "setup_line": "Tell me what you study",

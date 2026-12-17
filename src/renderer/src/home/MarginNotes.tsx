@@ -7,11 +7,12 @@ import {
   useState,
   type CSSProperties,
   type JSX,
+  type PointerEvent as ReactPointerEvent,
   type RefObject
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { motion, useSpring, type MotionValue } from 'motion/react'
-import type { OwnNote } from '../../../core/home/own-notes'
+import { animate, motion, useMotionValue, useSpring, type MotionValue } from 'motion/react'
+import { questionKey, throwKey, type OwnNote } from '../../../core/home/own-notes'
 import { TOPIC_WEIGHT, topicColour, weightedOrder, type Topic } from '../../../core/home/topics'
 import { useAppearance } from './useAppearance'
 import { useHomeNotes } from './useHomeNotes'
@@ -27,7 +28,8 @@ import './home.css'
  * questions to learn and a few of his own reminders, scattered in the empty space around the
  * centre column, spread apart. They drift slowly and bounce off the pane's edges, the column and
  * each other (notes-motion.ts), and lean toward the pointer; a click hands its prompt to the box
- * and never starts anything.
+ * and never starts anything. Flung off with a quick drag, or its ×, a note is thrown away for good
+ * (his pick, 2026-12-17); a slow drag only moves it.
  */
 
 export interface PickedNote {
@@ -54,6 +56,13 @@ const LEAN_SPRING = { stiffness: 90, damping: 18, mass: 0.6 }
 /** The sway: from the note's tilt to -0.4 of it, and 3 px up to 3 px down. */
 const SWAY_BACK = -0.4
 const SWAY_LIFT = 3
+/** A drag starts past this many pixels; less is a click. */
+const DRAG_START = 6
+/** Let go faster than this (px/s) and the note is thrown; slower, it stays where it was dropped. */
+const FLING_SPEED = 900
+/** …and only after carrying it this far, so a sloppy click never throws a note away. */
+const FLING_REACH = 40
+const FLY_S = 0.45
 
 interface Question {
   topic: Topic
@@ -112,11 +121,12 @@ function freshQuestions(
   onScreen: Set<string>,
   away: Record<string, number>,
   n: number,
-  rand: () => number
+  rand: () => number,
+  thrown: ReadonlySet<string>
 ): Item[] {
   const pool = questions
-    .map((q) => ({ id: `q:${q.title}`, kind: 'question' as const, q }))
-    .filter((it) => !onScreen.has(it.id) && !away[it.id])
+    .map((q) => ({ id: questionKey(q.title), kind: 'question' as const, q }))
+    .filter((it) => !onScreen.has(it.id) && !away[it.id] && !thrown.has(it.id))
   return weightedOrder(pool, (it) => TOPIC_WEIGHT[it.q.topic] ?? 1, rand).slice(0, n)
 }
 
@@ -130,12 +140,13 @@ function topUp(
   own: Item[],
   questions: Question[],
   away: Record<string, number>,
-  rand: () => number
+  rand: () => number,
+  thrown: ReadonlySet<string>
 ): Shown[] {
   const onScreen = new Set(shown.map((s) => s.item.id))
-  const back = own.filter((it) => !onScreen.has(it.id))
+  const back = own.filter((it) => !onScreen.has(it.id) && !thrown.has(thrownKeyOf(it)))
   const need = TARGET - shown.length - back.length
-  const qs = need > 0 ? freshQuestions(questions, onScreen, away, need, rand) : []
+  const qs = need > 0 ? freshQuestions(questions, onScreen, away, need, rand, thrown) : []
   if (!back.length && !qs.length) return shown
   return [...shown, ...[...back, ...qs].map((it) => fresh(it, rand))]
 }
@@ -147,6 +158,10 @@ interface NotesState {
   /** Picked questions, and how many more swaps each stays away for. */
   away: Record<string, number>
 }
+
+/** The key a note is thrown away by. */
+const thrownKeyOf = (item: Item): string =>
+  item.kind === 'question' ? item.id : throwKey(item.note)
 
 const ownId = (n: OwnNote): string =>
   n.kind === 'fading'
@@ -203,6 +218,17 @@ export function MarginNotes(props: {
   const locale = useLocale()
   const { value: appearance } = useAppearance()
   const home = useHomeNotes()
+  /** What he threw away: the stored questions, and anything thrown since this screen opened. */
+  const [thrownHere, setThrownHere] = useState<string[]>([])
+  const storedThrown = (home?.thrown ?? []).join('\n')
+  const thrown = useMemo(
+    () => new Set([...(storedThrown ? storedThrown.split('\n') : []), ...thrownHere]),
+    [storedThrown, thrownHere]
+  )
+  const thrownRef = useRef(thrown)
+  useEffect(() => {
+    thrownRef.current = thrown
+  }, [thrown])
   const [subjects, setSubjects] = useState<Array<{ name: string; colour: string }>>([])
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32))
   const [state, setState] = useState<NotesState>({ key: '', shown: [], away: {} })
@@ -293,7 +319,9 @@ export function MarginNotes(props: {
         })
         // Notes hidden by an earlier, narrower window come back when there may be room again.
         const want = wanted.current
-        const shown = want ? topUp(kept, want.own, want.questions, st.away, Math.random) : kept
+        const shown = want
+          ? topUp(kept, want.own, want.questions, st.away, Math.random, thrownRef.current)
+          : kept
         return changed || shown !== kept ? { ...st, shown } : st
       })
     }
@@ -372,9 +400,18 @@ export function MarginNotes(props: {
     on && home ? `${i18n.language}#${ownKey}#${questions.map((q) => q.title).join('|')}` : ''
   if (state.key !== key) {
     const rand = seeded(seed ^ hash(key))
-    const own: Item[] = (home?.own ?? []).map((note) => ({ id: ownId(note), kind: 'own', note }))
+    const own: Item[] = (home?.own ?? [])
+      .map((note): Item => ({ id: ownId(note), kind: 'own', note }))
+      .filter((it) => !thrown.has(thrownKeyOf(it)))
     const qs = key
-      ? freshQuestions(questions, new Set(), state.away, Math.max(0, TARGET - own.length), rand)
+      ? freshQuestions(
+          questions,
+          new Set(),
+          state.away,
+          Math.max(0, TARGET - own.length),
+          rand,
+          thrown
+        )
       : []
     setState({
       key,
@@ -432,7 +469,8 @@ export function MarginNotes(props: {
             .filter(([, n]) => n > 0)
         )
         const onScreen = new Set(st.shown.map((s) => s.item.id))
-        const spare = freshQuestions(questions, onScreen, away, 1, Math.random).length > 0
+        const spare =
+          freshQuestions(questions, onScreen, away, 1, Math.random, thrownRef.current).length > 0
         const old = spare
           ? st.shown.find((s) => s.item.kind === 'question' && s.pos && !s.leaving)
           : undefined
@@ -457,7 +495,14 @@ export function MarginNotes(props: {
         const kept = st.shown.filter((s) => !s.leaving)
         const onScreen = new Set(st.shown.map((s) => s.item.id))
         const gone = st.shown.length - kept.length
-        const next = freshQuestions(questions, onScreen, st.away, gone, Math.random)
+        const next = freshQuestions(
+          questions,
+          onScreen,
+          st.away,
+          gone,
+          Math.random,
+          thrownRef.current
+        )
         return { ...st, shown: [...kept, ...next.map((it) => fresh(it, Math.random))] }
       })
     }, FADE_MS)
@@ -498,7 +543,14 @@ export function MarginNotes(props: {
         setState((st) => {
           if (st.shown.some((x) => x.pos === null)) return st
           const onScreen = new Set(st.shown.map((x) => x.item.id))
-          const next = freshQuestions(questions, onScreen, st.away, 1, Math.random)
+          const next = freshQuestions(
+            questions,
+            onScreen,
+            st.away,
+            1,
+            Math.random,
+            thrownRef.current
+          )
           return { ...st, shown: [...st.shown, ...next.map((it) => fresh(it, Math.random))] }
         })
       }, 600)
@@ -511,6 +563,40 @@ export function MarginNotes(props: {
         OWN_BACK_MS
       )
     }
+  }
+
+  /** He threw a note away (it has already flown off): it goes for good, and a question takes its place. */
+  const throwAway = (s: Shown): void => {
+    const key = thrownKeyOf(s.item)
+    setThrownHere((list) => (list.includes(key) ? list : [...list, key]))
+    void window.lc.invoke('home:throw', { key }).catch(() => undefined)
+    const gone = new Set([...thrownRef.current, key])
+    setState((st) => ({ ...st, shown: st.shown.filter((x) => x.item.id !== s.item.id) }))
+    window.setTimeout(() => {
+      setState((st) => {
+        if (st.shown.some((x) => x.pos === null)) return st
+        const onScreen = new Set(st.shown.map((x) => x.item.id))
+        const next = freshQuestions(questions, onScreen, st.away, 1, Math.random, gone)
+        return { ...st, shown: [...st.shown, ...next.map((it) => fresh(it, Math.random))] }
+      })
+    }, 600)
+  }
+
+  /** A slow drag dropped the note `dx`, `dy` from where it was: it drifts on from there, kept in
+   * the room. False when the notes stand still or it was dropped on the column (a note never
+   * sits on the box), and it goes back to its spot instead. */
+  const dropAt = (s: Shown, dx: number, dy: number): boolean => {
+    const l = live.current.get(s.item.id)
+    const room = area.current
+    if (!moving || !l || !room) return false
+    const { bounds, block } = room
+    const x = Math.min(Math.max(l.body.x + dx, bounds.x0), bounds.x1 - l.body.w)
+    const y = Math.min(Math.max(l.body.y + dy, bounds.y0), bounds.y1 - l.body.h)
+    const onColumn =
+      x < block.x1 && x + l.body.w > block.x0 && y < block.y1 && y + l.body.h > block.y0
+    if (onColumn) return false
+    l.body = { ...l.body, x, y }
+    return true
   }
 
   /** "today", "tomorrow" or the weekday: a deadline note is never more than six days off. */
@@ -654,6 +740,10 @@ export function MarginNotes(props: {
           title={titleOf(s.item)}
           colour={colourOf(s.item)}
           onPick={(title) => pick(s, title)}
+          onThrow={() => throwAway(s)}
+          onDrop={(dx, dy) => dropAt(s, dx, dy)}
+          throwLabel={t('home.throw_note', { title: titleOf(s.item) })}
+          reduced={reduced}
           measure={(el) => {
             if (el) els.current.set(s.item.id, el)
             else els.current.delete(s.item.id)
@@ -696,6 +786,12 @@ function Note(props: {
   title: string
   colour: string | null
   onPick(title: HTMLElement): void
+  /** Called once it has flown off. */
+  onThrow(): void
+  /** A slow drag let go `dx`, `dy` away; false sends it back to its spot. */
+  onDrop(dx: number, dy: number): boolean
+  throwLabel: string
+  reduced: boolean
   measure(el: HTMLElement | null): void
   live(id: string, l: LiveNote | null): void
 }): JSX.Element {
@@ -705,6 +801,105 @@ function Note(props: {
   const r = useSpring(0, LEAN_SPRING)
   const spot = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLSpanElement>(null)
+  // The fling: where the drag has carried the note, its spin and fade as it flies off.
+  const fx = useMotionValue(0)
+  const fy = useMotionValue(0)
+  const fr = useMotionValue(0)
+  const fo = useMotionValue(1)
+  const drag = useRef<{
+    id: number
+    x: number
+    y: number
+    moved: boolean
+    /** The last few pointer positions, for the speed it was let go at. */
+    trail: Array<{ x: number; y: number; t: number }>
+  } | null>(null)
+  /** A drag just ended: the click that follows it is not a pick. */
+  const dragged = useRef(false)
+  const flying = useRef(false)
+
+  /** Off it goes along (vx, vy) in px/s, or up and away from the keyboard and the ×. */
+  const fly = (vx = 0, vy = -FLING_SPEED * 1.4): void => {
+    if (flying.current) return
+    flying.current = true
+    // Gone once the flight's time is up, on a timer: the animation runs on screen frames, and a
+    // window that goes behind another gets none, which would leave the note half thrown.
+    const s = props.reduced ? 0.2 : FLY_S
+    window.setTimeout(() => props.onThrow(), s * 1000)
+    if (props.reduced) {
+      void animate(fo, 0, { duration: s })
+      return
+    }
+    const ease = { duration: s, ease: 'easeOut' } as const
+    void animate(fx, fx.get() + vx * s, ease)
+    void animate(fy, fy.get() + vy * s, ease)
+    void animate(fr, (vx >= 0 ? 1 : -1) * 24, ease)
+    void animate(fo, 0, ease)
+  }
+
+  const back = (): void => {
+    void animate(fx, 0, LEAN_SPRING)
+    void animate(fy, 0, LEAN_SPRING)
+  }
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (e.button !== 0 || flying.current) return
+    dragged.current = false
+    const now = e.timeStamp
+    drag.current = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+      trail: [{ x: e.clientX, y: e.clientY, t: now }]
+    }
+  }
+  const onPointerMove = (e: ReactPointerEvent<HTMLButtonElement>): void => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    // Its release was missed (let go outside the window before the drag began).
+    if (e.buttons === 0) {
+      drag.current = null
+      if (d.moved) back()
+      return
+    }
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (!d.moved) {
+      if (Math.hypot(dx, dy) < DRAG_START) return
+      d.moved = true
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    }
+    fx.set(dx)
+    fy.set(dy)
+    d.trail = [...d.trail, { x: e.clientX, y: e.clientY, t: e.timeStamp }].filter(
+      (p) => e.timeStamp - p.t <= 100
+    )
+  }
+  const onPointerUp = (e: ReactPointerEvent<HTMLButtonElement>): void => {
+    const d = drag.current
+    drag.current = null
+    if (!d || d.id !== e.pointerId || !d.moved) return
+    dragged.current = true
+    const first = d.trail[0]
+    // Speed over at least a frame, so a twitch between two events never reads as a throw.
+    const span = Math.max(1 / 60, (e.timeStamp - first.t) / 1000)
+    const vx = (e.clientX - first.x) / span
+    const vy = (e.clientY - first.y) / span
+    const reach = Math.hypot(e.clientX - d.x, e.clientY - d.y)
+    if (reach >= FLING_REACH && Math.hypot(vx, vy) >= FLING_SPEED) {
+      fly(vx, vy)
+      return
+    }
+    if (props.onDrop(fx.get(), fy.get())) {
+      fx.jump(0)
+      fy.jump(0)
+    } else back()
+  }
+  const onPointerCancel = (): void => {
+    if (drag.current?.moved) back()
+    drag.current = null
+  }
   const { pos, size, sway } = shown
   const id = shown.item.id
   const register = props.live
@@ -739,23 +934,55 @@ function Note(props: {
       data-state={!pos ? 'measuring' : shown.leaving || shown.hidden ? 'leaving' : 'shown'}
       style={pos ? { left: pos.x, top: pos.y } : undefined}
     >
-      <motion.div className="note-lean" style={{ x, y, rotate: r }}>
-        <button
-          type="button"
-          className={`note ${own ? 'note-own' : 'note-question'}`}
-          data-topic={topic}
-          style={style}
-          tabIndex={!pos || shown.leaving || shown.hidden ? -1 : undefined}
-          onClick={() => title.current && props.onPick(title.current)}
-        >
-          <span className="note-label">{props.label}</span>
-          <span ref={title} className="note-title">
-            {props.title}
-          </span>
-          <svg className="note-mark" viewBox="0 0 90 8" aria-hidden="true">
-            <path d="M1 5 C 20 2, 40 7, 60 4 S 85 3, 89 5" />
-          </svg>
-        </button>
+      <motion.div className="note-fling" style={{ x: fx, y: fy, rotate: fr, opacity: fo }}>
+        <motion.div className="note-lean" style={{ x, y, rotate: r }}>
+          <button
+            type="button"
+            className={`note ${own ? 'note-own' : 'note-question'}`}
+            data-topic={topic}
+            style={style}
+            tabIndex={!pos || shown.leaving || shown.hidden ? -1 : undefined}
+            draggable={false}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onKeyDown={(e) => {
+              if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault()
+                // Focus goes on to the next note, so the keyboard is never left on nothing.
+                const notes = [...document.querySelectorAll<HTMLElement>('.note-spot .note')]
+                const next = notes[notes.indexOf(e.currentTarget) + 1] ?? notes[0]
+                if (next && next !== e.currentTarget) next.focus()
+                fly()
+              }
+            }}
+            onClick={() => {
+              if (dragged.current) {
+                dragged.current = false
+                return
+              }
+              if (!flying.current && title.current) props.onPick(title.current)
+            }}
+          >
+            <span className="note-label">{props.label}</span>
+            <span ref={title} className="note-title">
+              {props.title}
+            </span>
+            <svg className="note-mark" viewBox="0 0 90 8" aria-hidden="true">
+              <path d="M1 5 C 20 2, 40 7, 60 4 S 85 3, 89 5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="note-throw"
+            aria-label={props.throwLabel}
+            tabIndex={!pos || shown.leaving || shown.hidden ? -1 : undefined}
+            onClick={() => fly()}
+          >
+            ×
+          </button>
+        </motion.div>
       </motion.div>
     </div>
   )
