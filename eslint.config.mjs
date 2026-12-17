@@ -7,7 +7,16 @@ import eslintPluginReactRefresh from 'eslint-plugin-react-refresh'
 
 export default defineConfig(
   // .claude holds agent skills (not in git, not app code).
-  { ignores: ['**/node_modules', '**/dist', '**/out', '.claude/**', '.superpowers/**'] },
+  {
+    ignores: [
+      '**/node_modules',
+      '**/dist',
+      '**/out',
+      '.claude/**',
+      '.superpowers/**',
+      'scripts/site/**'
+    ]
+  },
   tseslint.configs.recommended,
   eslintPluginReact.configs.flat.recommended,
   eslintPluginReact.configs.flat['jsx-runtime'],
