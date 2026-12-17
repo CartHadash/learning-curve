@@ -54,10 +54,14 @@ function keychainHasKey(service) {
   return spawnSync('security', ['find-generic-password', '-s', service, '-a', ACCOUNT]).status === 0
 }
 
-/** Stores the key through `security -i`, so it never appears in a process list. */
+/**
+ * Stores the key through `security -i`, so it never appears in a process list. `-T ""` trusts no
+ * program, so every read (each signing) asks him in a Keychain dialog: a script running as him
+ * can't take the key quietly.
+ */
 function storeKey(service, der) {
   const r = spawnSync('security', ['-i'], {
-    input: `add-generic-password -s "${service}" -a ${ACCOUNT} -w ${der}\n`,
+    input: `add-generic-password -s "${service}" -a ${ACCOUNT} -T "" -w ${der}\n`,
     encoding: 'utf8'
   })
   if (r.status !== 0 || !keychainHasKey(service)) throw new Error('The Keychain refused the key.')

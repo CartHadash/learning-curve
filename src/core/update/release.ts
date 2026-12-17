@@ -56,13 +56,14 @@ export function allowedHost(url: string): boolean {
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
 
-function readFile(asset: unknown): ReleaseFile | null {
+function readFile(asset: unknown, testFeed: boolean): ReleaseFile | null {
   if (typeof asset !== 'object' || asset === null) return null
   const a = asset as Record<string, unknown>
   const name = text(a.name)
   const url = text(a.browser_download_url)
   const size = typeof a.size === 'number' && a.size > 0 ? a.size : null
-  if (!name || !url || size === null || !allowedHost(url)) return null
+  const reachable = allowedHost(url ?? '') || (testFeed && !!url?.startsWith('file://'))
+  if (!name || !url || size === null || !reachable) return null
   const digest = text(a.digest)
   const sha256 = digest && /^sha256:[0-9a-f]{64}$/.test(digest) ? digest.slice(7) : null
   return { name, url, size, sha256 }
@@ -70,17 +71,21 @@ function readFile(asset: unknown): ReleaseFile | null {
 
 /**
  * The update a GitHub "latest release" answer offers this Mac (`arch` as Node names it), or null
- * when it isn't one: a draft or pre-release, an odd tag, or no signed dmg for this chip.
+ * when it isn't one: a draft or pre-release, an odd tag, or no signed dmg for this chip. A test feed
+ * (LC_UPDATE_FEED) may also list file:// files; the signature check still applies to them.
  */
-export function readRelease(json: unknown, arch: string): Update | null {
+export function readRelease(json: unknown, arch: string, testFeed = false): Update | null {
   if (typeof json !== 'object' || json === null) return null
   const r = json as Record<string, unknown>
   if (r.draft === true || r.prerelease === true) return null
   const tag = text(r.tag_name)
   const page = text(r.html_url)
   const version = tag && parseVersion(tag) ? tag.replace(/^v/, '') : null
-  if (!version || !page || !allowedHost(page) || !Array.isArray(r.assets)) return null
-  const files = r.assets.map(readFile).filter((f): f is ReleaseFile => f !== null)
+  if (!version || !page || !Array.isArray(r.assets)) return null
+  if (!allowedHost(page) && !testFeed) return null
+  const files = r.assets
+    .map((a) => readFile(a, testFeed))
+    .filter((f): f is ReleaseFile => f !== null)
   const dmg = files.find((f) => f.name === `Learning-Curve-${version}-${arch}.dmg`)
   const sig = dmg && files.find((f) => f.name === `${dmg.name}.sig`)
   return dmg && sig ? { version, page, dmg, sig } : null

@@ -179,7 +179,10 @@ describe('Updater', () => {
     await updater.check()
     await updater.install()
     expect(updater.current).toMatchObject({ step: 'failed', reason: 'manual' })
-    expect(d.openPath).toHaveBeenCalledWith(join(d.dir, NAME))
+    const opened = (d.openPath as ReturnType<typeof vi.fn>).mock.calls[0][0] as string
+    // Each download gets a fresh folder of its own inside the updates folder.
+    expect(opened.startsWith(join(d.dir, 'download-'))).toBe(true)
+    expect(opened.endsWith(`/${NAME}`)).toBe(true)
     expect(d.quit).not.toHaveBeenCalled()
   })
 

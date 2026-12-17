@@ -5,7 +5,9 @@
  * the whole flow is tested with fakes.
  */
 import { createHash } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { Readable, Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import {
   access,
   constants,
@@ -32,6 +34,11 @@ import { readSwapLog, SWAP_SCRIPT } from '../../core/update/swap-script'
 
 const DAY = 24 * 60 * 60 * 1000
 const FIRST_CHECK = 10_000
+/** A download that sends nothing for this long is given up. */
+const IDLE = 60_000
+const ASK_TIMEOUT = 30_000
+/** A signature is 88 characters; anything much larger isn't one. */
+const MAX_SIG = 1024
 /** The bundle id every Learning Curve build carries (electron-builder.yml). */
 const BUNDLE_ID = 'app.learningcurve'
 
@@ -112,8 +119,12 @@ export class Updater {
   /** Asks GitHub for the latest release; a newer one for this Mac becomes the offer. */
   async check(): Promise<void> {
     if (this.busy || !this.checksOn || !this.d.publicKey) return
-    const res = await this.get(this.d.feed ?? RELEASES_API, 'application/vnd.github+json')
-    const update = readRelease(await res.json(), this.d.arch)
+    const res = await this.get(
+      this.d.feed ?? RELEASES_API,
+      'application/vnd.github+json',
+      AbortSignal.timeout(ASK_TIMEOUT)
+    )
+    const update = readRelease(await res.json(), this.d.arch, this.d.feed !== undefined)
     if (!update || !isNewer(this.d.version, update.version) || this.busy) return
     this.offer = update
     this.set({ step: 'available', version: update.version, page: update.page })
@@ -131,12 +142,16 @@ export class Updater {
     this.busy = true
     try {
       await mkdir(this.d.dir, { recursive: true })
-      const dmg = join(this.d.dir, update.dmg.name)
+      // A fresh folder each time, so nothing already at the path (a link, an old file) is used.
+      const dmg = join(await mkdtemp(join(this.d.dir, 'download-')), update.dmg.name)
       this.set({ step: 'downloading', version: update.version, percent: 0 })
       const sha256 = await this.download(update.dmg, dmg, (percent) =>
         this.set({ step: 'downloading', version: update.version, percent })
       )
-      const signature = await (await this.get(update.sig.url)).text()
+      const signature = await readCapped(
+        await this.get(update.sig.url, undefined, AbortSignal.timeout(ASK_TIMEOUT)),
+        MAX_SIG
+      )
       if (update.dmg.sha256 && update.dmg.sha256 !== sha256) throw new UpdateError('network')
       const message = updateMessage(update.version, update.dmg.name, sha256)
       if (!signedByHim(this.d.publicKey, message, signature)) throw new UpdateError('unsigned')
@@ -147,6 +162,8 @@ export class Updater {
         await this.d.openPath(dmg)
         throw new UpdateError('manual')
       }
+      // The file must still be the one that was checked when it is mounted.
+      if ((await sha256File(dmg)) !== sha256) throw new UpdateError('unsigned')
       const staged = await this.stage(dmg, bundle, update.version)
       const script = join(this.d.dir, 'swap.sh')
       await writeFile(script, SWAP_SCRIPT, { mode: 0o700 })
@@ -180,12 +197,18 @@ export class Updater {
   }
 
   /** A GET that follows redirects only to GitHub (or the test feed's own files). */
-  private async get(url: string, accept = 'application/octet-stream'): Promise<Response> {
+  private async get(
+    url: string,
+    accept = 'application/octet-stream',
+    signal?: AbortSignal
+  ): Promise<Response> {
     let next = url
     for (let hop = 0; hop < 5; hop++) {
-      if (!this.mayFetch(next)) throw new UpdateError('network')
+      // A test feed's own file:// addresses are allowed, but a redirect only ever goes to GitHub.
+      if (hop === 0 ? !this.mayFetch(next) : !allowedHost(next)) throw new UpdateError('network')
       const res = await this.d.fetch(next, {
         redirect: 'manual',
+        ...(signal ? { signal } : {}),
         headers: { 'User-Agent': 'Learning-Curve-updater', Accept: accept }
       })
       const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
@@ -203,29 +226,48 @@ export class Updater {
     return allowedHost(url) || (this.d.feed !== undefined && url.startsWith('file://'))
   }
 
-  /** Streams the file to `dest`, never past its size, and returns its SHA-256 (hex). */
+  /**
+   * Streams the file to `dest` (which must not exist yet), never past its size, and returns its
+   * SHA-256 (hex). A full disk, a broken connection or a minute without data fails it cleanly.
+   */
   private async download(
     file: ReleaseFile,
     dest: string,
     progress: (percent: number) => void
   ): Promise<string> {
-    const res = await this.get(file.url)
-    if (!res.body) throw new UpdateError('network')
+    const idle = new AbortController()
+    let timer = setTimeout(() => idle.abort(), IDLE)
+    const poke = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(() => idle.abort(), IDLE)
+    }
     const hash = createHash('sha256')
-    const out = createWriteStream(dest)
     let got = 0
     let shown = 0
     try {
-      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-        got += chunk.length
-        if (got > file.size) throw new UpdateError('network')
-        hash.update(chunk)
-        if (!out.write(chunk)) await new Promise<void>((r) => out.once('drain', () => r()))
-        const percent = Math.floor((got / file.size) * 100)
-        if (percent > shown) progress((shown = percent))
-      }
+      const res = await this.get(file.url, undefined, idle.signal)
+      if (!res.body) throw new UpdateError('network')
+      const meter = new Transform({
+        transform(chunk: Buffer, _encoding, done): void {
+          got += chunk.length
+          if (got > file.size) return done(new UpdateError('network'))
+          hash.update(chunk)
+          poke()
+          const percent = Math.floor((got / file.size) * 100)
+          if (percent > shown) progress((shown = percent))
+          done(null, chunk)
+        }
+      })
+      await pipeline(
+        Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]),
+        meter,
+        createWriteStream(dest, { flags: 'wx', mode: 0o600 }),
+        { signal: idle.signal }
+      )
+    } catch (e) {
+      throw e instanceof UpdateError ? e : new UpdateError('network')
     } finally {
-      await new Promise<void>((r) => out.end(() => r()))
+      clearTimeout(timer)
     }
     if (got !== file.size) throw new UpdateError('network')
     return hash.digest('hex')
@@ -239,7 +281,6 @@ export class Updater {
     const mount = await mkdtemp(join(this.d.dir, 'mount-'))
     const staged = join(dirname(bundle), `.Learning Curve ${version}.app`)
     await rm(staged, { recursive: true, force: true })
-    let mounted = false
     try {
       await this.d.run('/usr/bin/hdiutil', [
         'attach',
@@ -250,7 +291,6 @@ export class Updater {
         mount,
         dmg
       ])
-      mounted = true
       await this.d.run('/usr/bin/ditto', [join(mount, basename(bundle)), staged])
       const plist = join(staged, 'Contents', 'Info.plist')
       const read = async (key: string): Promise<string> =>
@@ -265,7 +305,8 @@ export class Updater {
       await this.d.openPath(dmg)
       throw new UpdateError('manual')
     } finally {
-      if (mounted) await this.d.run('/usr/bin/hdiutil', ['detach', mount, '-force']).catch(() => '')
+      // Always, even when attach failed: it may have mounted before it timed out.
+      await this.d.run('/usr/bin/hdiutil', ['detach', mount, '-force']).catch(() => '')
       await rm(mount, { recursive: true, force: true })
     }
   }
@@ -273,7 +314,8 @@ export class Updater {
   private async removeDownloads(): Promise<void> {
     const names = await readdir(this.d.dir).catch(() => [] as string[])
     for (const name of names)
-      if (name.endsWith('.dmg')) await rm(join(this.d.dir, name), { force: true })
+      if (name.startsWith('download-') || name.endsWith('.dmg'))
+        await rm(join(this.d.dir, name), { recursive: true, force: true })
   }
 
   /** After a swap: "updated" once, or the fallback when macOS refused the swap. */
@@ -284,8 +326,28 @@ export class Updater {
     const result = readSwapLog(await readFile(this.logPath, 'utf8').catch(() => null))
     await rm(this.logPath, { force: true })
     if (result === 'ok' && this.d.version === version) this.set({ step: 'installed', version })
-    else if (result === 'swap-failed') this.set({ step: 'failed', version, reason: 'manual' })
+    // Every other outcome opened the dmg for a drag by hand (swap-script.ts).
+    else if (result) this.set({ step: 'failed', version, reason: 'manual' })
   }
+}
+
+async function sha256File(path: string): Promise<string> {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer)
+  return hash.digest('hex')
+}
+
+/** A small text body, refused once it grows past `max` bytes. */
+async function readCapped(res: Response, max: number): Promise<string> {
+  const parts: Uint8Array[] = []
+  let size = 0
+  if (!res.body) return ''
+  for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
+    size += part.length
+    if (size > max) throw new UpdateError('unsigned')
+    parts.push(part)
+  }
+  return Buffer.concat(parts).toString('utf8')
 }
 
 async function writable(dir: string): Promise<boolean> {

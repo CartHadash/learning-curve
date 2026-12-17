@@ -7,7 +7,8 @@
  * The old app is renamed aside first and put back if the new one can't take its place, so a failed
  * swap never leaves him without an app. Every path comes in as an argument, never written into the
  * script, and the script refuses to run unless both apps end in ".app". The log's one word
- * (ok, swap-failed, timeout) is read on the next start.
+ * (ok, swap-failed, restore-failed, timeout) is read on the next start; every outcome but ok
+ * opens the dmg so he can drag the app across by hand.
  */
 export const SWAP_SCRIPT = `#!/bin/sh
 pid="$1"; current="$2"; staged="$3"; dmg="$4"; log="$5"; opener="$6"
@@ -21,6 +22,7 @@ while kill -0 "$pid" 2>/dev/null; do
   if [ "$i" -gt 600 ]; then
     echo timeout > "$log"
     rm -rf "$staged"
+    "$opener" "$dmg"
     exit 1
   fi
   sleep 0.1
@@ -35,7 +37,12 @@ if mv "$current" "$aside" 2>/dev/null; then
     "$opener" "$current"
     exit 0
   fi
-  mv "$aside" "$current"
+  if ! mv "$aside" "$current" 2>/dev/null; then
+    # Neither app is in place: keep both copies and let him drag the app across from the dmg.
+    echo restore-failed > "$log"
+    "$opener" "$dmg"
+    exit 1
+  fi
 fi
 echo swap-failed > "$log"
 rm -rf "$staged"
@@ -45,9 +52,11 @@ exit 1
 `
 
 /** What the last swap left in its log, read on the next start. */
-export type SwapResult = 'ok' | 'swap-failed' | 'timeout' | null
+export type SwapResult = 'ok' | 'swap-failed' | 'restore-failed' | 'timeout' | null
 
 export function readSwapLog(text: string | null): SwapResult {
   const word = text?.trim()
-  return word === 'ok' || word === 'swap-failed' || word === 'timeout' ? word : null
+  return word === 'ok' || word === 'swap-failed' || word === 'restore-failed' || word === 'timeout'
+    ? word
+    : null
 }

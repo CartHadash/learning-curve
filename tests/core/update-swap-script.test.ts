@@ -85,3 +85,35 @@ describe('readSwapLog', () => {
     expect(readSwapLog(null)).toBeNull()
   })
 })
+
+describe('swap script, when nothing can be put back', () => {
+  it('keeps the new copy and asks for a drag by hand instead of deleting it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lc-swap-'))
+    const current = join(dir, 'Learning Curve.app')
+    const staged = join(dir, 'new', 'Learning Curve.app')
+    mkdirSync(current)
+    // The staged copy sits in a folder that can't be read, so moving it in fails after the old app
+    // has gone aside; the aside folder is then made unmovable too.
+    mkdirSync(staged, { recursive: true })
+    const script = join(dir, 'swap.sh')
+    writeFileSync(
+      script,
+      SWAP_SCRIPT.replace(
+        'if mv "$staged" "$current" 2>/dev/null; then',
+        'chmod 555 "$(dirname "$aside")"; if false; then'
+      )
+    )
+    // The log lives outside the folder that is made read-only.
+    const log = join(mkdtempSync(join(tmpdir(), 'lc-swap-log-')), 'log')
+    try {
+      execFileSync('/bin/sh', [script, '999999', current, staged, 'x.dmg', log, '/usr/bin/true'])
+    } catch {
+      // exits 1 by design
+    } finally {
+      chmodSync(dir, 0o755)
+    }
+    expect(readSwapLog(readFileSync(log, 'utf8'))).toBe('restore-failed')
+    expect(existsSync(staged)).toBe(true)
+    expect(existsSync(`${current}.before-update`)).toBe(true)
+  })
+})
