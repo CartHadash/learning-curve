@@ -21,4 +21,14 @@ describe('electron-builder config', () => {
   it('never packs a log file (a log still being written shifts every file after it)', () => {
     expect(text).toContain("  - '!**/*.log'")
   })
+
+  it('never packs an earlier build (dist, dist-trial…), which made a 5 GB app', () => {
+    expect(text).toContain("  - '!dist/**'")
+    expect(text).toContain("  - '!dist-*/**'")
+  })
+
+  it("brings TypeScript's own lib.*.d.ts files, which the default filter leaves out", () => {
+    expect(text).toContain('  - from: node_modules/typescript/lib')
+    expect(text).toContain('    to: app.asar.unpacked/node_modules/typescript/lib')
+  })
 })

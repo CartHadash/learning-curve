@@ -33,6 +33,13 @@ asarUnpack:
   - node_modules/@openai/codex*/**
   # TypeScript checks his code in a utility process of its own, which loads it from a plain folder.
   - node_modules/typescript/**
+# electron-builder leaves every .d.ts in node_modules out, and TypeScript can't check anything
+# without its own lib.*.d.ts files (every TypeScript run failed in 0.2.0, found 2026-12-17).
+extraResources:
+  - from: node_modules/typescript/lib
+    to: app.asar.unpacked/node_modules/typescript/lib
+    filter:
+      - '*.d.ts'
 mac:
   target:
     - target: dmg
