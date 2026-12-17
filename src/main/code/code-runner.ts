@@ -11,7 +11,15 @@
  */
 import { spawn } from 'node:child_process'
 import type { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Readable } from 'node:stream'
@@ -312,6 +320,17 @@ export interface KitFinder {
   ensure(kit: KitId): Promise<string | null>
 }
 
+/**
+ * The run's own folder taken out of what it printed, so an error reads `main.cs(1,9)` rather than
+ * a long temporary path (.NET names files in full; macOS shows /var as /private/var too).
+ */
+export function withoutRunDir(output: string, dirs: string[]): string {
+  let out = output
+  for (const d of [...new Set(dirs)].sort((a, b) => b.length - a.length))
+    out = out.split(`${d}/`).join('')
+  return out
+}
+
 export class CodeRunner {
   private readonly timeoutMs: number
   private readonly maxBytes: number
@@ -454,6 +473,7 @@ export class CodeRunner {
     }
     if (last?.ok && req.language === 'csharp' && tools.dotnetHome)
       writeFileSync(join(tools.dotnetHome, FIRST_BUILD_DONE), '')
+    if (last) last.output = withoutRunDir(last.output, [dir, realpathSync(dir)])
     return last ?? { output: '', ok: true, timedOut: false, ms: 0 }
   }
 

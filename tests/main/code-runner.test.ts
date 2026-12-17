@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
-import { CodeRunner, findPython } from '../../src/main/code/code-runner'
+import { CodeRunner, findPython, withoutRunDir } from '../../src/main/code/code-runner'
 
 // Runs real code with the Mac's own Python; skipped on a computer without one.
 const PY = '/usr/bin/python3'
@@ -281,5 +281,19 @@ describe('CodeRunner: Git', () => {
     const r = await runner.run({ language: 'git', code: 'git status' })
     expect(r.ok).toBe(false)
     expect(r.ms).toBe(0)
+  })
+})
+
+describe('withoutRunDir', () => {
+  it("takes the run's folder out of a .NET error, in both of macOS's spellings", () => {
+    const dir = '/var/folders/rk/T/lc-run-abc'
+    const out = `/private${dir}/main.cs(1,9): error CS0029: Cannot convert\n${dir}/main.cs(2,1): warning\n`
+    expect(withoutRunDir(out, [dir, `/private${dir}`])).toBe(
+      'main.cs(1,9): error CS0029: Cannot convert\nmain.cs(2,1): warning\n'
+    )
+  })
+
+  it('leaves other paths alone', () => {
+    expect(withoutRunDir('/usr/lib/x: no\n', ['/tmp/lc-run-1'])).toBe('/usr/lib/x: no\n')
   })
 })
