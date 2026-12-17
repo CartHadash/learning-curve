@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { partialField, WordsWatcher } from '../../src/core/engine/partial-words'
+import { joinWords, partialField, WordsWatcher } from '../../src/core/engine/partial-words'
 
 describe('partialField', () => {
   it('reads a field cut off anywhere, as much as has arrived', () => {
@@ -47,5 +47,30 @@ describe('WordsWatcher', () => {
 
   it('does nothing without a listener', () => {
     expect(() => new WordsWatcher().update(0, 'ask_check', '{"words":"x"')).not.toThrow()
+  })
+})
+
+describe('joinWords', () => {
+  it('puts the words after the text when they say something new', () => {
+    expect(joinWords('Nice work.', 'What year are you in?')).toBe(
+      'Nice work.\n\nWhat year are you in?'
+    )
+  })
+
+  it('gives the words alone when nothing was written before them', () => {
+    expect(joinWords('  ', 'What year are you in?')).toBe('What year are you in?')
+  })
+
+  it('never repeats a question already written as text (ChatGPT writes it before the call)', () => {
+    const q = 'What year or stage of the IB are you in?'
+    expect(joinWords(q, q)).toBe(q)
+    expect(joinWords(`${q}\n`, `${q.toLowerCase()}  `)).toBe(q)
+    expect(joinWords(`Got it.\n\n${q}`, `Thanks!\n\n${q}`)).toBe(`Got it.\n\n${q}\n\nThanks!`)
+  })
+
+  it('hides words still streaming in while they match the start of what was written', () => {
+    const q = 'What levels are German B, Business, and Physics?'
+    expect(joinWords(q, 'What levels are')).toBe(q)
+    expect(joinWords(q, 'What levels are you')).toBe(`${q}\n\nWhat levels are you`)
   })
 })

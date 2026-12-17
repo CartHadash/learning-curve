@@ -22,7 +22,7 @@ import { replyExcerpt } from '../../core/slips/slips'
 import type { NewSlip } from '../db/slips-repo'
 import { nextPhase, startsTeaching } from '../../core/engine/phase'
 import { endsTurn } from '../../core/engine/turn-end'
-import { WORDS_TOOLS } from '../../core/engine/partial-words'
+import { joinWords, WORDS_TOOLS } from '../../core/engine/partial-words'
 import { lessonTools } from '../../core/engine/phase-tools'
 import {
   formatAnswerTurn,
@@ -829,9 +829,8 @@ export class TurnRunner {
       return teacher
     }
 
-    /** His message with a check's words after what was written before it in this message. */
-    const withWords = (words: string): string =>
-      teacherText.trim() ? `${teacherText.trimEnd()}\n\n${words}` : words
+    /** His message with a check's words after what was written before it, saying nothing twice. */
+    const withWords = (words: string): string => joinWords(teacherText, words)
     /** Shows his message as `markdown`, which may hold words still streaming in. */
     const showTeacher = (markdown: string): void => {
       const t = ensureTeacher()

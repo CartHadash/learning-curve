@@ -102,3 +102,25 @@ export class WordsWatcher {
     this.shown.clear()
   }
 }
+
+const sameText = (s: string): string => s.replace(/\s+/g, ' ').trim().toLowerCase()
+const paragraphs = (s: string): string[] => s.split(/\n\s*\n/)
+
+/**
+ * The tutor's message with a check's or question's words after the text written before them, never
+ * saying a paragraph twice. Some models (GPT through Codex) write the question as text and then
+ * again in the call's words; one copy is enough. While the words still stream in, a last paragraph
+ * that matches the start of one already written stays hidden until it says something new.
+ */
+export function joinWords(text: string, words: string): string {
+  const said = paragraphs(text).map(sameText).filter(Boolean)
+  if (said.length === 0) return words
+  const parts = paragraphs(words)
+  const fresh = parts.filter((part, i) => {
+    const p = sameText(part)
+    if (!p || said.includes(p)) return false
+    return !(i === parts.length - 1 && said.some((s) => s.startsWith(p)))
+  })
+  const before = text.trimEnd()
+  return fresh.length ? `${before}\n\n${fresh.map((p) => p.trim()).join('\n\n')}` : before
+}
