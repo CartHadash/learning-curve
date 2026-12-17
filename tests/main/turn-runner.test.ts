@@ -280,6 +280,56 @@ describe('tool misuse', () => {
   })
 })
 
+describe('a turn that gives him nothing is a failure (review 2026-12-17)', () => {
+  it('fails a turn with no words and no call, undoes it, and lets Retry run it again', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const backend = new FakeBackend([
+      async (req) => {
+        req.onText('  \n')
+        return { sessionId: 'x' }
+      }
+    ])
+    const runner = makeRunner(backend)
+    await runner.start(s.id)
+    const state = repo.getTurnState(s.id)
+    expect(state.status).toBe('error')
+    expect(state.errorCode).toBe('other')
+    expect(state.error).toBe('The tutor sent no reply. Press Retry to try again.')
+    expect(repo.listMessages(s.id).map((m) => m.role)).toEqual(['learner'])
+
+    backend.push(textThenCheck('Proper start'))
+    await runner.retry(s.id)
+    expect(repo.getTurnState(s.id).status).toBe('idle')
+  })
+
+  it('fails a turn whose only calls were refused', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const backend = new FakeBackend([
+      async (req) => {
+        const r = await req.onToolCall('no_such_tool', {})
+        expect(r.isError).toBe(true)
+        return { sessionId: 'x' }
+      }
+    ])
+    await makeRunner(backend).start(s.id)
+    expect(repo.getTurnState(s.id).status).toBe('error')
+    expect(repo.listMessages(s.id).map((m) => m.role)).toEqual(['learner'])
+  })
+
+  it('accepts a turn that only calls a tool (a check with its words, no text around it)', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const backend = new FakeBackend([
+      async (req) => {
+        await req.onToolCall('ask_check', choiceCheck)
+        return { sessionId: 'x' }
+      }
+    ])
+    await makeRunner(backend).start(s.id)
+    expect(repo.getTurnState(s.id).status).toBe('idle')
+    expect(repo.pendingCheck(s.id)).not.toBeNull()
+  })
+})
+
 const probeArgs = {
   goal: 'g',
   strands: [{ name: 'Vectors', floor: 'f', ceiling: 'c', misconceptions: [], buildFrom: 'b' }]

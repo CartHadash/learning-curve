@@ -58,6 +58,15 @@ function saysKeyInvalid(body: string): boolean {
   )
 }
 
+/**
+ * The conversation no longer fits the model's context window. Services word it differently; these
+ * are the common wordings (OpenAI and services copying it, OpenRouter, Anthropic, llama.cpp, Ollama).
+ */
+export const saysContextTooLong = (body: string): boolean =>
+  /context_length_exceeded|maximum context length|context window exceeded|exceeds? (the )?(available |model's )?context (length|size|window)|too many tokens|prompt is too long/i.test(
+    body
+  )
+
 const CAP = 200
 const cap = (text: string): string => (text.length > CAP ? `${text.slice(0, CAP)}…` : text)
 
@@ -97,6 +106,9 @@ export function describeFault(
       ? { code: 'other', shown: t(`${at}model_not_found`, { model: ctx.model }) }
       : { code: 'other', shown: t(`${at}wrong_address`, { address: ctx.address }) }
   }
+  // Checked after the limits above, so a 429 about tokens per minute stays a limit.
+  if (saysContextTooLong(body))
+    return { code: 'other', shown: t(`${at}context_too_long`, { model: ctx.model }) }
   if (ctx.hadImages && /image|vision|multimodal/i.test(body))
     return { code: 'other', shown: t(`${at}no_pictures`) }
   if (status >= 500 && status <= 599) return { code: 'busy', shown: t(`${at}provider_busy`, names) }

@@ -820,6 +820,8 @@ export class TurnRunner {
     let finishSetup = null as (() => void) | null
     /** A correction was saved after the summary card (set by note_profile; see SetupTools). */
     let refreshSetup = false
+    /** Whether the turn gave him anything: words, or a tool call that was accepted. */
+    let replied = false
 
     const ensureTeacher = (): Message => {
       if (!teacher) {
@@ -1114,6 +1116,7 @@ export class TurnRunner {
           // Once a check is on screen the turn is over for him: anything Claude adds after it
           // ("the check is waiting…") is narration about the app, so it never reaches the screen.
           if (posedCheckId || posedProblem) return
+          if (delta.trim()) replied = true
           const t = ensureTeacher()
           teacherText += delta
           repo.updateMessage(t.id, teacherText)
@@ -1147,6 +1150,7 @@ export class TurnRunner {
             if (teacher && WORDS_TOOLS.has(name) && !posedCheckId) showTeacher(teacherText)
             return { text: v.error, isError: true }
           }
+          replied = true
           // After a learner-facing tool the turn is over: the backend stops without another call.
           const over = endsTurn(v.value.name) ? { endTurn: true } : {}
           if (setup && v.value.name !== 'ask_question') {
@@ -1175,6 +1179,14 @@ export class TurnRunner {
         }
       })
 
+      // A run that ended without a word or an accepted call (a reply the backend couldn't read,
+      // or only calls to tools that don't exist) is a failure, so it is undone and can be retried.
+      if (!replied)
+        throw new BackendError(
+          'other',
+          'The turn ended without a reply.',
+          tMain('main.engine.turn.no_reply')
+        )
       if (teacher && teacherText !== teacherText.trim())
         repo.updateMessage((teacher as Message).id, teacherText.trim())
       // A turn that ends without a question leaves him the message box.

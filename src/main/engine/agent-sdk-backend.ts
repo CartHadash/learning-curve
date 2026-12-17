@@ -307,6 +307,9 @@ export class AgentSdkBackend implements ModelBackend {
           if (windows.length) contextWindow = Math.max(...windows)
           if (m.subtype !== 'success' || m.is_error || sdkError) {
             const detail = 'errors' in m && m.errors?.length ? m.errors.join('; ') : m.subtype
+            // Used up its rounds of tool calls without finishing: a plain sentence, not "error_max_turns".
+            if (m.subtype === 'error_max_turns' && !sdkError)
+              throw new BackendError('other', detail, tMain('main.engine.errors.max_turns'))
             throw new BackendError(classifyError({ sdkError, message: detail }), detail)
           }
         }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CodexAuth, codexLoginStatus } from '../../src/main/ai/codex-login'
+import { CodexAuth, CodexStatusTimeout, codexLoginStatus } from '../../src/main/ai/codex-login'
 import type { CodexLogin } from '../../src/core/ai/codex-events'
 
 const ENV = { PATH: '/bin', HOME: '/Users/u', CODEX_HOME: '/data/codex' }
@@ -65,11 +65,11 @@ describe('codexLoginStatus', () => {
     expect(await codexLoginStatus(deps(run))).toBe('chatgpt')
   })
 
-  it('a look that took too long reads as signed out', async () => {
+  it('a look that took too long is no answer, not signed out (review 2026-12-17)', async () => {
     const run = vi.fn(async () => {
       throw Object.assign(new Error('timed out'), { killed: true, signal: 'SIGTERM' })
     })
-    expect(await codexLoginStatus(deps(run))).toBe('signed-out')
+    await expect(codexLoginStatus(deps(run))).rejects.toBeInstanceOf(CodexStatusTimeout)
   })
 
   it('an environment that cannot be built reads as signed out', async () => {
@@ -112,5 +112,31 @@ describe('CodexAuth', () => {
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenLastCalledWith('chatgpt')
     expect(auth.last()).toBe('chatgpt')
+  })
+
+  it('a look that timed out lets a run go ahead and keeps the last answer for Settings', async () => {
+    let slow = false
+    const onChange = vi.fn()
+    const auth = new CodexAuth({
+      status: async () => {
+        if (slow) throw new CodexStatusTimeout()
+        return 'chatgpt'
+      },
+      onChange
+    })
+    expect(await auth.forRun()).toBe('chatgpt')
+    slow = true
+    expect(await auth.forRun()).toBeNull()
+    expect(await auth.check()).toBe('chatgpt')
+    expect(auth.last()).toBe('chatgpt')
+    expect(onChange).toHaveBeenCalledTimes(1)
+    // With no earlier answer, Settings still reads it as signed out.
+    const fresh = new CodexAuth({
+      status: async () => {
+        throw new CodexStatusTimeout()
+      },
+      onChange: () => undefined
+    })
+    expect(await fresh.check()).toBe('signed-out')
   })
 })

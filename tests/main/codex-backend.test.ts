@@ -92,7 +92,8 @@ interface Rig {
 function rig(
   o: {
     events?: Events
-    status?: CodexLogin
+    /** null: the sign-in look timed out. */
+    status?: CodexLogin | null
     readConfig?: () => string | null
     runThrows?: Error
     serverFails?: boolean
@@ -142,7 +143,7 @@ function rig(
     return finished
   })
   const deps: CodexDeps = {
-    status: vi.fn(async () => o.status ?? 'chatgpt'),
+    status: vi.fn(async () => (o.status === undefined ? 'chatgpt' : o.status)),
     codexPath: () => '/Applications/Learning Curve.app/codex',
     baseEnv: () => ({
       PATH: '/usr/bin:/bin',
@@ -586,6 +587,12 @@ describe('CodexBackend: failures', () => {
       "Codex couldn't be started from inside Learning Curve. Reinstall the app, then press Retry."
     ]
   ]
+  it('a sign-in look that timed out does not stop the run (review 2026-12-17)', async () => {
+    const r = rig({ status: null })
+    await r.backend.run(BLANK, req())
+    expect(r.create).toHaveBeenCalled()
+  })
+
   for (const [status, code, shown] of login) {
     it(`not signed in with ChatGPT (${status})`, async () => {
       const r = rig({ status })

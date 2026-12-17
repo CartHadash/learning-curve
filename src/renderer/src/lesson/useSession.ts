@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { GraphRun } from '../../../core/graph/types'
 import type { LessonOptions } from '../../../core/lesson/lesson-options'
 import type {
@@ -24,7 +25,8 @@ const isTurnState = (d: unknown): d is TurnState =>
 export function useSession(sessionId: string): {
   view: SessionView | null
   error: string | null
-  answer: (checkId: string, answer: Answer) => void
+  /** Resolves false when the answer was refused, so the card can be used again. */
+  answer: (checkId: string, answer: Answer) => Promise<boolean>
   retry: () => void
   send: (text: string, photoPaths?: string[]) => void
   /** He picked an open step on the lesson map. */
@@ -54,6 +56,7 @@ export function useSession(sessionId: string): {
   /** Switches the lesson's model or effort; it applies from the next turn. */
   setOptions: (o: LessonOptions) => void
 } {
+  const { t } = useTranslation()
   const [view, setView] = useState<SessionView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [queued, setQueued] = useState<string[]>([])
@@ -185,20 +188,23 @@ export function useSession(sessionId: string): {
     }
   }, [sessionId, reload])
 
-  /** Runs an action, shows its error if any, then reloads; resolves whether it worked. */
+  /**
+   * Runs an action, shows its error if any, then reloads; resolves whether it worked. `benign` are
+   * refusals that only mean the action already happened (a second press of Retry, an answer to a
+   * check another click already answered): they are not shown as failures.
+   */
   const call = useCallback(
-    (p: Promise<void>): Promise<boolean> => {
+    (p: Promise<void>, benign: readonly string[] = []): Promise<boolean> => {
       setError(null)
       return p
         .then(
           () => true,
           (e: unknown) => {
-            setError(
-              String(e instanceof Error ? e.message : e).replace(
-                /^Error invoking remote method '[^']+': (Error: )?/,
-                ''
-              )
+            const message = String(e instanceof Error ? e.message : e).replace(
+              /^Error invoking remote method '[^']+': (Error: )?/,
+              ''
             )
+            if (!benign.includes(message)) setError(message)
             return false
           }
         )
@@ -211,8 +217,11 @@ export function useSession(sessionId: string): {
     view,
     error,
     answer: (checkId, answer) =>
-      call(window.lc.invoke('turn:answer', { sessionId, checkId, answer })),
-    retry: () => call(window.lc.invoke('turn:retry', { sessionId })),
+      call(window.lc.invoke('turn:answer', { sessionId, checkId, answer }), [
+        t('main.engine.turn.check_gone')
+      ]),
+    retry: () =>
+      call(window.lc.invoke('turn:retry', { sessionId }), [t('main.engine.turn.nothing_to_retry')]),
     send: (text, photoPaths) =>
       call(window.lc.invoke('turn:message', { sessionId, text, photoPaths })),
     jump: (nodeId) => call(window.lc.invoke('turn:jump', { sessionId, nodeId })),

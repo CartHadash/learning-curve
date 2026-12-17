@@ -51,8 +51,8 @@ type CreateOptions = {
 }
 
 export interface CodexDeps {
-  /** How Codex is signed in (`codex login status`, read in main). */
-  status: () => Promise<CodexLogin>
+  /** How Codex is signed in (`codex login status`, read in main); null when that look timed out. */
+  status: () => Promise<CodexLogin | null>
   /** The bundled `codex` program, or undefined to let the SDK find its own. */
   codexPath: () => string | undefined
   /** The app's environment: only PATH is taken from it. */
@@ -135,7 +135,9 @@ export class CodexBackend {
       if (req.signal?.aborted) stop()
       req.signal?.addEventListener('abort', stop)
 
-      const refused = signInError(await this.deps.status())
+      // A look that timed out tells nothing: the run goes ahead, and Codex says if it's signed out.
+      const login = await this.deps.status()
+      const refused = login === null ? null : signInError(login)
       if (userStopped) throw stopped()
       if (refused) throw refused
 

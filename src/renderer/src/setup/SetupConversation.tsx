@@ -130,9 +130,10 @@ export function SetupConversation({
       submit()
     }
   }
-  const tap = (c: Check, a: Answer): void => {
-    answer(c.id, { text: withFiles(a.text ?? '') })
+  const tap = (c: Check, a: Answer): Promise<boolean> => {
+    const sent = answer(c.id, { text: withFiles(a.text ?? '') })
     setAdded([])
+    return sent
   }
 
   const addPaths = async (paths: string[]): Promise<void> => {

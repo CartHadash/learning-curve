@@ -5,6 +5,12 @@ import type { TokenTotals } from '../usage/sum'
 export class SseLines {
   private buffer = ''
   private data: string[] = []
+  private seen = false
+
+  /** Whether any `data:` line came at all: a reply without one is not a chat stream. */
+  get sawData(): boolean {
+    return this.seen
+  }
 
   push(chunk: string): string[] {
     this.buffer += chunk
@@ -31,6 +37,7 @@ export class SseLines {
   private line(line: string, out: string[]): void {
     if (line === '') return this.flush(out)
     if (!line.startsWith('data:')) return // event:, id:, retry: and comments
+    this.seen = true
     const v = line.slice(5)
     this.data.push(v.startsWith(' ') ? v.slice(1) : v)
   }

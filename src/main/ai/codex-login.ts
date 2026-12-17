@@ -34,6 +34,15 @@ function printed(e: unknown): string {
   return [stdout, stderr].map((s) => (typeof s === 'string' ? s : String(s ?? ''))).join('\n')
 }
 
+/** The look took longer than STATUS_TIMEOUT_MS: how Codex is signed in is not known. */
+export class CodexStatusTimeout extends Error {
+  constructor() {
+    super('codex login status took too long')
+    this.name = 'CodexStatusTimeout'
+  }
+}
+
+/** Throws CodexStatusTimeout when the look took too long, which says nothing about the sign-in. */
 export async function codexLoginStatus(d: {
   codex: () => string | null
   env: () => Record<string, string>
@@ -46,8 +55,8 @@ export async function codexLoginStatus(d: {
   } catch (e) {
     const { code, killed } = (e ?? {}) as { code?: unknown; killed?: unknown }
     if (typeof code === 'string' && NOT_STARTED.has(code)) return 'missing'
-    // A look that took too long was killed: whatever it half-printed, it reads as signed out.
-    if (killed === true) return 'signed-out'
+    // A look that took too long was killed (a slow Mac, a busy disk): that is no answer at all.
+    if (killed === true) throw new CodexStatusTimeout()
     return parseCodexLogin(printed(e))
   }
 }
@@ -67,8 +76,27 @@ export class CodexAuth {
     return this.known
   }
 
+  /** For Settings: a look that took too long keeps the last answer (signed out when there is none). */
   async check(): Promise<CodexLogin> {
-    const now = await this.d.status()
+    return (await this.look()) ?? this.known ?? 'signed-out'
+  }
+
+  /**
+   * For a run: null when the look took too long, so the run goes ahead and Codex itself reports
+   * a sign-in problem if there is one, instead of a slow look reading as signed out.
+   */
+  async forRun(): Promise<CodexLogin | null> {
+    return this.look()
+  }
+
+  private async look(): Promise<CodexLogin | null> {
+    let now: CodexLogin
+    try {
+      now = await this.d.status()
+    } catch (e) {
+      if (e instanceof CodexStatusTimeout) return null
+      throw e
+    }
     if (now !== this.known) {
       this.known = now
       this.d.onChange(now)

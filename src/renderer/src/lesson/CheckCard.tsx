@@ -62,7 +62,8 @@ export function CheckCard({
   check: Check
   /** The language the lesson teaches: code boxes open in it unless the check names its own. */
   codeLanguage?: string | null
-  onSubmit: (answer: Answer) => void
+  /** May resolve false when the answer was refused before it was saved: the card opens again. */
+  onSubmit: (answer: Answer) => unknown
   disabled?: boolean
   /**
    * A question whose options send themselves when tapped, with no box of its own: the page's
@@ -116,7 +117,7 @@ function OpenCheck({
   socratic: boolean
   tapToAnswer: boolean
   check: Check
-  onSubmit: (answer: Answer) => void
+  onSubmit: (answer: Answer) => unknown
   disabled: boolean
   initialPhotos?: string[]
   onPhotosTaken?: () => void
@@ -190,7 +191,10 @@ function OpenCheck({
   function send(a: Answer): void {
     if (thinking.trim()) a.thinking = thinking.trim()
     setSent(true)
-    onSubmit(a)
+    // Refused before it was saved (the turn was still busy, say): he can send it again.
+    void Promise.resolve(onSubmit(a)).then((ok) => {
+      if (ok === false) setSent(false)
+    })
   }
 
   function submit(): void {

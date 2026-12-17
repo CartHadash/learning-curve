@@ -123,6 +123,13 @@ const resumable = (job: Job): boolean => job.kind === 'lesson' || job.kind === '
 const hasImages = (messages: readonly ChatMessage[]): boolean =>
   messages.some((m) => Array.isArray(m.content) && m.content.some((p) => p.type === 'image_url'))
 
+/** fetch's failure for a redirect it was told not to follow (`redirect: 'error'`). */
+export const isRefusedRedirect = (e: unknown): boolean => {
+  const cause = e instanceof Error ? (e as Error & { cause?: unknown }).cause : undefined
+  const texts = [e, cause].map((x) => (x instanceof Error ? x.message : String(x ?? '')))
+  return texts.some((m) => /redirect/i.test(m))
+}
+
 export class OpenAiCompatibleBackend {
   private readonly fetch: typeof fetch
   private readonly jobs?: JobTracker
@@ -256,14 +263,14 @@ export class OpenAiCompatibleBackend {
     const joiner = new ToolCallJoiner()
     const words = new WordsWatcher(turn.req.onWords)
     const reader = res.body?.getReader()
-    if (!reader) return out
+    if (!reader) throw this.notAStream(turn)
 
     const cancel = (): void => void reader.cancel().catch(() => undefined)
     turn.signal.addEventListener('abort', cancel)
     let streamEnded = false
+    const sse = new SseLines()
     try {
       const decoder = new TextDecoder()
-      const sse = new SseLines()
       let finished = false
       while (!finished) {
         let read: ReadableStreamReadResult<Uint8Array>
@@ -294,6 +301,8 @@ export class OpenAiCompatibleBackend {
       // After [DONE], or when reading or handling a chunk failed: release the connection.
       if (!streamEnded) cancel()
     }
+    // A page, or one whole JSON answer: whatever is there, it isn't the stream that was asked for.
+    if (!sse.sawData) throw this.notAStream(turn)
     out.calls = joiner.calls()
     return out
   }
@@ -369,6 +378,14 @@ export class OpenAiCompatibleBackend {
       })
     } catch (e) {
       if (turn.signal.aborted) throw stopped()
+      // A redirect is never followed (the key must stay with this address), but it is no network
+      // fault either: most often an http:// address the service moves to https://.
+      if (isRefusedRedirect(e))
+        throw new BackendError(
+          'other',
+          this.errorText(turn, e),
+          tMain('main.engine.errors.redirects', { address: endpoint.baseUrl })
+        )
       throw this.fault(turn, { kind: 'network' }, this.errorText(turn, e))
     }
     if (res.ok) return res
@@ -383,6 +400,15 @@ export class OpenAiCompatibleBackend {
       turn,
       { kind: 'http', status: res.status, body: text },
       `${res.status} ${text}`
+    )
+  }
+
+  /** A 200 reply that isn't a stream of chat events (a login page, a proxy's page, plain JSON). */
+  private notAStream(turn: Turn): BackendError {
+    return new BackendError(
+      'other',
+      'The reply was not a stream of chat events.',
+      tMain('main.engine.errors.wrong_address', { address: turn.endpoint.baseUrl })
     )
   }
 

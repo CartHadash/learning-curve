@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { SseLines, ToolCallJoiner, sumChatUsage } from '../../src/core/ai/chat-stream'
 
 describe('SseLines', () => {
+  it('tells whether any data line came at all (review 2026-12-17)', () => {
+    const page = new SseLines()
+    page.push('<html>\n<body>Sign in</body>\n')
+    page.end()
+    expect(page.sawData).toBe(false)
+    const stream = new SseLines()
+    stream.push(': keep-alive\n\ndata: [DONE]\n\n')
+    expect(stream.sawData).toBe(true)
+  })
   it('joins events split across chunks', () => {
     const s = new SseLines()
     expect(s.push('data: {"a":1}\n\nda')).toEqual(['{"a":1}'])

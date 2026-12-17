@@ -127,7 +127,7 @@ export function registerModelAccess(deps: {
         }),
         compatible: new OpenAiCompatibleBackend({ jobs: registry }),
         codex: new CodexBackend({
-          status: () => auth.check(),
+          status: () => auth.forRun(),
           codexPath: () => codexExecutable(app.isPackaged, (id) => require.resolve(id)),
           baseEnv: () => process.env,
           home: homedir,

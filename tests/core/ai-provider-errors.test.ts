@@ -66,6 +66,22 @@ describe('describeFault', () => {
     expect(r.shown).toContain('https://api.openai.com/v1')
     expect(r.shown).toContain('OpenAI-compatible')
   })
+  it('a conversation too long for the model has its own sentence (review 2026-12-17)', () => {
+    for (const body of [
+      '{"error":{"code":"context_length_exceeded","message":"Input too long"}}',
+      "This model's maximum context length is 8192 tokens",
+      '{"error":{"message":"prompt is too long: 210000 tokens > 200000 maximum"}}',
+      'the request exceeds the available context size',
+      'Too many tokens in the request'
+    ]) {
+      const r = describeFault(http(400, body), ctx())
+      expect(r.code).toBe('other')
+      expect(r.shown).toContain('too long for gpt-5')
+      expect(r.shown).toContain('start a new lesson')
+    }
+    // A limit on tokens per minute is still a limit.
+    expect(describeFault(http(429, 'too many tokens per minute'), ctx()).code).toBe('quota')
+  })
   it('picture complaints need pictures in the request', () => {
     const body = 'image input not supported'
     expect(describeFault(http(400, body), ctx({ hadImages: true })).shown).toContain(

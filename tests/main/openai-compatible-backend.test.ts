@@ -362,7 +362,7 @@ describe('OpenAiCompatibleBackend', () => {
     it('stores an empty reply as an empty string, not null', async () => {
       const { fn, bodies } = fakeFetch(
         ok([usage(5, 0)]),
-        () => new Response(null, { status: 200 }),
+        ok([]), // only [DONE]
         ok([text('b')])
       )
       const b = backend(fn)
@@ -654,6 +654,63 @@ describe('OpenAiCompatibleBackend', () => {
       const e = await failure(backend(refuse).run(endpoint, req()))
       expect(seen?.redirect).toBe('error')
       expect(e.code).toBe('network')
+    })
+
+    it('a refused redirect says the address redirects and suggests https (review 2026-12-17)', async () => {
+      const redirect = vi.fn(async () => {
+        throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') })
+      })
+      const plain: CompatibleEndpoint = {
+        ...endpoint,
+        provider: 'custom',
+        baseUrl: 'http://ai.example.com/v1'
+      }
+      const e = await failure(backend(redirect).run(plain, req()))
+      expect(e.code).toBe('other')
+      expect(e.shown).toContain('http://ai.example.com/v1')
+      expect(e.shown).toContain('https://')
+    })
+
+    it('a 200 that is not a chat stream fails as a wrong address (review 2026-12-17)', async () => {
+      const page = (): Response =>
+        new Response('<html><body>Sign in</body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' }
+        })
+      const whole = (): Response =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Hi' } }] }),
+          { status: 200 }
+        )
+      const empty = (): Response => new Response(null, { status: 200 })
+      for (const answer of [page, whole, empty]) {
+        const e = await failure(backend(fakeFetch(answer).fn).run(endpoint, req()))
+        expect(e.code).toBe('other')
+        expect(e.shown).toBe(
+          'Nothing at https://api.openai.com/v1 answers like an OpenAI-compatible service. Check the address in Settings › AI model.'
+        )
+      }
+    })
+
+    it('a conversation too long for the model gets its own sentence (review 2026-12-17)', async () => {
+      const long = await failure(
+        backend(
+          fakeFetch(
+            fail(
+              400,
+              '{"error":{"message":"This model\'s maximum context length is 8192 tokens.","code":"context_length_exceeded"}}'
+            )
+          ).fn
+        ).run(endpoint, req())
+      )
+      expect(long.code).toBe('other')
+      expect(long.shown).toContain('too long for big')
+      const midStream = await failure(
+        backend(
+          fakeFetch(ok([{ error: { message: 'prompt is too long: 210000 tokens' } }])).fn
+        ).run(endpoint, req())
+      )
+      expect(midStream.shown).toContain('too long for big')
     })
 
     it('maps failures', async () => {

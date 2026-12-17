@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { CheckCard } from '../../src/renderer/src/lesson/CheckCard'
 import type { Check } from '../../src/core/types'
 
@@ -96,6 +96,26 @@ describe('CheckCard: choice', () => {
     fireEvent.click(submitButton())
     fireEvent.click(submitButton())
     expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(submitButton().disabled).toBe(true)
+  })
+
+  it('opens again when the answer was refused before it was saved (review 2026-12-17)', async () => {
+    const onSubmit = vi.fn(async () => false)
+    render(<CheckCard check={choice} onSubmit={onSubmit} />)
+    fireEvent.click(screen.getAllByRole('radio')[0])
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(submitButton().disabled).toBe(false))
+    fireEvent.click(submitButton())
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+  })
+
+  it('stays locked when the answer went through', async () => {
+    const onSubmit = vi.fn(async () => true)
+    render(<CheckCard check={choice} onSubmit={onSubmit} />)
+    fireEvent.click(screen.getAllByRole('radio')[0])
+    fireEvent.click(submitButton())
+    await Promise.resolve()
+    await Promise.resolve()
     expect(submitButton().disabled).toBe(true)
   })
 })

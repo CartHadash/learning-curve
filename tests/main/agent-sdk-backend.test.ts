@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AgentSdkBackend, TURN_OVER } from '../../src/main/engine/agent-sdk-backend'
-import type { TurnRequest } from '../../src/main/engine/model-backend'
+import { failureText, type TurnRequest } from '../../src/main/engine/model-backend'
 import type { Job } from '../../src/core/processes/claude-processes'
 
 const job: Job = { kind: 'paper-write', label: 'writing a paper' }
@@ -68,6 +68,21 @@ describe('AgentSdkBackend and the process registry', () => {
     await expect(backend.runTurn(req({ resumeId: 'abc' }))).rejects.toMatchObject({
       code: 'resume-failed'
     })
+  })
+})
+
+describe('AgentSdkBackend: a run that used up its rounds (review 2026-12-17)', () => {
+  it('says so in a sentence instead of showing error_max_turns', async () => {
+    const registry = { spawn: vi.fn(() => child), stopped: vi.fn(() => false) }
+    const query = fakeQuery(async function* () {
+      yield { type: 'result', subtype: 'error_max_turns', is_error: true, session_id: 'sdk1' }
+    })
+    const backend = new AgentSdkBackend({ cwd: '/tmp', appVersion: '0', registry, query })
+    const e = await backend.runTurn(req()).catch((x: unknown) => x)
+    expect(e).toMatchObject({ code: 'other', message: 'error_max_turns' })
+    expect(failureText(e).text).toBe(
+      'The tutor took too many steps without finishing its reply, so the run was stopped. Press Retry to try again.'
+    )
   })
 })
 
