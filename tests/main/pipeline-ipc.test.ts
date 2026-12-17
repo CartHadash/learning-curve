@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const handlers = vi.hoisted(() => new Map<string, (e: unknown, p: unknown) => unknown>())
 const picked = vi.hoisted(() => ({ paths: [] as string[] }))
+// A made-up folder of his files and a made-up app data folder, filled in below.
+const dirs = vi.hoisted(() => ({ made: '', userData: '' }))
 vi.mock('electron', () => ({
+  app: { getPath: () => dirs.userData },
   ipcMain: {
     handle: (channel: string, fn: (e: unknown, p: unknown) => unknown) => handlers.set(channel, fn)
   },
@@ -11,7 +14,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -24,6 +27,11 @@ import { LibraryRepo } from '../../src/main/db/library-repo'
 import { PapersRepo } from '../../src/main/db/papers-repo'
 import type { FileJob } from '../../src/core/pipeline/types'
 
+dirs.made = realpathSync(mkdtempSync(join(tmpdir(), 'lc-pipe-made-')))
+dirs.userData = realpathSync(mkdtempSync(join(tmpdir(), 'lc-pipe-data-')))
+const made = (name: string): string => join(dirs.made, name)
+for (const name of ['a.pdf', 'b.pdf', 'notes.py', 'a.exe', 'a']) writeFileSync(made(name), 'x')
+for (let i = 0; i < 101; i++) writeFileSync(made(`${i}.pdf`), 'x')
 const call = async (channel: string, p?: unknown): Promise<unknown> => handlers.get(channel)!({}, p)
 let db: Db
 let jobs: FileJobsRepo
@@ -66,9 +74,9 @@ describe('pipeline IPC', () => {
   })
 
   it('adds up to 100 paths and rejects more, or bad ones', async () => {
-    await call('pipeline:add', { paths: ['/made/a.pdf', '/made/b.pdf'] })
-    expect(pipeline.add).toHaveBeenCalledWith(['/made/a.pdf', '/made/b.pdf'])
-    const many = Array.from({ length: 101 }, (_, i) => `/made/${i}.pdf`)
+    await call('pipeline:add', { paths: [made('a.pdf'), made('b.pdf')] })
+    expect(pipeline.add).toHaveBeenCalledWith([made('a.pdf'), made('b.pdf')])
+    const many = Array.from({ length: 101 }, (_, i) => made(`${i}.pdf`))
     await expect(call('pipeline:add', { paths: many })).rejects.toThrow()
     await expect(call('pipeline:add', { paths: [] })).rejects.toThrow()
     await expect(call('pipeline:add', { paths: [3] })).rejects.toThrow()
@@ -97,11 +105,22 @@ describe('pipeline IPC', () => {
 
   it('add takes only absolute paths to files a lesson can read', async () => {
     await expect(call('pipeline:add', { paths: ['made/a.pdf'] })).rejects.toThrow()
-    await expect(call('pipeline:add', { paths: ['/made/a.exe'] })).rejects.toThrow()
-    await expect(call('pipeline:add', { paths: ['/made/a'] })).rejects.toThrow()
+    await expect(call('pipeline:add', { paths: [made('a.exe')] })).rejects.toThrow()
+    await expect(call('pipeline:add', { paths: [made('a')] })).rejects.toThrow()
+    await expect(call('pipeline:add', { paths: [made('missing.pdf')] })).rejects.toThrow()
     expect(pipeline.add).not.toHaveBeenCalled()
-    await call('pipeline:add', { paths: ['/made/notes.py'] })
-    expect(pipeline.add).toHaveBeenCalledWith(['/made/notes.py'])
+    await call('pipeline:add', { paths: [made('notes.py')] })
+    expect(pipeline.add).toHaveBeenCalledWith([made('notes.py')])
+  })
+
+  it('add refuses hidden folders, the app data and links into them (picked-path.ts)', async () => {
+    mkdirSync(made('.ssh'))
+    writeFileSync(made('.ssh/key.txt'), 'secret')
+    writeFileSync(join(dirs.userData, 'notes.txt'), 'secret')
+    symlinkSync(join(dirs.userData, 'notes.txt'), made('link.txt'))
+    for (const path of [made('.ssh/key.txt'), join(dirs.userData, 'notes.txt'), made('link.txt')])
+      await expect(call('pipeline:add', { paths: [path] })).rejects.toThrow()
+    expect(pipeline.add).not.toHaveBeenCalled()
   })
 
   it('set rejects an unknown subject and a markscheme that is missing or the file itself', async () => {

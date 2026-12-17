@@ -16,6 +16,8 @@ export interface Step {
   timeoutMs: number
   /** Compile steps: their output is kept above the program's own. */
   compile?: boolean
+  /** Folders besides the run's own that it may write into (its sandbox, code-runner.ts). */
+  writable?: string[]
 }
 
 export interface RunPlan {
@@ -224,6 +226,8 @@ export function planRun(
               '-Dstderr.encoding=UTF-8',
               '-XX:+UseSerialGC',
               '-XX:TieredStopAtLevel=1',
+              // No performance-data file in the Mac's temporary folder: the sandbox refuses it.
+              '-XX:-UsePerfData',
               'Main.java'
             ],
             env,
@@ -258,13 +262,15 @@ export function planRun(
             args: ['build', 'main.cs', '-nologo', '-v', 'q', '-clp:NoSummary'],
             env: dotnetEnv,
             timeoutMs: tools.dotnetFirst ? LIMITS.dotnetFirstBuild : LIMITS.dotnetBuild,
-            compile: true
+            compile: true,
+            writable: [home]
           },
           {
             command: tools.dotnet,
             args: ['run', '--no-build', 'main.cs'],
             env: dotnetEnv,
-            timeoutMs: runMs
+            timeoutMs: runMs,
+            writable: [home]
           }
         ]
       }

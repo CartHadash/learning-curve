@@ -1,8 +1,23 @@
-import { existsSync, readdirSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { describe, expect, it } from 'vitest'
-import { CodeRunner, findPython, withoutRunDir } from '../../src/main/code/code-runner'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import {
+  CodeRunner,
+  findPython,
+  withAppleTools,
+  withoutRunDir
+} from '../../src/main/code/code-runner'
 
 // Runs real code with the Mac's own Python; skipped on a computer without one.
 const PY = '/usr/bin/python3'
@@ -281,6 +296,95 @@ describe('CodeRunner: Git', () => {
     const r = await runner.run({ language: 'git', code: 'git status' })
     expect(r.ok).toBe(false)
     expect(r.ms).toBe(0)
+  })
+})
+
+real('CodeRunner: the sandbox (security review 2026-12-17)', () => {
+  // A made-up home and app data folder, so the real ones are never touched.
+  const fake = realpathSync(mkdtempSync(join(tmpdir(), 'lc-sbx-')))
+  const home = join(fake, 'home')
+  const appData = join(home, 'Library', 'Application Support', 'Learning Curve')
+  mkdirSync(join(home, '.ssh'), { recursive: true })
+  mkdirSync(join(home, 'Documents'), { recursive: true })
+  mkdirSync(join(appData, 'toolchains'), { recursive: true })
+  writeFileSync(join(home, '.ssh', 'known_hosts'), 'secret host')
+  writeFileSync(join(home, 'Documents', 'essay.txt'), 'secret essay')
+  writeFileSync(join(appData, 'learning-curve.db'), 'secret lessons')
+  writeFileSync(join(appData, 'toolchains', 'kit.txt'), 'kit')
+  writeFileSync(join(home, 'notes.txt'), 'plain')
+  afterAll(() => rmSync(fake, { recursive: true, force: true }))
+  const runner = new CodeRunner({
+    python: () => PY,
+    timeoutMs: 5000,
+    sandbox: { home, appData, readable: [join(appData, 'toolchains')] }
+  })
+  const py = (code: string): ReturnType<CodeRunner['run']> =>
+    runner.run({ language: 'python', code })
+  const read = (path: string): string =>
+    `try:\n    print(open(${JSON.stringify(path)}).read())\nexcept OSError as e:\n    print("refused", e.errno)`
+
+  it('his private folders and the app data are unreadable; the kits and the rest are not', async () => {
+    expect((await py(read(join(home, '.ssh', 'known_hosts')))).output).toMatch(/^refused/)
+    expect((await py(read(join(home, 'Documents', 'essay.txt')))).output).toMatch(/^refused/)
+    expect((await py(read(join(appData, 'learning-curve.db')))).output).toMatch(/^refused/)
+    expect((await py(read(join(appData, 'toolchains', 'kit.txt')))).output).toBe('kit\n')
+    expect((await py(read(join(home, 'notes.txt')))).output).toBe('plain\n')
+  })
+
+  it('writes only inside its own folder', async () => {
+    const outside = join(fake, 'written.txt')
+    const r = await py(
+      `open("inside.txt", "w").write("ok")\nprint(open("inside.txt").read())\ntry:\n    open(${JSON.stringify(outside)}, "w").write("x")\n    print("wrote")\nexcept OSError:\n    print("refused")`
+    )
+    expect(r.output).toBe('ok\nrefused\n')
+    expect(existsSync(outside)).toBe(false)
+  })
+
+  it('has no network, not even to this Mac itself', async () => {
+    const server = createServer((c) => c.end('hello'))
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
+    const port = (server.address() as { port: number }).port
+    const r = await py(
+      `import socket\ntry:\n    socket.create_connection(("127.0.0.1", ${port}), timeout=2)\n    print("connected")\nexcept OSError:\n    print("refused")`
+    )
+    server.close()
+    expect(r.output).toBe('refused\n')
+  })
+
+  it("without macOS's sandbox, nothing runs at all", async () => {
+    const bare = new CodeRunner({
+      python: () => PY,
+      sandbox: { exec: join(fake, 'no-sandbox-exec') }
+    })
+    const r = await bare.run({ language: 'python', code: 'print("ran")' })
+    expect(r.ok).toBe(false)
+    expect(r.output).not.toContain('ran')
+    expect(r.output).toMatch(/sandbox/)
+  })
+})
+
+describe('withAppleTools', () => {
+  const step = {
+    command: '/usr/bin/clang',
+    args: ['main.c'],
+    env: { PATH: '/usr/bin:/bin' },
+    timeoutMs: 1
+  }
+  const apple = { bin: '/X/usr/bin', sdk: '/X/MacOSX.sdk', python: '/X/python3' }
+
+  it('swaps a /usr/bin stand-in for the real tool, with the SDK and linker on hand', () => {
+    expect(withAppleTools(step, apple)).toMatchObject({
+      command: '/X/usr/bin/clang',
+      env: { PATH: '/X/usr/bin:/usr/bin:/bin', SDKROOT: '/X/MacOSX.sdk' }
+    })
+    expect(withAppleTools({ ...step, command: '/usr/bin/python3' }, apple).command).toBe(
+      '/X/python3'
+    )
+    expect(withAppleTools({ ...step, command: '/kits/rustc' }, apple).command).toBe('/kits/rustc')
+  })
+
+  it("leaves the step alone without Apple's tools", () => {
+    expect(withAppleTools(step, null)).toBe(step)
   })
 })
 

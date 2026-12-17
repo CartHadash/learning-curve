@@ -1,12 +1,12 @@
 /**
  * The file pipeline's requests: add files, list their jobs, and his choices on each row.
  */
-import { dialog, ipcMain } from 'electron'
+import { app, dialog, ipcMain } from 'electron'
 import { readFile, stat } from 'node:fs/promises'
-import { isAbsolute } from 'node:path'
 import { HistoryCsvError } from '../../core/pipeline/history-csv'
 import { tMain } from '../language/i18n'
-import { SOURCE_EXTENSIONS, isSourceFile } from '../../core/library/text-files'
+import { isPickedSource } from '../app/picked-path'
+import { SOURCE_EXTENSIONS } from '../../core/library/text-files'
 import type { Channel, Req, Res } from '../../shared/ipc'
 import type { FileJobsRepo } from '../db/file-jobs-repo'
 import type { LibraryRepo } from '../db/library-repo'
@@ -56,7 +56,9 @@ export function registerPipelineHandlers(deps: {
     const paths = isObject(p) && Array.isArray(p.paths) ? p.paths : []
     if (!paths.length || paths.length > MAX_PATHS || paths.some((x) => typeof x !== 'string'))
       throw new Error(`Choose between 1 and ${MAX_PATHS} files.`)
-    if ((paths as string[]).some((x) => !isAbsolute(x) || !isSourceFile(x)))
+    // Only existing source files outside hidden folders and the app's own data, checked where
+    // links really point (picked-path.ts), as every channel that takes a path does.
+    if ((paths as string[]).some((x) => !isPickedSource(x, [app.getPath('userData')])))
       throw new Error('Only PDFs, slides, photos and code or text files can be added.')
     return pipeline.add(paths as string[])
   })

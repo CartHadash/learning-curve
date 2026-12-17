@@ -95,7 +95,12 @@ export function registerCode(deps: { count: UsageRecorder['count'] }): void {
     typescript: typescriptPath(),
     // Beside the kits, so Remove takes it away with .NET (kits.ts removeKit).
     dotnetHome: join(userData, 'toolchains', 'dotnet-home'),
-    node: utilityNode
+    node: utilityNode,
+    // Runs never read the app's data (lessons, keys' store, history), only its kits and Python.
+    sandbox: {
+      appData: userData,
+      readable: [join(userData, 'toolchains'), join(userData, 'python')]
+    }
   })
   registerCodeHandlers({ runner: codeRunner, kits, count: deps.count })
   // Code still running when he quits stops with the app, never left using the CPU.

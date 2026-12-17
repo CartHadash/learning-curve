@@ -20,8 +20,8 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { homedir, tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
 import type { Readable } from 'node:stream'
 import {
   languageOf,
@@ -31,8 +31,89 @@ import {
   type TestResult
 } from '../../core/code/languages'
 import { planRun, type Step, type Tools } from './commands'
+import { execProgram, type Exec } from './toolchains'
 import type { TraceTable } from '../../core/code/trace'
 import { tMain } from '../language/i18n'
+import { sandboxProfile } from '../../core/code/sandbox-profile'
+
+/** macOS's own sandbox launcher: every program a run starts goes through it. */
+export const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
+
+/** Where the sandbox looks (sandbox-profile.ts): the app passes its own data folder and kits. */
+export interface SandboxOptions {
+  /** The launcher (SANDBOX_EXEC; tests point it elsewhere to see a run refused). */
+  exec?: string
+  /** His home folder (the user's home by default). */
+  home?: string
+  /** The app's own data folder, unreadable to runs except for `readable`. */
+  appData?: string
+  /** Folders in the app's data that runs read: the kits and the app's own Python. */
+  readable?: string[]
+}
+
+/**
+ * Apple's real tools behind the /usr/bin stand-ins. A stand-in asks xcrun, which writes a cache
+ * into the Mac's temporary folder that a sandboxed run may not touch, so runs use these instead:
+ * found once, outside the sandbox, and only when Apple's tools are installed (asking xcrun
+ * without them would open Apple's installer).
+ */
+export interface AppleTools {
+  /** The folder with clang, clang++, cc and ld. */
+  bin: string
+  /** The macOS SDK, as SDKROOT (so neither clang nor rustc asks xcrun for it). */
+  sdk: string
+  /** Apple's Python behind /usr/bin/python3. */
+  python?: string
+}
+
+export async function findAppleTools(exec: Exec): Promise<AppleTools | null> {
+  const selected = await exec('/usr/bin/xcode-select', ['-p'])
+  if (selected.code !== 0 || !selected.stdout.trim()) return null
+  const [clang, sdk, python] = await Promise.all(
+    [['--find', 'clang'], ['--show-sdk-path'], ['--find', 'python3']].map((args) =>
+      exec('/usr/bin/xcrun', args)
+    )
+  )
+  if (clang.code !== 0 || !clang.stdout.trim() || sdk.code !== 0 || !sdk.stdout.trim()) return null
+  return {
+    bin: dirname(clang.stdout.trim()),
+    sdk: sdk.stdout.trim(),
+    ...(python.code === 0 && python.stdout.trim() ? { python: python.stdout.trim() } : {})
+  }
+}
+
+/** The /usr/bin stand-ins a run can name (commands.ts, findPython). */
+const STAND_INS = new Set(['/usr/bin/clang', '/usr/bin/clang++', '/usr/bin/python3'])
+
+/** A step with Apple's stand-in swapped for the real tool, and the SDK and linker on hand. */
+export function withAppleTools(step: Step, apple: AppleTools | null): Step {
+  if (!apple) return step
+  let command = step.command
+  if (STAND_INS.has(command))
+    command =
+      command === '/usr/bin/python3'
+        ? (apple.python ?? command)
+        : join(apple.bin, basename(command))
+  return {
+    ...step,
+    command,
+    // rustc links with `cc`: the real one comes first on the PATH.
+    env: {
+      ...step.env,
+      PATH: `${apple.bin}:${step.env.PATH ?? '/usr/bin:/bin'}`,
+      SDKROOT: apple.sdk
+    }
+  }
+}
+
+/** A path as the sandbox sees it: with symlinks resolved, or as given if it isn't there. */
+const real = (p: string): string => {
+  try {
+    return realpathSync(p)
+  } catch {
+    return p
+  }
+}
 
 export interface RunRequest {
   language: string
@@ -336,6 +417,8 @@ export class CodeRunner {
   private readonly maxBytes: number
   /** Stops for the runs still going (the app calls stopAll when it quits). */
   private readonly live = new Set<() => void>()
+  /** Apple's real tools, once found (looked for again until they are). */
+  private apple: AppleTools | null = null
 
   constructor(
     private readonly opts: {
@@ -352,6 +435,10 @@ export class CodeRunner {
       node?: NodeSpawn
       /** Where each run's own folder is made (the system's temporary folder by default). */
       tmp?: string
+      /** The sandbox every program runs in (security review 2026-12-17). */
+      sandbox?: SandboxOptions
+      /** Runs the trusted lookups (xcode-select, xcrun) outside the sandbox. */
+      lookup?: Exec
     }
   ) {
     this.timeoutMs = opts.timeoutMs ?? 10_000
@@ -492,16 +579,60 @@ export class CodeRunner {
     })
   }
 
-  private exec(dir: string, step: Step, maxBytes = this.maxBytes): Promise<RunResult> {
+  private async appleTools(): Promise<AppleTools | null> {
+    this.apple ??= await findAppleTools(this.opts.lookup ?? execProgram)
+    return this.apple
+  }
+
+  private async exec(dir: string, given: Step, maxBytes = this.maxBytes): Promise<RunResult> {
+    const step = given.node ? given : withAppleTools(given, await this.appleTools())
+    return this.start(dir, step, given.command, maxBytes)
+  }
+
+  /** `named` is the command the step was planned with (before any stand-in was swapped). */
+  private start(dir: string, step: Step, named: string, maxBytes: number): Promise<RunResult> {
     const started = Date.now()
     const limit = Math.max(0, maxBytes)
     return new Promise((resolve) => {
-      const opts = { cwd: dir, env: step.env }
+      const sandbox = this.opts.sandbox ?? {}
+      const opts = {
+        cwd: dir,
+        env: step.node
+          ? step.env
+          : // Temporary files go in the run's folder (the only place it may write), and Apple's
+            // tool finder (xcrun) keeps no cache of its own.
+            { ...step.env, TMPDIR: `${real(dir)}/`, XCRUN_NOCACHE: '1' }
+      }
+      const sandboxExec = sandbox.exec ?? SANDBOX_EXEC
+      // Never run outside the sandbox: without its launcher, nothing runs at all.
+      if (!step.node && !existsSync(sandboxExec)) {
+        resolve({
+          output: `${tMain('main.data.code.no_sandbox')}\n`,
+          ok: false,
+          timedOut: false,
+          ms: 0
+        })
+        return
+      }
       let child: ChildLike
       try {
         child = step.node
           ? (this.opts.node ?? spawnNode)(step.command, step.args, opts)
-          : spawnProgram(step.command, step.args, opts)
+          : spawnProgram(
+              sandboxExec,
+              [
+                '-p',
+                sandboxProfile({
+                  home: real(sandbox.home ?? homedir()),
+                  writable: [real(dir), ...(step.writable ?? []).map(real)],
+                  appData: sandbox.appData && real(sandbox.appData),
+                  readable: sandbox.readable?.map(real)
+                }),
+                step.command,
+                ...step.args
+              ],
+              opts
+            )
       } catch (e) {
         resolve({
           output: `${tMain('main.data.code.program_not_started', { error: e instanceof Error ? e.message : String(e) })}\n`,
@@ -561,7 +692,7 @@ export class CodeRunner {
         let output = Buffer.concat(chunks).toString('utf8')
         if (error)
           output += `${tMain(
-            step.command === this.opts.python()
+            named === this.opts.python()
               ? 'main.data.code.python_not_started'
               : 'main.data.code.program_not_started',
             { error: error.message }

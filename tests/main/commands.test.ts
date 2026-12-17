@@ -73,6 +73,8 @@ describe("each language's command lines", () => {
       DOTNET_ROOT: '/kits/dotnet',
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
     })
+    // Its sandbox lets it write its caches there, and nowhere else outside the run.
+    expect(p.steps.map((s) => s.writable)).toEqual([['/kits/dotnet-home'], ['/kits/dotnet-home']])
     expect(p.steps[0].timeoutMs).toBe(LIMITS.dotnetBuild)
     expect(plan('csharp', { ...all, dotnetFirst: true }).steps[0].timeoutMs).toBe(
       LIMITS.dotnetFirstBuild
