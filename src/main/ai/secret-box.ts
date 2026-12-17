@@ -63,6 +63,11 @@ export class SecretBox {
     }
   }
 
+  /** Whether any key is stored. Asks nothing of the Keychain. */
+  anyStored(): boolean {
+    return PROVIDER_IDS.some((id) => this.has(id))
+  }
+
   /** Whether a key slot is stored, readable or not; nothing is decrypted. */
   has(id: ProviderId): boolean {
     return this.deps.settings.get(slot(id)) !== null

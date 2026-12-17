@@ -119,7 +119,10 @@ export class AiSettings {
       active: cfg.active,
       chosen: cfg.chosen,
       added: cfg.added,
-      keychain: this.deps.secrets.available(),
+      // Asking safeStorage reads the Keychain, and after an update (a new signature) macOS then
+      // asks for his password while the app waits. With no key stored there is nothing to ask:
+      // a save that finds no Keychain still says so.
+      keychain: this.deps.secrets.anyStored() ? this.deps.secrets.available() : true,
       providers
     }
   }

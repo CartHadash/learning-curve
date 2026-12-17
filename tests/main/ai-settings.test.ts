@@ -135,6 +135,21 @@ describe('AiSettings', () => {
     expect(ai.view().providers.openai.address).toBe('https://api.openai.com/v1')
   })
 
+  it('asks the Keychain nothing until a key is stored (an update would make macOS ask his password)', () => {
+    const settings = memorySettings()
+    const cipher = fakeCipher()
+    let asked = 0
+    const counting = { ...cipher, available: () => (asked++, cipher.available()) }
+    const secrets = new SecretBox({ settings, cipher: counting })
+    const ai = new AiSettings({ settings, secrets })
+    expect(ai.view().keychain).toBe(true)
+    expect(asked).toBe(0)
+    ai.saveKey('openai', KEY)
+    asked = 0
+    ai.view()
+    expect(asked).toBeGreaterThan(0)
+  })
+
   it('never stores or attaches a key for a provider that takes none', () => {
     const settings = memorySettings()
     const cipher = fakeCipher()
