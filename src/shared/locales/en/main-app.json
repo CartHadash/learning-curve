@@ -174,5 +174,13 @@
   },
   "visual_skills": {
     "folder_failed": "Couldn't open the visual skills folder."
+  },
+  "db_failed": {
+    "title": "Learning Curve can't open your data",
+    "detail": "Your lessons and graph are still in the data folder; nothing was changed or deleted. The database couldn't be opened ({{reason}}). Quit and open the app again, or show the data folder to look at it or restore a backup.",
+    "newer_title": "Your data is from a newer version of Learning Curve",
+    "newer_detail": "A newer version of the app has upgraded your data, and this one can't read it. Install the latest version from the project's GitHub releases page. Nothing was changed or deleted.",
+    "show": "Show data folder",
+    "quit": "Quit"
   }
 }

@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process'
-import { app, shell, BrowserWindow, ipcMain, nativeTheme, protocol } from 'electron'
+import { app, dialog, shell, BrowserWindow, ipcMain, nativeTheme, protocol } from 'electron'
 import { dirname, join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { initDatabase } from './db'
+import { dbFailureText } from './app/db-failure'
+import { setMainI18n } from './language/i18n'
+import { makeI18n } from '../shared/i18n'
 import type { Db } from './db/connection'
 import { SessionsRepo } from './db/sessions-repo'
 import { registerIpcHandlers } from './lesson/lesson-ipc'
@@ -135,6 +138,19 @@ if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')}-dev`)
 let db: Db | null = null
 /** Started by launchd for the daily brief: send it if due, then quit, with no window. */
 const BRIEF_MODE = process.argv.includes('--brief')
+/**
+ * One copy of the app per data folder: a second launch (the Dock and Finder both) focuses the
+ * first instead of opening the same database twice. The hidden brief run shares it on purpose.
+ */
+const SECOND_COPY = !BRIEF_MODE && !app.requestSingleInstanceLock()
+if (SECOND_COPY) app.exit(0)
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+})
 /** The channels the hidden run has sent today's brief to so far. */
 const briefSent = new Set<BriefChannel>()
 /** When the hidden run's watchdog fires; the run starts no try that could outlast it. */
@@ -253,7 +269,29 @@ app.whenReady().then(() => {
   if (BRIEF_MODE || BACKGROUND) app.dock?.hide()
   else if (showsDevDockIcon(process.platform, app.isPackaged, BACKGROUND)) app.dock?.setIcon(icon)
 
-  db = initDatabase(app.getPath('userData'))
+  try {
+    db = initDatabase(app.getPath('userData'))
+  } catch (e) {
+    // His data couldn't be opened: say so (in the Mac's language, since the saved one is in the
+    // database) and quit, instead of a Dock icon with no window. Nothing is moved or deleted.
+    console.error('[db] could not open:', e)
+    if (BRIEF_MODE || BACKGROUND) app.exit(1)
+    else {
+      setMainI18n(makeI18n(app.getLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en'))
+      const text = dbFailureText(e)
+      const pick = dialog.showMessageBoxSync({
+        type: 'error',
+        message: text.message,
+        detail: text.detail,
+        buttons: text.buttons,
+        defaultId: 1,
+        cancelId: 1
+      })
+      const folder = pick === 0 ? shell.openPath(app.getPath('userData')) : Promise.resolve('')
+      void folder.finally(() => app.exit(1))
+    }
+    return
+  }
   console.log(`[db] ready at ${app.getPath('userData')}`)
   // The app's language (Russian version design 2026-12-03): his choice, or the Mac's language.
   // Set before anything writes text he reads, the morning brief and startup notes included.
