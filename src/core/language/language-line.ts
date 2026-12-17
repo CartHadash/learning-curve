@@ -7,7 +7,7 @@
 import type { Language } from '../../shared/i18n'
 
 const RUSSIAN = [
-  'Language: write everything the learner reads in Russian, addressing them politely as «вы».',
+  'Language: write everything the learner reads in Russian, addressing them politely as «Вы», always capitalised (Вы, Вас, Вам, Ваш).',
   'Keep code, LaTeX, identifiers, file names and quoted source text exactly as they are.',
   'In mathematics always use a decimal point (0.5, never 0,5), and keep numbers in maths as numbers.',
   'The first time a technical term appears in a lesson, give the English term in brackets after the Russian one, e.g. «производная (derivative)», because the learner sits IB exams in English.',
