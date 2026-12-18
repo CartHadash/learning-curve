@@ -2,60 +2,29 @@
  * The code editor's Run button: his code runs in Learning Curve's own Python (2026-12-02), and
  * the other languages with the tools Toolchains finds or installs (2026-12-15).
  */
-import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { Readable } from 'node:stream'
-import { BrowserWindow, app, utilityProcess } from 'electron'
+import { BrowserWindow, app } from 'electron'
 import { KIT_EVENT } from '../../shared/ipc'
 import type { UsageRecorder } from '../usage/usage-ipc'
-import { CodeRunner, findPython, type ChildLike, type NodeSpawn } from './code-runner'
+import { CodeRunner, findPython } from './code-runner'
 import { registerCodeHandlers } from './code-ipc'
 import { Toolchains, execProgram } from './toolchains'
 
 /**
- * JavaScript and TypeScript run in an Electron utility process: the app's own Node.js, which
- * works in the packed app, where the RunAsNode fuse is off. It looks to the runner like a
- * spawned program, and is stopped with SIGKILL.
+ * The Node.js program the app carries for JavaScript and TypeScript (scripts/fetch-node.mjs puts
+ * it in resources/node), beside the Swift helpers. Electron's own Node.js can't be sandboxed, so
+ * without this one JavaScript and TypeScript don't run at all (security review 2026-12-18).
  */
-const utilityNode: NodeSpawn = (script, args, opts) => {
-  const child = utilityProcess.fork(join(opts.cwd, script), args, {
-    cwd: opts.cwd,
-    env: opts.env,
-    stdio: 'pipe',
-    serviceName: 'Learning Curve code run'
-  })
-  const like = new EventEmitter() as ChildLike
-  // Node streams at run time; Electron's types name only their reading side.
-  like.stdout = child.stdout as Readable | null
-  like.stderr = child.stderr as Readable | null
-  let open = 2
-  let exitCode: number | null = null
-  let exited = false
-  const maybeClose = (): void => {
-    if (exited && open === 0) like.emit('close', exitCode)
-  }
-  for (const s of [like.stdout, like.stderr]) {
-    if (!s) open--
-    else s.once('close', () => (open--, maybeClose()))
-  }
-  child.once('spawn', () => (like.pid = child.pid))
-  child.once('exit', (code) => {
-    exited = true
-    exitCode = code
-    like.emit('exit', code)
-    maybeClose()
-  })
-  like.kill = () => {
-    try {
-      if (child.pid) process.kill(child.pid, 'SIGKILL')
-      else child.kill()
-    } catch {
-      // already gone
-    }
-  }
-  return like
+function nodePath(): string | undefined {
+  const p = app.isPackaged
+    ? join(process.resourcesPath, 'app.asar.unpacked', 'resources', 'node', 'node')
+    : join(app.getAppPath(), 'resources', 'node', 'node')
+  if (existsSync(p)) return p
+  if (!app.isPackaged)
+    console.warn('No resources/node/node: run `npm run fetch:node` for JavaScript and TypeScript.')
+  return undefined
 }
 
 /** TypeScript's compiler file, outside app.asar in the packed app (it is unpacked there). */
@@ -95,7 +64,7 @@ export function registerCode(deps: { count: UsageRecorder['count'] }): void {
     typescript: typescriptPath(),
     // Beside the kits, so Remove takes it away with .NET (kits.ts removeKit).
     dotnetHome: join(userData, 'toolchains', 'dotnet-home'),
-    node: utilityNode,
+    node: nodePath(),
     // Runs never read the app's data (lessons, keys' store, history), only its kits and Python.
     sandbox: {
       appData: userData,

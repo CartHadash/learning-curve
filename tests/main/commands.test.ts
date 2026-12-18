@@ -8,7 +8,8 @@ const all: Tools = {
   java: '/kits/java/Contents/Home/bin/java',
   dotnet: '/kits/dotnet/dotnet',
   dotnetHome: '/kits/dotnet-home',
-  typescript: '/app/node_modules/typescript/lib/typescript.js'
+  typescript: '/app/node_modules/typescript/lib/typescript.js',
+  node: '/app/resources/node/node'
 }
 const plan = (language: string, tools: Tools = all): RunPlan => {
   const p = planRun(language, 'code', DIR, tools)
@@ -81,32 +82,34 @@ describe("each language's command lines", () => {
     )
   })
 
-  it("JavaScript: main.js in the app's own Node.js", () => {
+  it("JavaScript: main.js in the app's own Node.js, a program like any other", () => {
     const p = plan('javascript')
-    expect(p.files).toMatchObject({ 'main.js': 'code' })
-    // Through a worker thread, so the run ends when his program does.
+    expect(p.files).toEqual({ 'main.js': 'code' })
     expect(p.steps).toEqual([
-      expect.objectContaining({
-        command: 'node-run.cjs',
+      {
+        command: '/app/resources/node/node',
         args: ['main.js'],
-        node: true,
-        timeoutMs: LIMITS.run
-      })
+        env: { PATH: '/usr/bin:/bin', HOME: DIR, LANG: 'en_GB.UTF-8' },
+        timeoutMs: LIMITS.run,
+        // Its sandbox may read Node.js's own folder, wherever the app is.
+        readable: ['/app/resources/node']
+      }
     ])
   })
 
   it('TypeScript: type-checked first, then run as JavaScript', () => {
     const p = plan('typescript')
-    expect(Object.keys(p.files).sort()).toEqual([
-      'check.cjs',
-      'globals.d.ts',
-      'main.ts',
-      'node-run.cjs'
+    expect(Object.keys(p.files).sort()).toEqual(['check.cjs', 'globals.d.ts', 'main.ts'])
+    expect(p.steps.map((s) => [s.command, s.args, s.compile, s.readable])).toEqual([
+      [
+        all.node,
+        ['check.cjs', all.typescript, 'main.ts'],
+        true,
+        ['/app/resources/node', '/app/node_modules/typescript']
+      ],
+      [all.node, ['main.mjs'], undefined, ['/app/resources/node']]
     ])
-    expect(p.steps.map((s) => [s.command, s.args, s.node])).toEqual([
-      ['node-run.cjs', ['check.cjs', all.typescript, 'main.ts'], true],
-      ['node-run.cjs', ['main.mjs'], true]
-    ])
+    expect(p.steps[0].timeoutMs).toBe(LIMITS.compile)
   })
 
   it("every step gets a short environment of its own, never his shell's", () => {
@@ -129,6 +132,10 @@ describe("each language's command lines", () => {
     expect(planRun('java', '', DIR, { xcode: false })).toEqual({ missing: 'java' })
     expect(planRun('csharp', '', DIR, { xcode: false })).toEqual({ missing: 'dotnet' })
     expect(planRun('typescript', '', DIR, { xcode: false })).toEqual({ missing: 'typescript' })
+    // Without the app's own Node.js, JavaScript and TypeScript never run (in any other Node.js).
+    const noNode = { ...all, node: undefined }
+    expect(planRun('javascript', '', DIR, noNode)).toEqual({ missing: 'node' })
+    expect(planRun('typescript', '', DIR, noNode)).toEqual({ missing: 'node' })
     expect(planRun('git', '', DIR, all)).toBeNull()
   })
 })

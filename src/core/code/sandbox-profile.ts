@@ -98,6 +98,9 @@ export function sandboxProfile(p: SandboxPaths): string {
     ),
     // No opening apps or web pages, and no scripting other apps: both would reach past the walls.
     '(deny appleevent-send)',
+    // No camera or microphone: a run could otherwise use a permission given to the app.
+    '(deny device-camera)',
+    '(deny device-microphone)',
     // (LaunchServices answers on com.apple.coreservices.* and com.apple.lsd.*: blocking only
     // launchservicesd still let `open -a` start an app; checked by hand, 2026-12-17.)
     '(deny mach-lookup (global-name-regex #"^com\\.apple\\.coreservices\\.") (global-name-regex #"^com\\.apple\\.lsd\\."))',

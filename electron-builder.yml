@@ -26,8 +26,11 @@ files:
   # Earlier builds' output (dist, dist-trial…): packed in, it made a 5 GB app (2026-12-17).
   - '!dist/**'
   - '!dist-*/**'
+  # The Node.js download (scripts/fetch-node.mjs): only resources/node/node goes in the app.
+  - '!.cache/**'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,vitest.config.mts}'
 asarUnpack:
+  # The Swift helpers, and the Node.js JavaScript and TypeScript lessons run in (resources/node).
   - resources/**
   # Codex ships as a program in a platform package of @openai/codex; it must be runnable.
   - node_modules/@openai/codex*/**

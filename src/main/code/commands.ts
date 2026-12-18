@@ -3,21 +3,24 @@
  * writes into its own empty folder, and the steps it takes there, each with its own time limit.
  * Plain data, so every language's command line is tested without running anything.
  */
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 /** One process a run starts. */
 export interface Step {
-  /** A program's path; for `node` steps, the script in the run's folder. */
+  /** A program's path. */
   command: string
   args: string[]
-  /** Runs in the app's own Node.js (JavaScript, and TypeScript's check). */
-  node?: boolean
   env: Record<string, string>
   timeoutMs: number
   /** Compile steps: their output is kept above the program's own. */
   compile?: boolean
   /** Folders besides the run's own that it may write into (its sandbox, code-runner.ts). */
   writable?: string[]
+  /**
+   * Folders its sandbox lets it read even where his private folders are (the app's own Node.js
+   * and TypeScript sit in the project folder on his Desktop while the app is being developed).
+   */
+  readable?: string[]
 }
 
 export interface RunPlan {
@@ -41,6 +44,8 @@ export interface Tools {
   dotnetRunfile?: string
   /** TypeScript's compiler (typescript/lib/typescript.js). */
   typescript?: string
+  /** The Node.js program the app carries (resources/node/node), for JavaScript and TypeScript. */
+  node?: string
   /** The time limit for running the program itself (LIMITS.run unless a test says otherwise). */
   runMs?: number
 }
@@ -63,8 +68,8 @@ export const baseEnv = (dir: string): Record<string, string> => ({
 
 /**
  * TypeScript's check: the whole program type-checked strictly; any error is printed in tsc's own
- * form and stops the run, otherwise it is written out as JavaScript (main.mjs). Loaded into the
- * app's own Node.js with TypeScript's path as its first argument.
+ * form and stops the run, otherwise it is written out as JavaScript (main.mjs). Run in the app's
+ * own Node.js with TypeScript's path as its first argument.
  */
 export const TS_CHECK = String.raw`
 const ts = require(process.argv[2])
@@ -100,39 +105,25 @@ program.emit(undefined, (name, text) => {
 `
 
 /**
- * Runs a script in a worker thread and ends when it does. Electron's utility process stays alive
- * after its script finishes, but a worker ends when it has nothing left to do, so his program's
- * own end (or its uncaught error) ends the run, as it would in plain Node.js.
+ * A script run in the Node.js the app carries, as a program like any other, so it is sandboxed
+ * the same way (security review 2026-12-18). The sandbox lets it read Node.js's own folder, and
+ * TypeScript's when the step loads it.
  */
-export const NODE_RUN = String.raw`
-const { Worker } = require('worker_threads')
-const path = require('path')
-const worker = new Worker(path.resolve(process.argv[2]), { argv: process.argv.slice(3) })
-let failed = false
-worker.on('error', (e) => {
-  failed = true
-  process.stderr.write(((e && e.stack) || String(e)) + '\n')
-})
-worker.on('exit', (code) => {
-  const end = failed ? 1 : code
-  process.stdout.write('', () => process.stderr.write('', () => process.exit(end)))
-})
-`
-
-/** A script run in the app's own Node.js, through NODE_RUN. */
 const nodeStep = (
+  node: string,
   script: string,
   args: string[],
   env: Record<string, string>,
   timeoutMs: number,
-  compile = false
+  opts: { compile?: boolean; typescript?: string } = {}
 ): Step => ({
-  command: 'node-run.cjs',
+  command: node,
   args: [script, ...args],
-  node: true,
   env,
   timeoutMs,
-  ...(compile ? { compile } : {})
+  ...(opts.compile ? { compile: true } : {}),
+  // typescript/lib/typescript.js: the whole package, lib.*.d.ts files included.
+  readable: [dirname(node), ...(opts.typescript ? [dirname(dirname(opts.typescript))] : [])]
 })
 
 /** What TypeScript may assume exists when the code runs in Node.js. */
@@ -144,28 +135,29 @@ export function planRun(
   code: string,
   dir: string,
   tools: Tools
-): RunPlan | { missing: 'xcode' | 'rust' | 'java' | 'dotnet' | 'typescript' } | null {
+): RunPlan | { missing: 'xcode' | 'rust' | 'java' | 'dotnet' | 'typescript' | 'node' } | null {
   const env = baseEnv(dir)
   const runMs = tools.runMs ?? LIMITS.run
   const run: Step = { command: join(dir, 'main'), args: [], env, timeoutMs: runMs }
   switch (language) {
     case 'javascript':
+      // Never anything but the app's own Node.js, inside the sandbox: without it, nothing runs.
+      if (!tools.node) return { missing: 'node' }
       return {
-        files: { 'main.js': code, 'node-run.cjs': NODE_RUN },
-        steps: [nodeStep('main.js', [], env, runMs)]
+        files: { 'main.js': code },
+        steps: [nodeStep(tools.node, 'main.js', [], env, runMs)]
       }
     case 'typescript':
       if (!tools.typescript) return { missing: 'typescript' }
+      if (!tools.node) return { missing: 'node' }
       return {
-        files: {
-          'main.ts': code,
-          'check.cjs': TS_CHECK,
-          'globals.d.ts': TS_GLOBALS,
-          'node-run.cjs': NODE_RUN
-        },
+        files: { 'main.ts': code, 'check.cjs': TS_CHECK, 'globals.d.ts': TS_GLOBALS },
         steps: [
-          nodeStep('check.cjs', [tools.typescript, 'main.ts'], env, LIMITS.compile, true),
-          nodeStep('main.mjs', [], env, runMs)
+          nodeStep(tools.node, 'check.cjs', [tools.typescript, 'main.ts'], env, LIMITS.compile, {
+            compile: true,
+            typescript: tools.typescript
+          }),
+          nodeStep(tools.node, 'main.mjs', [], env, runMs)
         ]
       }
     case 'c':

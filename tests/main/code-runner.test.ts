@@ -351,6 +351,46 @@ real('CodeRunner: the sandbox (security review 2026-12-17)', () => {
     expect(r.output).toBe('refused\n')
   })
 
+  // JavaScript runs in the app's own Node.js under the same sandbox (security review 2026-12-18);
+  // the Node.js running these tests stands in for it.
+  const js = (code: string): ReturnType<CodeRunner['run']> =>
+    new CodeRunner({
+      python: () => PY,
+      node: process.execPath,
+      timeoutMs: 5000,
+      sandbox: { home, appData, readable: [join(appData, 'toolchains')] }
+    }).run({ language: 'javascript', code })
+
+  it('JavaScript: the same walls, for reading, writing and the network', async () => {
+    const tryRead = (path: string): string =>
+      `try { console.log(require('fs').readFileSync(${JSON.stringify(path)}, 'utf8')) } catch (e) { console.log('refused', e.code) }`
+    expect((await js(tryRead(join(home, '.ssh', 'known_hosts')))).output).toMatch(/^refused EPERM/)
+    expect((await js(tryRead(join(appData, 'learning-curve.db')))).output).toMatch(/^refused/)
+    expect((await js(tryRead(join(home, 'notes.txt')))).output).toBe('plain\n')
+    const outside = join(fake, 'written-by-js.txt')
+    const w = await js(
+      `const fs = require('fs')\nfs.writeFileSync('inside.txt', 'ok')\nconsole.log(fs.readFileSync('inside.txt', 'utf8'))\ntry { fs.writeFileSync(${JSON.stringify(outside)}, 'x'); console.log('wrote') } catch { console.log('refused') }`
+    )
+    expect(w.output).toBe('ok\nrefused\n')
+    expect(existsSync(outside)).toBe(false)
+    const server = createServer((c) => c.end('hello'))
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
+    const port = (server.address() as { port: number }).port
+    const n = await js(
+      `fetch('http://127.0.0.1:${port}/').then(() => console.log('connected'), () => console.log('refused'))`
+    )
+    server.close()
+    expect(n.output).toBe('refused\n')
+  }, 20_000)
+
+  it("without the app's own Node.js, JavaScript never runs", async () => {
+    const bare = new CodeRunner({ python: () => PY, sandbox: { home, appData } })
+    const r = await bare.run({ language: 'javascript', code: 'console.log("ran")' })
+    expect(r).toMatchObject({ ok: false, missing: true, ms: 0 })
+    expect(r.output).not.toContain('ran')
+    expect(r.output).toMatch(/Node\.js/)
+  })
+
   it("without macOS's sandbox, nothing runs at all", async () => {
     const bare = new CodeRunner({
       python: () => PY,

@@ -17,6 +17,10 @@ secrets*
 # Built from native/ by npm run build:native
 resources/bin/
 
+# Node.js for JavaScript and TypeScript lessons (npm run fetch:node), and its download
+resources/node/
+.cache/
+
 # TypeScript build cache
 *.tsbuildinfo
 

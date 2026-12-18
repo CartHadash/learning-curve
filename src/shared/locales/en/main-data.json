@@ -122,7 +122,8 @@
       "rust": "The {{language}} tools aren't installed, and downloading them didn't work. Check the internet connection, then run it again.",
       "java": "The {{language}} tools aren't installed, and downloading them didn't work. Check the internet connection, then run it again.",
       "dotnet": "The {{language}} tools aren't installed, and downloading them didn't work. Check the internet connection, then run it again.",
-      "typescript": "This copy of Learning Curve is missing TypeScript's checker, so TypeScript can't run."
+      "typescript": "This copy of Learning Curve is missing TypeScript's checker, so TypeScript can't run.",
+      "node": "This copy of Learning Curve is missing its own Node.js, so {{language}} can't run: Learning Curve runs it only inside its sandbox, never with another Node.js. Installing Learning Curve again brings it back."
     }
   },
   "processes": {

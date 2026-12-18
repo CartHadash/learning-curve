@@ -29,6 +29,8 @@ const runner = new CodeRunner({
   python: () => '/usr/bin/python3',
   kits,
   typescript: createRequire(import.meta.url).resolve('typescript'),
+  // The Node.js running these tests stands in for the one the app carries.
+  node: process.execPath,
   // Its own folder for runs, so other tests counting the system's run folders aren't disturbed.
   tmp: root,
   timeoutMs: 3000

@@ -12,13 +12,23 @@
  *   Unpacked files (resources/**, Codex) are programs it starts, not app code it loads.
  * Asar integrity validation is left off for now: a wrong hash would stop the app at launch, so it
  * waits for a build that is opened and tried by hand.
+ *
+ * It also stops a build that lacks the Node.js JavaScript and TypeScript lessons run in
+ * (scripts/fetch-node.mjs): without it those languages would never run in that copy.
  */
+const { accessSync, constants } = require('node:fs')
 const { join } = require('node:path')
 const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses')
 
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return
   const app = join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`)
+  const node = join(app, 'Contents/Resources/app.asar.unpacked/resources/node/node')
+  try {
+    accessSync(node, constants.X_OK)
+  } catch {
+    throw new Error(`${node} is missing or not executable: run \`npm run fetch:node\` first.`)
+  }
   await flipFuses(app, {
     version: FuseVersion.V1,
     // electron-builder signs the app after this hook; this keeps an unsigned arm64 build runnable.

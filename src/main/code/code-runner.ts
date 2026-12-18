@@ -345,25 +345,14 @@ for i, s in enumerate(statements):
         print("Done.")
 `
 
-/** A running process, as the runner needs it: a spawned program or a Node.js utility process. */
-export interface ChildLike extends EventEmitter {
+/** A running process, as the runner needs it. */
+interface ChildLike extends EventEmitter {
   pid?: number
   stdout: Readable | null
   stderr: Readable | null
   /** Stops it at once. */
   kill(): void
 }
-
-/** Starts a script in the app's own Node.js (Electron's utility process in the app). */
-export type NodeSpawn = (
-  script: string,
-  args: string[],
-  opts: { cwd: string; env: Record<string, string> }
-) => ChildLike
-
-/** Plain Node.js, for tests (the app passes Electron's utility process instead). */
-export const spawnNode: NodeSpawn = (script, args, opts) =>
-  spawnProgram(process.execPath, [script, ...args], opts)
 
 function spawnProgram(
   command: string,
@@ -431,8 +420,11 @@ export class CodeRunner {
       typescript?: string
       /** Where .NET keeps its caches between runs. */
       dotnetHome?: string
-      /** The app's own Node.js for JavaScript and TypeScript. */
-      node?: NodeSpawn
+      /**
+       * The Node.js program the app carries, for JavaScript and TypeScript (none: they don't run).
+       * It runs sandboxed like every other program (security review 2026-12-18).
+       */
+      node?: string
       /** Where each run's own folder is made (the system's temporary folder by default). */
       tmp?: string
       /** The sandbox every program runs in (security review 2026-12-17). */
@@ -508,7 +500,12 @@ export class CodeRunner {
   /** The tools a language needs, installed first when they are missing and can be. */
   private async tools(language: string): Promise<Tools> {
     const kits = this.opts.kits
-    const tools: Tools = { xcode: false, typescript: this.opts.typescript, runMs: this.timeoutMs }
+    const tools: Tools = {
+      xcode: false,
+      typescript: this.opts.typescript,
+      node: this.opts.node,
+      runMs: this.timeoutMs
+    }
     if (!kits) return tools
     if (['c', 'cpp', 'rust'].includes(language)) tools.xcode = (await kits.locate('xcode')) !== null
     // Rust is only downloaded when Apple's linker is there to finish its programs.
@@ -601,7 +598,7 @@ export class CodeRunner {
   }
 
   private async exec(dir: string, given: Step, maxBytes = this.maxBytes): Promise<RunResult> {
-    const step = given.node ? given : withAppleTools(given, await this.appleTools())
+    const step = withAppleTools(given, await this.appleTools())
     return this.start(dir, step, given.command, maxBytes)
   }
 
@@ -613,15 +610,13 @@ export class CodeRunner {
       const sandbox = this.opts.sandbox ?? {}
       const opts = {
         cwd: dir,
-        env: step.node
-          ? step.env
-          : // Temporary files go in the run's folder (the only place it may write), and Apple's
-            // tool finder (xcrun) keeps no cache of its own.
-            { ...step.env, TMPDIR: `${real(dir)}/`, XCRUN_NOCACHE: '1' }
+        // Temporary files go in the run's folder (the only place it may write), and Apple's tool
+        // finder (xcrun) keeps no cache of its own.
+        env: { ...step.env, TMPDIR: `${real(dir)}/`, XCRUN_NOCACHE: '1' }
       }
       const sandboxExec = sandbox.exec ?? SANDBOX_EXEC
       // Never run outside the sandbox: without its launcher, nothing runs at all.
-      if (!step.node && !existsSync(sandboxExec)) {
+      if (!existsSync(sandboxExec)) {
         resolve({
           output: `${tMain('main.data.code.no_sandbox')}\n`,
           ok: false,
@@ -630,25 +625,24 @@ export class CodeRunner {
         })
         return
       }
+      const readable = [...(sandbox.readable ?? []), ...(step.readable ?? [])].map(real)
       let child: ChildLike
       try {
-        child = step.node
-          ? (this.opts.node ?? spawnNode)(step.command, step.args, opts)
-          : spawnProgram(
-              sandboxExec,
-              [
-                '-p',
-                sandboxProfile({
-                  home: real(sandbox.home ?? homedir()),
-                  writable: [real(dir), ...(step.writable ?? []).map(real)],
-                  appData: sandbox.appData && real(sandbox.appData),
-                  readable: sandbox.readable?.map(real)
-                }),
-                step.command,
-                ...step.args
-              ],
-              opts
-            )
+        child = spawnProgram(
+          sandboxExec,
+          [
+            '-p',
+            sandboxProfile({
+              home: real(sandbox.home ?? homedir()),
+              writable: [real(dir), ...(step.writable ?? []).map(real)],
+              appData: sandbox.appData && real(sandbox.appData),
+              ...(readable.length ? { readable } : {})
+            }),
+            step.command,
+            ...step.args
+          ],
+          opts
+        )
       } catch (e) {
         resolve({
           output: `${tMain('main.data.code.program_not_started', { error: e instanceof Error ? e.message : String(e) })}\n`,
