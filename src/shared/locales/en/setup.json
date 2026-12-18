@@ -17,7 +17,7 @@
     "continue": "Continue",
     "free_plan": "This Claude account is on the Free plan, and Learning Curve needs Claude Pro or Max to teach.",
     "plans": "See Claude’s plans",
-    "check_again": "Check again",
+    "still_free_plan": "Still on the Free plan. Once you’ve moved to Claude Pro or Max, press Check again.",
     "failed_exited": "The sign-in stopped before it finished.",
     "failed_timed_out": "Nothing came back from your browser in five minutes, so the app stopped waiting.",
     "try_again": "Try again",
@@ -26,7 +26,8 @@
     "back_to_sign_in": "Back to Claude sign-in",
     "using": "Learning Curve will use {{provider}}.",
     "using_note": "Next, it asks a few questions about what you’re learning.",
-    "use_claude": "Use Claude instead"
+    "use_claude": "Use Claude instead",
+    "look_around": "Look around first"
   },
   "conversation": {
     "skip": "Skip for now",

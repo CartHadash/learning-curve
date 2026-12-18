@@ -211,6 +211,7 @@
       }
     },
     "in_use": "In use",
+    "none_in_use": "No AI yet",
     "claude_signed_out": "Not signed in to Claude on this Mac.",
     "claude_missing": "Claude Code is not installed on this Mac. Lessons on your Claude plan need it, while ChatGPT and the API-key models work without it. To install it, run this in Terminal, then press Check again:",
     "claude_version": "Claude Code {{version}}",
@@ -221,6 +222,7 @@
       "connect": "To start, connect ChatGPT."
     },
     "until": "Until then, {{active}} keeps teaching.",
+    "until_none": "Until then, no AI can teach, so lessons can’t start yet.",
     "key": "API key",
     "save": "Save",
     "key_note": "The key is kept encrypted by your Mac's Keychain and is never shown again.",

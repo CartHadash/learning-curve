@@ -449,6 +449,75 @@ describe('AiChooser: your providers', () => {
     expect(onView).toHaveBeenLastCalledWith(expect.objectContaining({ chosen: 'openai' }))
   })
 
+  it('while Claude stands in for a choice not ready yet, it asks for its status', async () => {
+    view = { ...view, chosen: 'chatgpt-sub' }
+    view = withProvider(view, 'chatgpt-sub', { missing: ['connect'] })
+    render(<AiChooser exclude={['claude-sub']} />)
+    expect(
+      await screen.findByText('Until then, Claude (subscription) keeps teaching.')
+    ).toBeTruthy()
+    expect(screen.getByText(SUB)).toBeTruthy()
+    expect(calls('claude:status').length).toBeGreaterThan(0)
+  })
+
+  it('says plainly that nothing can teach when Claude in use is not installed', async () => {
+    claudeStatusNow = { installed: false, loggedIn: false, expiresInDays: null }
+    view = { ...view, chosen: 'chatgpt-sub' }
+    view = withProvider(view, 'chatgpt-sub', { missing: ['connect'] })
+    render(<AiChooser exclude={['claude-sub']} />)
+    const until = await screen.findByText(
+      'Until then, no AI can teach, so lessons can’t start yet.'
+    )
+    expect(until.closest('[role="status"]')?.textContent).toBe(
+      'To start, connect ChatGPT. Until then, no AI can teach, so lessons can’t start yet.'
+    )
+    expect(screen.getByText('No AI yet')).toBeTruthy()
+    expect(screen.queryByText(SUB)).toBeNull()
+    expect(screen.queryByText(/keeps teaching/)).toBeNull()
+    expect(screen.queryByText(/Part of your Claude subscription/)).toBeNull()
+  })
+
+  it('the same when Claude is signed out or on the Free plan, until it is signed in', async () => {
+    claudeStatusNow = { installed: true, loggedIn: false, expiresInDays: null }
+    view = { ...view, chosen: 'openai' }
+    view = withProvider(view, 'openai', { missing: ['key'] })
+    render(<AiChooser />)
+    await screen.findByText('Until then, no AI can teach, so lessons can’t start yet.')
+    claudeStatusNow = { installed: true, loggedIn: true, plan: 'free', expiresInDays: null }
+    await fire({ kind: 'claude', data: null })
+    expect(
+      screen.getByText('Until then, no AI can teach, so lessons can’t start yet.')
+    ).toBeTruthy()
+    claudeStatusNow = { installed: true, loggedIn: true, plan: 'pro', expiresInDays: null }
+    await fire({ kind: 'claude', data: null })
+    expect(
+      await screen.findByText('Until then, Claude (subscription) keeps teaching.')
+    ).toBeTruthy()
+    expect(screen.queryByText('No AI yet')).toBeNull()
+  })
+
+  it('asks nothing about Claude when the chosen one is in use', async () => {
+    render(<AiChooser />)
+    await screen.findByText(SUB, { selector: '.ai-now-name' })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(calls('claude:status')).toHaveLength(0)
+  })
+
+  it('says it in Russian', async () => {
+    claudeStatusNow = { installed: false, loggedIn: false, expiresInDays: null }
+    view = { ...view, chosen: 'chatgpt-sub' }
+    view = withProvider(view, 'chatgpt-sub', { missing: ['connect'] })
+    render(
+      <I18nextProvider i18n={makeI18n('ru')}>
+        <AiChooser exclude={['claude-sub']} />
+      </I18nextProvider>
+    )
+    expect(
+      await screen.findByText('А пока ни один ИИ не может учить, поэтому уроки начать нельзя.')
+    ).toBeTruthy()
+    expect(screen.getByText('Пока никакой')).toBeTruthy()
+  })
+
   it('every radio is in one group', async () => {
     view = { ...view, added: ['openai', 'local'] }
     render(<AiChooser />)

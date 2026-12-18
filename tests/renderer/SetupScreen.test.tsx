@@ -96,6 +96,20 @@ describe('SetupScreen', () => {
     expect(document.querySelector('.setup-conversation')).toBeTruthy()
   })
 
+  it('Look around first on the welcome page skips setup and opens the app', async () => {
+    invoke.mockImplementation(async (channel: string) =>
+      channel === 'setup:sign-in-check' ? { step: 'idle' } : undefined
+    )
+    const onDone = vi.fn()
+    render(<SetupScreen sessionId={null} onDone={onDone} />)
+    await settle()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Look around first' }))
+    })
+    expect(invoke).toHaveBeenCalledWith('setup:skip', undefined)
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
   it('a sign-in problem after the summary comes back to the same conversation and card', async () => {
     render(<SetupScreen sessionId="setup-1" onDone={() => {}} />)
     await settle()

@@ -66,6 +66,7 @@ export function SetupScreen({
         <Welcome
           back={phase.left?.sessionId ?? null}
           chooseAi={phase.left?.chooseAi}
+          onDone={onDone}
           onBegun={(session) =>
             setPhase({
               kind: 'conversation',

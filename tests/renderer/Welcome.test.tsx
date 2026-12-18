@@ -15,6 +15,7 @@ let checks: SignInState[]
 let invoke: ReturnType<typeof vi.fn>
 let push: (s: SignInState) => void
 let onBegun: ReturnType<typeof vi.fn<(s: unknown) => void>>
+let onDone: ReturnType<typeof vi.fn<() => void>>
 // What `ai:get` answers: undefined, as from a main that doesn't know it, unless a test sets it.
 let ai: AiView | undefined
 let updates: Array<(u: TurnUpdate) => void>
@@ -25,6 +26,7 @@ beforeEach(() => {
   ai = undefined
   updates = []
   onBegun = vi.fn<(s: unknown) => void>()
+  onDone = vi.fn<() => void>()
   invoke = vi.fn(async (channel: string, p: { language?: string; provider?: ProviderId }) => {
     switch (channel) {
       case 'setup:sign-in-check':
@@ -56,7 +58,7 @@ const GPT = 'ChatGPT, with your ChatGPT subscription'
 const show = (chooseAi?: boolean): void => {
   render(
     <I18nextProvider i18n={makeI18n('en')}>
-      <Welcome onBegun={onBegun} chooseAi={chooseAi} />
+      <Welcome onBegun={onBegun} onDone={onDone} chooseAi={chooseAi} />
     </I18nextProvider>
   )
 }
@@ -118,6 +120,26 @@ describe('Welcome', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy()
   })
 
+  it('a Free plan Check again is busy while it asks, then says nothing changed', async () => {
+    checks = [{ step: 'free-plan' }]
+    show()
+    await screen.findByText(/on the Free plan/)
+    // The check holds until it is let go, so the busy state can be seen.
+    let answer: (s: SignInState) => void = () => undefined
+    invoke.mockImplementationOnce(() => new Promise<SignInState>((resolve) => (answer = resolve)))
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+    const busy = screen.getByRole('button', { name: 'Checking…' }) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    await act(async () => answer({ step: 'free-plan' }))
+    expect(screen.getByRole('status').textContent).toBe(
+      'Still on the Free plan. Once you’ve moved to Claude Pro or Max, press Check again.'
+    )
+    expect(screen.getByRole('button', { name: 'Check again' })).toHaveProperty('disabled', false)
+    // A sign-in that moves on by itself clears it.
+    push({ step: 'free-plan' })
+    expect(screen.queryByText(/Still on the Free plan/)).toBeNull()
+  })
+
   it('a timed-out sign-in can be tried again', async () => {
     show()
     const signIn = await screen.findByRole('button', { name: 'Sign in with Claude' })
@@ -171,6 +193,73 @@ describe('Welcome', () => {
     expect(invoke).toHaveBeenCalledWith('settings:set-language', { language: 'ru' })
     expect(screen.getByRole('button', { name: 'Войти через Claude' })).toBeTruthy()
     expect(document.documentElement.lang).toBe('ru')
+  })
+})
+
+describe('Welcome: Look around first', () => {
+  const look = (): HTMLElement | null => screen.queryByRole('button', { name: 'Look around first' })
+
+  it('skips setup as Skip for now does, and opens the app', async () => {
+    show()
+    await screen.findByRole('button', { name: 'Sign in with Claude' })
+    await act(async () => {
+      fireEvent.click(look()!)
+    })
+    expect(invoke).toHaveBeenCalledWith('setup:skip', undefined)
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(onBegun).not.toHaveBeenCalled()
+  })
+
+  it('is there wherever no AI can teach yet, and nowhere else', async () => {
+    checks = [{ step: 'free-plan' }]
+    ai = viewWith('claude-sub')
+    show()
+    await screen.findByText(/on the Free plan/)
+    expect(look()).toBeTruthy()
+    push({ step: 'failed', reason: 'timed-out' })
+    expect(look()).toBeTruthy()
+    // Waiting for the browser or signed in: there is a way on already.
+    push({ step: 'waiting', since: 1 })
+    expect(look()).toBeNull()
+    push({ step: 'signed-in', email: null })
+    expect(look()).toBeNull()
+    push({ step: 'idle' })
+    expect(look()).toBeTruthy()
+    // On the AI chooser too, while Claude on his login still stands in.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Use another AI instead' }))
+    })
+    await screen.findByRole('radio', { name: `Use this one ${GPT}` })
+    expect(look()).toBeTruthy()
+  })
+
+  it('is not offered once another AI is in use', async () => {
+    ai = viewWith('openai')
+    show()
+    await screen.findByText('Learning Curve will use OpenAI.')
+    expect(look()).toBeNull()
+  })
+
+  it('says why it did not work, and stays', async () => {
+    show()
+    await screen.findByRole('button', { name: 'Sign in with Claude' })
+    invoke.mockImplementationOnce(async () => {
+      throw new Error("Error invoking remote method 'setup:skip': Error: The disk is full.")
+    })
+    await act(async () => {
+      fireEvent.click(look()!)
+    })
+    expect(screen.getByRole('alert').textContent).toMatch(/The disk is full/)
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('speaks Russian', async () => {
+    render(
+      <I18nextProvider i18n={makeI18n('ru')}>
+        <Welcome onBegun={onBegun} onDone={onDone} />
+      </I18nextProvider>
+    )
+    expect(await screen.findByRole('button', { name: 'Сначала осмотреться' })).toBeTruthy()
   })
 })
 

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ADD_ORDER, CATALOGUE, type AiView, type ProviderId } from '../../../core/ai/providers'
+import type { ClaudeStatus } from '../../../core/types'
+import type { SignInState } from '../../../core/setup/sign-in-plan'
+import { SIGN_IN_EVENT } from '../../../shared/ipc'
 import type { TFunction } from '../../../shared/i18n'
 import { Popover } from '../components/menu/Popover'
 import { SearchList, type ListItem, type SearchListHandle } from '../components/menu/SearchList'
 import { clean } from '../subjects/errors'
+import { activeCanTeach } from './AiContext'
 import { providerName, providerShort } from './names'
 import { ProviderCard } from './ProviderCard'
 import { SubscriptionCard } from './SubscriptionCard'
@@ -35,7 +39,8 @@ function costLine(id: ProviderId, t: TFunction): string {
  * Settings › AI model: which AI teaches him. Top to bottom: the one in use and what it costs, the
  * two subscriptions, the providers he added (one card open at a time), and Add a provider. Every
  * card has "Use this one", one radio group across the page. A choice that isn't ready yet (no key,
- * no Standard model) waits, and the one in use keeps teaching until it is.
+ * no Standard model) waits, and the one in use keeps teaching until it is; if that one can't teach
+ * either (Claude not installed or signed in), the page says plainly that nothing can yet.
  */
 export function AiChooser(props: {
   exclude?: readonly ProviderId[]
@@ -46,6 +51,8 @@ export function AiChooser(props: {
   const { exclude, claudeStatus, onView } = props
   const [view, setView] = useState<AiView | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Claude Code's status, asked only while a Claude in use stands in for a choice not ready yet.
+  const [claude, setClaude] = useState<ClaudeStatus | null>(null)
   // The open card: undefined until the first view sets it (the chosen one, when he added it).
   const [open, setOpen] = useState<ProviderId | null | undefined>(undefined)
   const [adding, setAdding] = useState(false)
@@ -82,6 +89,29 @@ export function AiChooser(props: {
       if (u.kind === 'ai') load()
     })
   }, [show])
+
+  const standIn = !!view && view.chosen !== view.active && CATALOGUE[view.active].kind === 'sdk'
+  useEffect(() => {
+    if (!standIn) return
+    let live = true
+    const load = (): void =>
+      void Promise.resolve(window.lc.invoke('claude:status', undefined)).then(
+        (r) => live && setClaude(r?.status ?? null),
+        () => live && setClaude(null)
+      )
+    load()
+    const offTurn = window.lc.on('turn:update', (u) => {
+      if (u.kind === 'claude') load()
+    })
+    const offSignIn = window.lc.on(SIGN_IN_EVENT, (s: SignInState) => {
+      if (s.step !== 'waiting') load()
+    })
+    return () => {
+      live = false
+      offTurn()
+      offSignIn()
+    }
+  }, [standIn])
 
   useEffect(() => {
     if (!focusOn) return
@@ -131,6 +161,8 @@ export function AiChooser(props: {
   const subs = SUBSCRIPTIONS.filter((p) => !exclude?.includes(p))
   const own = view.added.filter((p) => !exclude?.includes(p))
   const missing = view.providers[view.chosen].missing[0]
+  // He chose an AI that isn't ready, and the one standing in can't teach either.
+  const nothing = view.chosen !== view.active && !activeCanTeach(view, standIn ? claude : null)
 
   return (
     <div className="ai-chooser">
@@ -140,14 +172,20 @@ export function AiChooser(props: {
         <h2 id={inUseTitle} className="ai-now-label">
           {t('settings.ai.in_use')}
         </h2>
-        <p className="ai-now-name">{providerName(view.active, t)}</p>
-        <p className="ai-now-cost">{costLine(view.active, t)}</p>
+        <p className="ai-now-name">
+          {nothing ? t('settings.ai.none_in_use') : providerName(view.active, t)}
+        </p>
+        {!nothing && <p className="ai-now-cost">{costLine(view.active, t)}</p>}
         {/* Always in the page, so a screen reader announces the line when it appears. */}
         <div className="ai-status" role="status">
           {view.chosen !== view.active && (
             <p className="ai-waiting">
               {missing && <span>{t(`settings.ai.missing.${missing}`)} </span>}
-              <span>{t('settings.ai.until', { active: providerShort(view.active, t) })}</span>
+              <span>
+                {nothing
+                  ? t('settings.ai.until_none')
+                  : t('settings.ai.until', { active: providerShort(view.active, t) })}
+              </span>
             </p>
           )}
         </div>

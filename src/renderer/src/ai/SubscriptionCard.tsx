@@ -9,6 +9,7 @@ import { SIGN_IN_EVENT } from '../../../shared/ipc'
 import type { TFunction } from '../../../shared/i18n'
 import { clean } from '../subjects/errors'
 import { TierPickers } from './ModelPicker'
+import { useCheck } from './useCheck'
 import { providerName } from './names'
 
 /** "pro" or "claude_max" as the plan's name: "Pro", "Max". */
@@ -127,34 +128,19 @@ export function UseThis(props: {
   )
 }
 
-/**
- * "Check again" with something to show for it: busy while it asks, then `checked` until the state
- * changes some other way, so a check that finds nothing new still says so.
- */
-function useCheck(ask: () => Promise<boolean>): {
+/** The "Check again" button, which reads "Checking…" while it asks; quiet unless told otherwise. */
+export function CheckAgain(props: {
   checking: boolean
-  checked: boolean
-  check: () => void
-  clear: () => void
-} {
-  const [checking, setChecking] = useState(false)
-  const [checked, setChecked] = useState(false)
-  const check = (): void => {
-    setChecking(true)
-    setChecked(false)
-    void ask()
-      .then((answered) => setChecked(answered))
-      .finally(() => setChecking(false))
-  }
-  const clear = useCallback(() => setChecked(false), [])
-  return { checking, checked, check, clear }
-}
-
-/** The "Check again" button, which reads "Checking…" while it asks. */
-function CheckAgain(props: { checking: boolean; onCheck: () => void }): JSX.Element {
+  onCheck: () => void
+  className?: string
+}): JSX.Element {
   const { t } = useTranslation()
   return (
-    <button className="btn btn-quiet" onClick={props.onCheck} disabled={props.checking}>
+    <button
+      className={props.className ?? 'btn btn-quiet'}
+      onClick={props.onCheck}
+      disabled={props.checking}
+    >
       {props.checking ? t('settings.ai.checking') : t('settings.ai.check_again')}
     </button>
   )

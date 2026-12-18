@@ -5,6 +5,8 @@ import type { SignInState } from '../../../core/setup/sign-in-plan'
 import { providerShort } from '../ai/names'
 import { type AiView, type ProviderId } from '../../../core/ai/providers'
 import { AiChooser } from '../ai/AiChooser'
+import { CheckAgain } from '../ai/SubscriptionCard'
+import { useCheck } from '../ai/useCheck'
 import { onClaudeLogin } from '../ai/AiContext'
 import { LANGUAGES, isLanguage, type Language } from '../../../shared/i18n'
 import { AppMark } from '../components/AppMark'
@@ -25,14 +27,18 @@ const viewOf = (s: SignInState | null): View =>
  * Screen 1 of first-run setup (design 2026-12-04, §2): the "l." mark, the name, the language and
  * one action, which follows the sign-in. The mark's idea dot breathes while the browser is out.
  * Where the sign-in stands still, he can choose another AI instead; once one is in use, the card
- * says so and goes straight on.
+ * says so and goes straight on. Wherever no AI can teach yet, "Look around first" skips setup as
+ * the conversation's "Skip for now" does, so it can be run again later.
  */
 export function Welcome({
   onBegun,
+  onDone,
   back = null,
   chooseAi = false
 }: {
   onBegun: (s: Session) => void
+  /** Setup was skipped: the app opens on its start screen. */
+  onDone: () => void
   /** The setup conversation he came back from, to carry on with it. */
   back?: string | null
   /** Open on the AI chooser (the AI he chose refused its key). */
@@ -40,8 +46,24 @@ export function Welcome({
 }): JSX.Element {
   const { t, i18n } = useTranslation()
   const [state, setState] = useState<SignInState | null>(null)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The Free plan's Check again: busy while it asks, then says if nothing changed.
+  const askSignIn = useCallback(
+    (): Promise<boolean> =>
+      Promise.resolve(window.lc.invoke('setup:sign-in-check', undefined)).then(
+        (s) => {
+          if (s) setState(s)
+          return !!s
+        },
+        (e: unknown) => {
+          setError(clean(e))
+          return false
+        }
+      ),
+    []
+  )
+  const { checking, checked, check, clear: clearChecked } = useCheck(askSignIn)
+  const [busy, setBusy] = useState(false)
   const [code, setCode] = useState('')
   const [codeSent, setCodeSent] = useState(false)
   // Which AI teaches: null (not known, or no answer) counts as Claude on his login.
@@ -59,13 +81,14 @@ export function Welcome({
     )
     const off = window.lc.on('setup:sign-in', (s) => {
       setState(s)
+      clearChecked()
       if (s.step !== 'waiting') setCodeSent(false)
     })
     return () => {
       live = false
       off()
     }
-  }, [])
+  }, [clearChecked])
 
   useEffect(() => {
     let live = true
@@ -100,6 +123,8 @@ export function Welcome({
   const view = viewOf(state)
   const other = !onClaudeLogin(ai)
   const step = choosing ? 'choosing' : other ? 'using' : view
+  // The steps where nothing can teach yet and the sign-in stands still.
+  const stuck = !other && (choosing || view === 'idle' || view === 'free-plan' || view === 'failed')
 
   const run = async (work: () => Promise<void>): Promise<void> => {
     setError(null)
@@ -116,8 +141,12 @@ export function Welcome({
     setCodeSent(false)
     void run(() => window.lc.invoke('setup:sign-in-start', undefined))
   }
-  const checkAgain = (): void =>
-    void run(async () => setState(await window.lc.invoke('setup:sign-in-check', undefined)))
+  const checkAgain = (): void => {
+    setError(null)
+    check()
+  }
+  // No AI can teach yet: he can still go in and look around, and run setup later.
+  const skip = (): void => void run(() => window.lc.invoke('setup:skip', undefined).then(onDone))
   const begin = (): void =>
     void run(async () =>
       // He asked to go on: a turn that failed runs again, in the conversation he came from.
@@ -263,13 +292,20 @@ export function Welcome({
           <>
             <p className="setup-lead setup-stop">{t('setup.welcome.free_plan')}</p>
             <div className="setup-actions">
-              <button className="btn btn-ink setup-action" onClick={checkAgain} disabled={busy}>
-                {t('setup.welcome.check_again')}
-              </button>
+              <CheckAgain
+                className="btn btn-ink setup-action"
+                checking={checking}
+                onCheck={checkAgain}
+              />
               <button className="setup-link" onClick={() => open('plans')}>
                 {t('setup.welcome.plans')}
               </button>
             </div>
+            {checked && (
+              <p className="setup-note" role="status">
+                {t('setup.welcome.still_free_plan')}
+              </p>
+            )}
             {otherAi}
           </>
         )
@@ -292,6 +328,11 @@ export function Welcome({
 
   return (
     <div className="setup-welcome" data-step={step}>
+      {stuck && (
+        <button className="setup-link setup-skip" onClick={skip} disabled={busy}>
+          {t('setup.welcome.look_around')}
+        </button>
+      )}
       <header className="setup-id">
         <AppMark size={72} />
         <h1 className="setup-name">{t('setup.welcome.name')}</h1>
