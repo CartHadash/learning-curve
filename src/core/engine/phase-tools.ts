@@ -35,7 +35,13 @@ export interface PhaseToolOptions {
 export function lessonTools(phase: Phase, o: PhaseToolOptions): ToolName[] {
   const own: ToolName[] =
     phase === 'probing'
-      ? ['ask_question', 'ask_check', 'probe_done', ...(o.holdPlan ? [] : ['set_plan' as const])]
+      ? [
+          'ask_question',
+          'ask_check',
+          'probe_done',
+          ...(o.holdPlan ? [] : ['set_plan' as const]),
+          'regrade'
+        ]
       : phase === 'planning'
         ? ['ask_question', 'set_plan', ...(o.styleWanted ? ['suggest_style' as const] : [])]
         : phase === 'teaching'
@@ -46,7 +52,8 @@ export function lessonTools(phase: Phase, o: PhaseToolOptions): ToolName[] {
               'set_current_node',
               'lesson_done',
               'make_demo',
-              'show_visual'
+              'show_visual',
+              'regrade'
             ]
           : []
   const lookups = phase === 'done' ? [] : LOOKUPS

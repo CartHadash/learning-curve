@@ -46,6 +46,12 @@ export interface TurnRequest {
   onWords?(words: string): void
   /** Called for each tool call; the result text (and picture, if any) is returned to the model. */
   onToolCall(name: string, args: unknown): Promise<ToolResult>
+  /**
+   * Called whenever anything at all arrives from the model (a streamed piece of text or thinking,
+   * a tool call being written, a retry notice, a raw event), so the turn runner can tell a long
+   * think from a run that has gone silent for good (stall-watch.ts).
+   */
+  onActivity?(): void
   signal?: AbortSignal
   /** The tools this turn offers (default: the lesson's). */
   tools?: ToolName[]

@@ -790,6 +790,7 @@ function MainApp({
                     }
                     onCheckPhotosTaken={() => setCheckPhotos(null)}
                     onOpenGraph={(sourceId) => setGraph({ sourceId })}
+                    onOpenAiSettings={() => setPanel({ kind: 'settings', section: 'ai' })}
                   />
                 ) : (
                   <NewSessionForm

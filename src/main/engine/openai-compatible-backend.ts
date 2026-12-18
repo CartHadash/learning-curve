@@ -259,6 +259,7 @@ export class OpenAiCompatibleBackend {
   private async round(turn: Turn): Promise<Round> {
     if (turn.signal.aborted) throw stopped()
     const res = await this.open(turn, this.wantsEffort(turn))
+    turn.req.onActivity?.()
     const out: Round = { text: '', calls: [] }
     const joiner = new ToolCallJoiner()
     const words = new WordsWatcher(turn.req.onWords)
@@ -281,6 +282,8 @@ export class OpenAiCompatibleBackend {
           throw this.fault(turn, { kind: 'network' }, this.errorText(turn, e))
         }
         if (turn.signal.aborted) throw stopped()
+        // Any bytes at all (reasoning, keep-alives, tool-call pieces) show the service is alive.
+        turn.req.onActivity?.()
         const events = read.done
           ? [...sse.push(decoder.decode()), ...sse.end()]
           : sse.push(decoder.decode(read.value, { stream: true }))

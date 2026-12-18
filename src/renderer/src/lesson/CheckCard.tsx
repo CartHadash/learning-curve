@@ -483,6 +483,11 @@ function AnsweredCheck({ check, still }: { check: Check; still: boolean }): JSX.
   /** right: the correct answer. wrong: his pick when it wasn't (never on a prediction). */
   function markFor(i: number): 'right' | 'wrong' | 'picked' | undefined {
     const picked = a.choiceIndex === i
+    // Re-marked by the tutor: the key it gave was wrong, so only his own pick is marked.
+    if (check.regrade && !predict) {
+      if (!picked) return undefined
+      return check.verdict === 'correct' ? 'right' : 'wrong'
+    }
     if (check.correctIndex === i) return 'right'
     if (picked) return predict || check.correctIndex === undefined ? 'picked' : 'wrong'
     return undefined
@@ -588,11 +593,20 @@ function AnsweredCheck({ check, still }: { check: Check; still: boolean }): JSX.
           <span className="field-label">{t('lesson.check.your_thinking')}</span> {a.thinking}
         </p>
       )}
-      {check.explanation && check.verdict && check.verdict !== 'judge' && (
-        <div className="explanation">
-          <MarkdownMath markdown={check.explanation} />
-        </div>
+      {check.regrade && (
+        <p className="check-regrade" role="note">
+          {t('lesson.check.regraded', { reason: check.regrade.reason })}
+        </p>
       )}
+      {/* A re-marked choice's explanation was written for the wrong key, so it no longer shows. */}
+      {check.explanation &&
+        check.verdict &&
+        check.verdict !== 'judge' &&
+        !(check.regrade && check.kind === 'choice') && (
+          <div className="explanation">
+            <MarkdownMath markdown={check.explanation} />
+          </div>
+        )}
     </div>
   )
 }

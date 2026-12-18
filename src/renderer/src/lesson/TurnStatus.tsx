@@ -3,14 +3,20 @@ import { useTranslation } from 'react-i18next'
 import type { TurnState } from '../../../core/types'
 import { SignInBanner } from '../components/SignInBanner'
 
-/** While Claude is answering: a quiet indicator. After an error: the plain-English fix and Retry. */
+/**
+ * While Claude is answering: a quiet indicator. After an error: the plain-English fix and Retry,
+ * and after a used-up limit also a way to Settings › AI model, since another AI can carry on now.
+ */
 export function TurnStatus({
   turn,
   onRetry,
+  onSwitchAi,
   firstTurn = false
 }: {
   turn: TurnState
   onRetry: () => void
+  /** Opens Settings › AI model (absent where Settings can't be reached). */
+  onSwitchAi?: () => void
   /** No answer has been given yet, so Claude is starting the lesson rather than reading one. */
   firstTurn?: boolean
 }): JSX.Element | null {
@@ -26,9 +32,20 @@ export function TurnStatus({
     return (
       <div className="turn-error">
         <SignInBanner message={turn.error ?? t('lesson.turn.went_wrong')} />
-        <button className="btn btn-primary" onClick={onRetry}>
-          {t('lesson.turn.retry')}
-        </button>
+        {turn.errorCode === 'quota' && onSwitchAi ? (
+          <div className="turn-error-actions">
+            <button className="btn btn-primary" onClick={onRetry}>
+              {t('lesson.turn.retry')}
+            </button>
+            <button className="btn btn-quiet" onClick={onSwitchAi}>
+              {t('lesson.turn.switch_ai')}
+            </button>
+          </div>
+        ) : (
+          <button className="btn btn-primary" onClick={onRetry}>
+            {t('lesson.turn.retry')}
+          </button>
+        )}
       </div>
     )
   return null

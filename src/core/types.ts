@@ -163,8 +163,19 @@ export interface Check {
   code?: CodeSpec
   answer?: Answer
   verdict?: Verdict | null
+  /**
+   * The tutor overruled the app's automatic mark in its next turn (its own key was wrong, or his
+   * answer was right in a form the check missed): the mark before, and the one sentence he reads.
+   */
+  regrade?: CheckRegrade
   createdAt: string
   answeredAt?: string
+}
+
+export interface CheckRegrade {
+  from: Verdict
+  reason: string
+  at: string
 }
 
 export type TurnStatus = 'idle' | 'running' | 'error'

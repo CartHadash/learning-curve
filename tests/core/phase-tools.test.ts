@@ -24,6 +24,7 @@ describe('lessonTools', () => {
         'set_plan',
         'name_lesson',
         'note_slip',
+        'regrade',
         ...LOOKUPS
       ])
     )
@@ -35,6 +36,8 @@ describe('lessonTools', () => {
       sorted(['ask_question', 'set_plan', 'name_lesson', 'note_slip', ...LOOKUPS])
     )
     expect(lessonTools('planning', { ...off, styleWanted: true })).toContain('suggest_style')
+    // His answers are read in probing and teaching turns; planning has none to re-mark.
+    expect(lessonTools('planning', off)).not.toContain('regrade')
   })
 
   it('teaching has the checks, steps, visuals, re-plans and the end, but not the probe', () => {
@@ -49,6 +52,7 @@ describe('lessonTools', () => {
       'show_visual',
       'name_lesson',
       'note_slip',
+      'regrade',
       ...LOOKUPS
     ])
       expect(t).toContain(name)

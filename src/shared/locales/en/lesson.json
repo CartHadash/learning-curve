@@ -61,6 +61,7 @@
     "answer_photos": "Photos of your working",
     "your_answer": "Your answer",
     "right_answer": "(the right answer)",
+    "regraded": "Your tutor re-marked this answer: {{reason}}",
     "your_code": "Your code",
     "your_thinking": "Your thinking"
   },
@@ -288,7 +289,8 @@
     "getting_started": "Getting started…",
     "thinking_reply": "Thinking about your reply…",
     "went_wrong": "Something went wrong.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "switch_ai": "Choose another AI"
   },
   "plot": {
     "couldnt_draw": "This graph couldn’t be drawn.",

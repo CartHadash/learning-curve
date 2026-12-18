@@ -7,6 +7,7 @@ import { undo43 } from './undo-43'
 import { undo45 } from './undo-45'
 import { undo46 } from './undo-46'
 import { undo47 } from './undo-47'
+import { undo48 } from './undo-48'
 import { LibraryRepo } from '../../src/main/db/library-repo'
 
 let repo: SessionsRepo
@@ -746,5 +747,24 @@ describe('version 46: where a lesson conversation started', () => {
     expect(repo.getSession(s.id)!.codeLanguage).toBeNull()
     repo.updateSession(s.id, { codeLanguage: 'rust' })
     expect(repo.getSession(s.id)!.codeLanguage).toBe('rust')
+  })
+
+  it('a version-47 check has no re-mark, and keeps one the tutor makes', () => {
+    const db = openDatabase(':memory:')
+    migrate(db)
+    undo48(db)
+    db.prepare('UPDATE meta SET schema_version = 47').run()
+    const before = new SessionsRepo(db)
+    const s = before.createSession('Made-up goal', 'sonnet')
+    const c = before.addCheck({ sessionId: s.id, messageSeq: 1, kind: 'choice', prompt: 'p' })
+    before.answerCheck(c.id, { choiceIndex: 0 }, 'incorrect')
+    migrate(db)
+    const repo = new SessionsRepo(db)
+    expect(repo.getCheck(c.id)!.regrade).toBeUndefined()
+    repo.regradeCheck(c.id, 'correct', 'Right after all.')
+    expect(repo.getCheck(c.id)).toMatchObject({
+      verdict: 'correct',
+      regrade: { from: 'incorrect', reason: 'Right after all.' }
+    })
   })
 })

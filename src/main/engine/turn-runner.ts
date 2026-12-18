@@ -14,7 +14,14 @@ import { lookBackLine } from '../../core/lesson/look-back'
 import { builtInPersona } from './personas'
 import { notesUpTo, shouldCompact } from '../../core/engine/compaction'
 import type { Checkpoint, SessionsRepo, TurnInput } from '../db/sessions-repo'
-import { BackendError, failureText, type ModelBackend, type TurnImage } from './model-backend'
+import {
+  BackendError,
+  failureText,
+  type ModelBackend,
+  type ToolResult,
+  type TurnImage
+} from './model-backend'
+import { STALL_LIMIT_MS, StallWatch } from './stall-watch'
 import { buildSystemPrompt } from './build-system-prompt'
 import { visualSkill } from './visual-skills'
 import { validateToolCall, type ValidatedCall } from '../../core/engine/validate-tools'
@@ -142,10 +149,43 @@ export interface TurnRunnerDeps {
   library?: LibraryLookup
   /** Saves a slip the tutor reports with note_slip (the mistake log); absent: not kept. */
   noteSlip?: (slip: Omit<NewSlip, 'provider'>) => void
+  /**
+   * How long the AI in use may stay silent before its turn counts as stuck and is stopped
+   * (stall-watch.ts), read at the start of each turn. Absent: STALL_LIMIT_MS.
+   */
+  stallLimitMs?: () => number
 }
 
 /** Ideas from the graph shown at the start of a lesson. */
 const GRAPH_START_IDEAS = 12
+
+/** How many of his latest answers the tutor may still re-mark (regrade). */
+const REGRADE_RECENT = 3
+
+/**
+ * His latest answers that the app marked on its own (choice, and maths with one expected answer),
+ * which the tutor may overrule once each. An "I don't know" or a set-aside answer has nothing to
+ * overrule.
+ */
+export function regradable(
+  checks: Check[]
+): Array<{ id: string; verdict: 'correct' | 'incorrect'; regraded: boolean }> {
+  return checks
+    .filter((c) => c.answer && !c.answer.skipped && c.kind !== 'question')
+    .slice(-REGRADE_RECENT)
+    .filter(
+      (c) =>
+        (c.kind === 'choice' || c.kind === 'math') &&
+        !c.answer!.dontKnow &&
+        !c.answer!.justTell &&
+        (c.verdict === 'correct' || c.verdict === 'incorrect')
+    )
+    .map((c) => ({
+      id: c.id,
+      verdict: c.verdict as 'correct' | 'incorrect',
+      regraded: !!c.regrade
+    }))
+}
 
 /**
  * A posed check's or question's result. Its words are on screen above it and the turn ends with
@@ -670,6 +710,12 @@ export class TurnRunner {
     this.running.add(sessionId)
     const abort = new AbortController()
     this.aborts.set(sessionId, abort)
+    // A run that goes silent for too long is stopped like Stop, then failed like a backend error.
+    const watch = new StallWatch({
+      limitMs: this.deps.stallLimitMs?.() ?? STALL_LIMIT_MS,
+      onStall: () => abort.abort(),
+      now: this.deps.now
+    })
     // The header the conversation was given last time, before this turn's input replaces it.
     const known = repo.getLastInput(sessionId)?.header
     repo.setLastInput(sessionId, input)
@@ -700,16 +746,26 @@ export class TurnRunner {
           resumeId ? resumedText(input, known) : !hasHistory ? input.text : replay(),
           input,
           resumeId,
-          abort.signal
+          abort.signal,
+          watch
         )
       } catch (e) {
         // Claude's copy of the conversation is gone: continue from our saved transcript instead.
         if (!(e instanceof BackendError && e.code === 'resume-failed' && resumeId)) throw e
         if (abort.signal.aborted) throw e
-        await this.attempt(sessionId, replay(), input, null, abort.signal)
+        await this.attempt(sessionId, replay(), input, null, abort.signal, watch)
       }
     } catch (e) {
-      if (abort.signal.aborted) {
+      if (watch.stalled) {
+        // Undone like any failed turn, and Retry runs it again (queued messages wait for that).
+        repo.setTurnState({
+          sessionId,
+          status: 'error',
+          error: tMain('main.engine.turn.stalled'),
+          errorCode: 'other',
+          pendingCheckId: null
+        })
+      } else if (abort.signal.aborted) {
         // Queued messages are what he wants instead, so they go out at once (below).
         const queued = this.queue.list(sessionId).length > 0
         repo.setTurnState(
@@ -733,6 +789,7 @@ export class TurnRunner {
         })
       }
     } finally {
+      watch.stop()
       this.running.delete(sessionId)
       this.aborts.delete(sessionId)
       this.emit(sessionId, 'state', repo.getTurnState(sessionId))
@@ -768,7 +825,8 @@ export class TurnRunner {
     text: string,
     input: TurnInput,
     resumeId: string | null,
-    signal: AbortSignal
+    signal: AbortSignal,
+    watch: StallWatch
   ): Promise<void> {
     const { repo, backend } = this.deps
     const snapshot = this.session(sessionId)
@@ -809,6 +867,9 @@ export class TurnRunner {
     let lessonEnded = false
     /** A better voice suggested in this turn (suggest_style). */
     let styleTip = null as StyleTip | null
+    /** Automatic marks the tutor overruled in this turn, saved once the turn is (regrade). */
+    const regrades: Array<{ checkId: string; verdict: 'correct' | 'incorrect'; reason: string }> =
+      []
     // The first move of a turn in which he picked the step himself (see `jump`).
     let jumped = false
     const budget: LookupBudget = { calls: 0 }
@@ -992,6 +1053,10 @@ export class TurnRunner {
           // Saved once the turn is, so an undone turn leaves no suggestion behind.
           styleTip = { voice: call.args.voice, reason: call.args.reason.trim() }
           return 'Shown to him with Switch and Stay. Do not mention it in your text; carry on.'
+        case 'regrade':
+          // Saved once the turn is, so an undone turn leaves the automatic mark as it was.
+          regrades.push(call.args)
+          return `Re-marked ${call.args.verdict}; he sees your reason on the check. Tell him in your reply that you changed the mark and why, and do not change it again.`
         case 'name_lesson':
           // The lesson list picks the name up when the turn ends.
           repo.updateSession(sessionId, { shortTitle: call.args.title.trim() }, { touch: false })
@@ -1076,11 +1141,68 @@ export class TurnRunner {
       }
     }
 
+    /** Checks one tool call and carries it out; a refused one goes back to the model to fix. */
+    const handleCall = async (name: string, args: unknown): Promise<ToolResult> => {
+      const s = this.session(sessionId)
+      const v = validateToolCall(name, args, {
+        phase: s.phase,
+        holdPlan: pause && snapshot.phase === 'probing',
+        ...(input.planNow && snapshot.ownStart ? { styleFrom: this.voiceOf(snapshot) } : {}),
+        pendingCheckId: posedCheckId,
+        hasProbe: s.probe !== null,
+        planIds: (s.plan ?? []).map((n) => n.id),
+        openSteps: (s.plan ?? [])
+          .filter((n) => n.status !== 'done' && n.id !== s.currentNodeId)
+          .map((n) => n.id),
+        demosThisTurn: demoIds.length,
+        visuals: planned().map((d) => ({ nodeId: d.nodeId!, shown: d.shownSeq !== null })),
+        topicIds: this.topicIds(),
+        regradable: regradable(repo.listChecks(sessionId)).map((c) => ({
+          ...c,
+          regraded: c.regraded || regrades.some((r) => r.checkId === c.id)
+        })),
+        practice: practice?.context(sessionId, { hintAsked: input.hintAsked, hintsThisTurn }),
+        setup: setup?.context()
+      })
+      if (!v.ok) {
+        // Words streamed in for a refused check leave the screen with it.
+        if (teacher && WORDS_TOOLS.has(name) && !posedCheckId) showTeacher(teacherText)
+        return { text: v.error, isError: true }
+      }
+      replied = true
+      // After a learner-facing tool the turn is over: the backend stops without another call.
+      const over = endsTurn(v.value.name) ? { endTurn: true } : {}
+      if (setup && v.value.name !== 'ask_question') {
+        const r = setup.handle(v.value, s)
+        if (r.finish) finishSetup = r.finish
+        if (r.refresh) refreshSetup = true
+        return { text: r.text, ...over }
+      }
+      if (
+        practice &&
+        !LIBRARY_TOOLS.has(v.value.name) &&
+        v.value.name !== 'search_graph' &&
+        v.value.name !== 'find_sections'
+      ) {
+        if (v.value.name === 'give_hint') hintsThisTurn++
+        const r = practice.handle(sessionId, ensureTeacher().seq, v.value)
+        if (r.posed) posedProblem = true
+        return { text: r.text, ...over }
+      }
+      if (v.value.name === 'search_graph')
+        return answerGraph(v.value.args.query, v.value.args.limit)
+      if (v.value.name === 'find_questions') return answerQuestions(v.value.args)
+      if (v.value.name === 'find_sections') return answerSections(v.value.args)
+      if (LIBRARY_TOOLS.has(v.value.name)) return answerLibrary(v.value)
+      return { text: apply(v.value), ...over }
+    }
+
     try {
       const images = (input.photoPaths ?? []).map((p) => {
         if (!this.deps.loadImage) throw new Error(tMain('main.engine.turn.photos_unsupported'))
         return this.deps.loadImage(p)
       })
+      watch.start()
       const result = await backend.runTurn({
         systemPrompt: setup
           ? setup.systemPrompt
@@ -1112,7 +1234,9 @@ export class TurnRunner {
         model: snapshot.model,
         effort: snapshot.effort,
         signal,
+        onActivity: () => watch.touch(),
         onText: (delta) => {
+          watch.touch()
           // Once a check is on screen the turn is over for him: anything Claude adds after it
           // ("the check is waiting…") is narration about the app, so it never reaches the screen.
           if (posedCheckId || posedProblem) return
@@ -1123,61 +1247,22 @@ export class TurnRunner {
           this.emit(sessionId, 'text-delta', { messageId: t.id, markdown: teacherText })
         },
         onWords: (words) => {
+          watch.touch()
           // The words of a check still being written, shown as they come, like text.
           if (posedCheckId || posedProblem) return
           showTeacher(withWords(words))
         },
         onToolCall: async (name, args) => {
-          const s = this.session(sessionId)
-          const v = validateToolCall(name, args, {
-            phase: s.phase,
-            holdPlan: pause && snapshot.phase === 'probing',
-            ...(input.planNow && snapshot.ownStart ? { styleFrom: this.voiceOf(snapshot) } : {}),
-            pendingCheckId: posedCheckId,
-            hasProbe: s.probe !== null,
-            planIds: (s.plan ?? []).map((n) => n.id),
-            openSteps: (s.plan ?? [])
-              .filter((n) => n.status !== 'done' && n.id !== s.currentNodeId)
-              .map((n) => n.id),
-            demosThisTurn: demoIds.length,
-            visuals: planned().map((d) => ({ nodeId: d.nodeId!, shown: d.shownSeq !== null })),
-            topicIds: this.topicIds(),
-            practice: practice?.context(sessionId, { hintAsked: input.hintAsked, hintsThisTurn }),
-            setup: setup?.context()
-          })
-          if (!v.ok) {
-            // Words streamed in for a refused check leave the screen with it.
-            if (teacher && WORDS_TOOLS.has(name) && !posedCheckId) showTeacher(teacherText)
-            return { text: v.error, isError: true }
+          // The app's own time answering (a library lookup, say) never counts as the AI's silence.
+          watch.begin()
+          try {
+            return await handleCall(name, args)
+          } finally {
+            watch.end()
           }
-          replied = true
-          // After a learner-facing tool the turn is over: the backend stops without another call.
-          const over = endsTurn(v.value.name) ? { endTurn: true } : {}
-          if (setup && v.value.name !== 'ask_question') {
-            const r = setup.handle(v.value, s)
-            if (r.finish) finishSetup = r.finish
-            if (r.refresh) refreshSetup = true
-            return { text: r.text, ...over }
-          }
-          if (
-            practice &&
-            !LIBRARY_TOOLS.has(v.value.name) &&
-            v.value.name !== 'search_graph' &&
-            v.value.name !== 'find_sections'
-          ) {
-            if (v.value.name === 'give_hint') hintsThisTurn++
-            const r = practice.handle(sessionId, ensureTeacher().seq, v.value)
-            if (r.posed) posedProblem = true
-            return { text: r.text, ...over }
-          }
-          if (v.value.name === 'search_graph')
-            return answerGraph(v.value.args.query, v.value.args.limit)
-          if (v.value.name === 'find_questions') return answerQuestions(v.value.args)
-          if (v.value.name === 'find_sections') return answerSections(v.value.args)
-          if (LIBRARY_TOOLS.has(v.value.name)) return answerLibrary(v.value)
-          return { text: apply(v.value), ...over }
         }
       })
+      watch.stop()
 
       // A run that ended without a word or an accepted call (a reply the backend couldn't read,
       // or only calls to tools that don't exist) is a failure, so it is undone and can be retried.
@@ -1202,6 +1287,10 @@ export class TurnRunner {
         contextWindow: result.contextWindow ?? null
       })
       repo.setCheckpoint(sessionId, null)
+      for (const r of regrades) {
+        repo.regradeCheck(r.checkId, r.verdict, r.reason)
+        this.emit(sessionId, 'check', repo.getCheck(r.checkId))
+      }
       if (styleTip) {
         repo.updateSession(sessionId, { styleTip }, { touch: false })
         this.emit(sessionId, 'plan', this.session(sessionId))

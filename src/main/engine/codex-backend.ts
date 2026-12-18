@@ -212,6 +212,8 @@ export class CodexBackend {
       const { events } = await thread.runStreamed(input, { signal: ctl.signal })
       for await (const ev of events) {
         if (userStopped) throw stopped()
+        // Any event (reasoning, a tool call starting or ending, an update) is a sign of life.
+        req.onActivity?.()
         const broke = forbidden(ev, ours)
         if (broke !== null)
           throw abortWith(

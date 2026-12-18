@@ -15,6 +15,7 @@ import type {
   PageRef,
   Check,
   CheckKind,
+  CheckRegrade,
   Message,
   MessageRole,
   Phase,
@@ -37,7 +38,10 @@ import type { ModelId } from '../../core/lesson/lesson-options'
 type Row = Record<string, unknown>
 
 /** Fields the caller supplies when posing a check; the repo fills in id and createdAt. */
-export type NewCheck = Omit<Check, 'id' | 'createdAt' | 'answer' | 'verdict' | 'answeredAt'>
+export type NewCheck = Omit<
+  Check,
+  'id' | 'createdAt' | 'answer' | 'verdict' | 'answeredAt' | 'regrade'
+>
 
 export type SessionPatch = Partial<
   Pick<
@@ -438,6 +442,19 @@ export class SessionsRepo {
     this.db
       .prepare('UPDATE checks SET answer = ?, verdict = ?, answered_at = ? WHERE id = ?')
       .run(JSON.stringify(answer), verdict, now(), checkId)
+  }
+
+  /**
+   * The tutor overrules the automatic mark of an answered check: the verdict changes, and the mark
+   * before it and his one-sentence reason are kept for the check card.
+   */
+  regradeCheck(checkId: string, verdict: 'correct' | 'incorrect', reason: string): void {
+    const before = this.getCheck(checkId)
+    if (!before?.verdict) return
+    const regrade: CheckRegrade = { from: before.verdict, reason, at: now() }
+    this.db
+      .prepare('UPDATE checks SET verdict = ?, regrade = ? WHERE id = ?')
+      .run(verdict, JSON.stringify(regrade), checkId)
   }
 
   getTurnState(sessionId: string): TurnState {
@@ -937,6 +954,8 @@ function toCheck(r: Row): Check {
   if (r.verdict !== null && r.verdict !== undefined) c.verdict = r.verdict as Verdict
   const answeredAt = str(r.answered_at)
   if (answeredAt) c.answeredAt = answeredAt
+  const regrade = parse<CheckRegrade>(r.regrade)
+  if (regrade) c.regrade = regrade
   return c
 }
 

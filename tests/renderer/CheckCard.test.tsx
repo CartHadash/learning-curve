@@ -320,3 +320,55 @@ describe('CheckCard: earned moments only when earned (leftovers 2026-12-03)', ()
     expect(container.querySelector('.drawn-check')).not.toBeNull()
   })
 })
+
+describe('CheckCard: re-marked by the tutor', () => {
+  const remarked: Check = {
+    ...choice,
+    correctIndex: 1,
+    answer: { choiceIndex: 0, confidence: 90 },
+    verdict: 'correct',
+    regrade: {
+      from: 'incorrect',
+      reason: 'The coefficients give the normal, so yours is right.',
+      at: ''
+    }
+  }
+
+  it('shows the new mark and the tutor’s reason, and hides the explanation written for the wrong key', () => {
+    render(<CheckCard check={remarked} onSubmit={vi.fn()} />)
+    expect(screen.getByText('Correct')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Your tutor re-marked this answer: The coefficients give the normal, so yours is right.'
+      )
+    ).toBeTruthy()
+    expect(screen.queryByText(/coefficients of x, y and z/)).toBeNull()
+  })
+
+  it('marks only his own pick, since the stored key was the mistake', () => {
+    render(<CheckCard check={remarked} onSubmit={vi.fn()} />)
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0].getAttribute('data-mark')).toBe('right')
+    expect(rows[1].getAttribute('data-mark')).toBeNull()
+  })
+
+  it('a maths answer keeps its explanation', () => {
+    render(
+      <CheckCard
+        check={{
+          ...choice,
+          kind: 'math',
+          options: undefined,
+          correctIndex: undefined,
+          expectedLatex: 'x+1',
+          answer: { latex: '1+x' },
+          verdict: 'correct',
+          regrade: { from: 'incorrect', reason: 'Same expression, other order.', at: '' }
+        }}
+        onSubmit={vi.fn()}
+      />
+    )
+    expect(screen.getByText(/Your tutor re-marked this answer/)).toBeTruthy()
+    expect(screen.getByText(/coefficients of x, y and z/)).toBeTruthy()
+  })
+})

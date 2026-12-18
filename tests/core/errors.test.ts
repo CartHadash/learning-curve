@@ -33,7 +33,7 @@ describe('errorMessage', () => {
       'Claude Code is signed out. Open Terminal, run `claude auth login`, then press Retry.'
     )
     expect(errorMessage('quota')).toBe(
-      'Your Claude Pro usage limit is used up for now. Press Retry later.'
+      'Your Claude plan’s usage limit is used up for now. Press Retry once it resets, or choose another AI in Settings › AI model.'
     )
     expect(errorMessage('network')).toContain('internet')
     expect(errorMessage('key-refused')).toBe(
@@ -47,7 +47,7 @@ describe('errorMessage in Russian (Russian version 2026-12-03)', () => {
   const tRu = makeI18n('ru').t
   it('speaks the language of the t it is given', () => {
     expect(errorMessage('quota', undefined, tRu)).toBe(
-      'Лимит использования Claude Pro пока исчерпан. Нажмите «Повторить» позже.'
+      'Лимит использования Вашего тарифа Claude пока исчерпан. Нажмите «Повторить», когда он обновится, или выберите другой ИИ в Настройках › Модель ИИ.'
     )
     expect(errorMessage('stopped', undefined, tRu)).toBe('Остановлено.')
     expect(errorMessage('signed-out', undefined, tRu)).toContain('`claude auth login`')

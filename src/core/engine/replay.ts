@@ -28,6 +28,8 @@ function checkLines(c: Check): string[] {
   if (c.verdict && c.verdict !== 'judge') notes.push(c.verdict)
   if (c.answer?.confidence !== undefined) notes.push(`confidence ${c.answer.confidence}%`)
   lines.push(`Learner answered: ${answerText(c)}${notes.length ? ` (${notes.join(', ')})` : ''}`)
+  if (c.regrade)
+    lines.push(`You re-marked it ${c.verdict} (was ${c.regrade.from}): ${c.regrade.reason}`)
   if (c.answer?.thinking?.trim()) lines.push(`Learner's thinking: ${c.answer.thinking.trim()}`)
   if (c.answer?.readingThinking?.trim())
     lines.push(`Learner's thoughts while reading: ${c.answer.readingThinking.trim()}`)

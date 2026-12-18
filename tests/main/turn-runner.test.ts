@@ -1879,7 +1879,7 @@ describe('in Russian (Russian version 2026-12-03)', () => {
     const state = repo.getTurnState(s.id)
     expect(state.status).toBe('error')
     expect(state.error).toBe(
-      'Лимит использования Claude Pro пока исчерпан. Нажмите «Повторить» позже.'
+      'Лимит использования Вашего тарифа Claude пока исчерпан. Нажмите «Повторить», когда он обновится, или выберите другой ИИ в Настройках › Модель ИИ.'
     )
   })
 

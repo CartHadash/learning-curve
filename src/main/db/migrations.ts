@@ -884,6 +884,14 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
     sql: `
       ALTER TABLE sessions ADD COLUMN code_language TEXT;
     `
+  },
+  {
+    // The tutor may overrule a wrong automatic mark (2026-12-18): the mark before and its reason,
+    // as JSON ({ from, reason, at }); null on a check nobody re-marked.
+    version: 48,
+    sql: `
+      ALTER TABLE checks ADD COLUMN regrade TEXT;
+    `
   }
 ]
 

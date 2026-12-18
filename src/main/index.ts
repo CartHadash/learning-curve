@@ -11,6 +11,7 @@ import type { Db } from './db/connection'
 import { SessionsRepo } from './db/sessions-repo'
 import { registerIpcHandlers } from './lesson/lesson-ipc'
 import { TurnRunner } from './engine/turn-runner'
+import { stallLimitFor } from './engine/stall-watch'
 import { SideRunner } from './engine/side-runner'
 import { PersonaLibrary } from './engine/personas'
 import { dbSettings, startLanguage } from './language/language-start'
@@ -526,6 +527,8 @@ app.whenReady().then(() => {
     library: libraryReader,
     // The mistake log: slips the tutor reports itself, kept only in his database.
     noteSlip: (slip) => slipsRepo.add({ ...slip, provider: ai.config().active }),
+    // A turn silent for longer than this is stopped (longer for slow local models).
+    stallLimitMs: () => stallLimitFor(ai.config().active),
     // Real exam questions from his files, for the lesson's subject (pipeline run 2).
     questions: {
       find: (sessionId, a) => {

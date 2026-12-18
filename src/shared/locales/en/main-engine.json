@@ -1,7 +1,7 @@
 {
   "errors": {
     "signed_out": "Claude Code is signed out. Open Terminal, run `claude auth login`, then press Retry.",
-    "quota": "Your Claude Pro usage limit is used up for now. Press Retry later.",
+    "quota": "Your Claude plan’s usage limit is used up for now. Press Retry once it resets, or choose another AI in Settings › AI model.",
     "busy": "Claude is overloaded right now. Wait a minute, then press Retry.",
     "network": "Learning Curve could not reach Claude. Check your internet connection, then press Retry.",
     "resume_failed": "The lesson could not be resumed. Press Retry to continue it from the saved transcript.",
@@ -71,7 +71,8 @@
     "no_plan_waiting": "There is no plan waiting to be made.",
     "jump_line": "Take me to “{{title}}”.",
     "extend_line": "Let’s go further: {{direction}}",
-    "not_finished": "This lesson isn’t finished yet."
+    "not_finished": "This lesson isn’t finished yet.",
+    "stalled": "The tutor stopped responding for several minutes, so this answer was cancelled. This can happen when the AI service hangs or the Mac went to sleep mid-answer. Press Retry to run it again."
   },
   "side": {
     "job": "answering a side question",
@@ -79,7 +80,7 @@
     "gone": "That side question no longer exists.",
     "wait": "Wait for the answer before asking again.",
     "signed_out": "Claude Code is signed out. Run `claude auth login` in Terminal, then ask again.",
-    "quota": "Your Claude Pro usage limit is used up for now, so ask again later.",
+    "quota": "Your Claude plan’s usage limit is used up for now, so ask again once it resets.",
     "busy": "Claude is overloaded right now. Ask again in a minute.",
     "network": "Learning Curve could not reach Claude. Check your internet connection and ask again.",
     "stopped": "Stopped. Ask again whenever you like.",

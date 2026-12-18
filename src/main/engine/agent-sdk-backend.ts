@@ -235,6 +235,8 @@ export class AgentSdkBackend implements ModelBackend {
           ...(req.resumeId ? { resume: req.resumeId } : {})
         }
       })) {
+        // Every message counts as a sign of life, thinking deltas and retry notices included.
+        req.onActivity?.()
         if (m.type === 'stream_event') {
           streaming = true
           const ev = m.event

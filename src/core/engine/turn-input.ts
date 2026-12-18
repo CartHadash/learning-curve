@@ -82,9 +82,11 @@ export function turnHeader(
   return lines.join('\n')
 }
 
-function verdictLine(verdict: Verdict | null): string | null {
-  if (verdict === 'correct') return 'Graded: correct'
-  if (verdict === 'incorrect') return 'Graded: incorrect'
+/** The mark line; an automatic mark names its check, so the tutor can overrule it (regrade). */
+function verdictLine(verdict: Verdict | null, id?: string): string | null {
+  const auto = id ? ` (automatically; check id ${id})` : ''
+  if (verdict === 'correct') return `Graded: correct${auto}`
+  if (verdict === 'incorrect') return `Graded: incorrect${auto}`
   if (verdict === 'judge') return 'Graded: not automatically; judge it yourself'
   return null
 }
@@ -112,7 +114,8 @@ export function formatAnswerTurn(check: Check, answer: Answer, verdict: Verdict 
     if (answer.trace) lines.push(...traceAnswerLines(answer.trace))
   }
 
-  const v = verdictLine(verdict)
+  // "I don't know" is marked wrong by definition, so it has nothing to overrule.
+  const v = verdictLine(verdict, answer.dontKnow ? undefined : check.id)
   if (v) lines.push(v)
   if (!answer.dontKnow && answer.confidence !== undefined)
     lines.push(`Confidence: ${answer.confidence}%`)

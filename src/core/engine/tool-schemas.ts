@@ -476,6 +476,19 @@ export const noteSlipShape = {
   fix: z.string().max(SLIP_TEXT_MAX).optional().describe('One sentence on how you put it right.')
 }
 
+/** The most a re-mark's reason may run to: one sentence he reads on the check. */
+export const REGRADE_REASON_MAX = 300
+
+export const regradeShape = {
+  checkId: z.string().min(1).describe('The id from the "Graded" line of his answer.'),
+  verdict: z.enum(['correct', 'incorrect']).describe('The mark his answer really deserves.'),
+  reason: z
+    .string()
+    .min(1)
+    .max(REGRADE_REASON_MAX)
+    .describe('One sentence for him on why the automatic mark was wrong, shown on the check.')
+}
+
 export const TOOL_SHAPES = {
   ask_question: askQuestionShape,
   ask_check: askCheckShape,
@@ -507,7 +520,8 @@ export const TOOL_SHAPES = {
   note_profile: noteProfileShape,
   setup_done: setupDoneShape,
   save_topics: saveTopicsShape,
-  note_slip: noteSlipShape
+  note_slip: noteSlipShape,
+  regrade: regradeShape
 } as const
 
 export type ToolName = keyof typeof TOOL_SHAPES
@@ -567,6 +581,8 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
     'Find sections of his own notes, slides and photos (files and inbox) by topic code or title words, each with file number, pages, title and topic. Read one with read_pages, or see a photo or PDF page with view_page. Counts toward the library lookups.',
   note_slip:
     "Log your own slip for the app makers (a misreading, a wrong statement, an explanation that didn't land, a tool or command that failed through your mistake). Once, briefly, whenever you correct yourself; needs no reply and no mention to him.",
+  regrade:
+    'Overrule the automatic mark of one of his last few choice or maths answers when it is wrong, with one sentence why that he sees on the check. Once per answer, only when sure.',
   search_graph:
     "Search your notes on what he learned in earlier lessons and files: short claims with the lessons they came from, to build on and not re-teach. Cheap; counts toward this turn's library lookups."
 }
@@ -601,6 +617,7 @@ export type SetupDoneArgs = z.infer<z.ZodObject<typeof setupDoneShape>>
 export type AwardArgs = z.infer<z.ZodObject<typeof awardShape>>
 export type ReadAnswerArgs = z.infer<z.ZodObject<typeof readAnswerShape>>
 export type NoteSlipArgs = z.infer<z.ZodObject<typeof noteSlipShape>>
+export type RegradeArgs = z.infer<z.ZodObject<typeof regradeShape>>
 
 /** The tools for the first-run setup conversation. */
 export const SETUP_TOOLS: ToolName[] = ['ask_question', 'note_profile', 'setup_done']
@@ -637,7 +654,8 @@ export const LESSON_TOOLS: ToolName[] = [
   'show_visual',
   ...LIBRARY,
   'find_questions',
-  'note_slip'
+  'note_slip',
+  'regrade'
 ]
 
 /** The tools a practice session offers. */

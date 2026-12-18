@@ -62,7 +62,8 @@ export function LessonView({
   colour = null,
   onOpenGraph,
   checkPhotos,
-  onCheckPhotosTaken
+  onCheckPhotosTaken,
+  onOpenAiSettings
 }: {
   sessionId: string
   /** The lesson's subject colour, for its progress bar. */
@@ -72,6 +73,8 @@ export function LessonView({
   onCheckPhotosTaken?: () => void
   /** Opens his graph showing this lesson's ideas. */
   onOpenGraph?: (sessionId: string) => void
+  /** Opens Settings › AI model, offered when the AI's usage limit has run out. */
+  onOpenAiSettings?: () => void
 }): JSX.Element {
   useStudyScreen(sessionId)
   // His sitting time is up: the tutor stops at the end of a step and suggests a break. Nothing
@@ -535,7 +538,12 @@ export function LessonView({
           {error && <div className="error-text">{error}</div>}
           {lostPersona && <p className="muted small persona-lost">{lostPersona}</p>}
           {!replyStreaming && !waiting && (
-            <TurnStatus turn={turn} onRetry={retry} firstTurn={!checks.some((c) => c.answer)} />
+            <TurnStatus
+              turn={turn}
+              onRetry={retry}
+              onSwitchAi={onOpenAiSettings}
+              firstTurn={!checks.some((c) => c.answer)}
+            />
           )}
           <div ref={anchorRef} />
         </div>

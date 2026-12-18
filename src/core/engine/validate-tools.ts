@@ -34,6 +34,7 @@ import {
   type NameLessonArgs,
   type SuggestStyleArgs,
   type NoteSlipArgs,
+  type RegradeArgs,
   type SetPlanArgs,
   type NoteProfileArgs,
   type SaveTopicsArgs,
@@ -69,6 +70,11 @@ export interface ToolContext {
   visuals?: ReadonlyArray<{ nodeId: string; shown: boolean }>
   /** His topic ids, which set_plan's topics must come from. */
   topicIds?: Set<string>
+  /**
+   * His last few answers the app marked on its own (choice, and maths with one expected answer),
+   * which the tutor may re-mark once each (regrade).
+   */
+  regradable?: ReadonlyArray<{ id: string; verdict: 'correct' | 'incorrect'; regraded: boolean }>
   /** Present in practice sessions: the open problem, the problems owed a retest, and whether
    * he has ended the session himself. */
   /** Present in the first-run setup conversation: how many subjects are saved, and the ids of
@@ -99,6 +105,7 @@ export type ValidatedCall =
   | { name: 'name_lesson'; args: NameLessonArgs }
   | { name: 'suggest_style'; args: SuggestStyleArgs }
   | { name: 'note_slip'; args: NoteSlipArgs }
+  | { name: 'regrade'; args: RegradeArgs }
   | { name: 'lesson_done'; args: LessonDoneArgs }
   | { name: 'make_demo'; args: MakeDemoArgs }
   | { name: 'show_visual'; args: ShowVisualArgs }
@@ -383,6 +390,27 @@ export function validateToolCall(
       const a = parsed.data as unknown as NoteSlipArgs
       if (!a.what.trim()) return fail('Say in one sentence what went wrong.')
       return { ok: true, value: { name: tool, args: a } }
+    }
+
+    // A wrong automatic mark is put right once, on one of his last few answers, never flipped back.
+    case 'regrade': {
+      const a = parsed.data as unknown as RegradeArgs
+      if (ctx.phase === 'done') return fail('The lesson is finished.')
+      const target = (ctx.regradable ?? []).find((c) => c.id === a.checkId.trim())
+      if (!target)
+        return fail(
+          `No recent automatically marked answer has the id "${a.checkId}". Only his last few choice and maths answers can be re-marked, by the id on their "Graded" line.`
+        )
+      if (target.regraded)
+        return fail('That answer has already been re-marked once. Leave the mark as it is.')
+      if (target.verdict === a.verdict)
+        return fail(`That answer is already marked ${a.verdict}, so there is nothing to change.`)
+      if (!isRecap(a.reason))
+        return fail('Give the reason in one sentence he can read on the check.')
+      return {
+        ok: true,
+        value: { name: tool, args: { ...a, checkId: target.id, reason: a.reason.trim() } }
+      }
     }
 
     // The lesson ends only when nothing waits for him: no check he hasn't answered, no step left,

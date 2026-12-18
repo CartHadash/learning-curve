@@ -653,6 +653,15 @@ label.option:hover {
   padding-top: 12px;
 }
 
+/* The tutor's note when it overruled the automatic mark: his words, set apart like the explanation. */
+.check-regrade {
+  margin: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: calc(14px * var(--ls, 1));
+  color: var(--text);
+}
+
 /* Words the tutor streams in fade in and rise 4 px (motion design 2026-12-03). The design also
    had them come out of a slight blur, but with a word every few milliseconds about 120 spans
    blur at once and the stream dropped to 40 fps on a fresh page, so the blur is left out. */
@@ -739,6 +748,12 @@ label.option:hover {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
+}
+
+.turn-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* ---------- Message box ---------- */
