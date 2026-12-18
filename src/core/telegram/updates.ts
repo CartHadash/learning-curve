@@ -1,7 +1,7 @@
 /**
  * Reads Telegram Bot API updates (from getUpdates) into what the inbox needs: the photos and PDFs
- * his linked chat sent, and /start messages from a chat not linked yet. Messages from any other
- * chat are ignored entirely, so nothing of theirs is ever downloaded. Pure, for tests. The
+ * his linked chat sent, and /start messages from a chat not linked yet. Only private chats count.
+ * Messages from any other chat are ignored entirely, so nothing of theirs is ever downloaded. Pure, for tests. The
  * reasons a file was left out are written in the language of `t` (English unless main passes
  * its own).
  */
@@ -53,6 +53,9 @@ export function parseUpdates(
     const m = u.message
     if (!isObj(m) || !isObj(m.chat) || typeof m.chat.id !== 'number') continue
     const chatId = m.chat.id
+    // Only a private chat with him: in a group any member could send files into his library
+    // (his call, 2026-12-18), so a group can't be linked and a group linked before is ignored.
+    if (m.chat.type !== 'private') continue
     if (linkedChatId === null) {
       if (typeof m.text === 'string' && m.text.trim().startsWith('/start'))
         starts.push({ chatId, name: chatName(m.chat, t) })

@@ -26,7 +26,7 @@ const photo = (id: number, caption?: string, chat = ME): unknown => ({
   message: {
     message_id: id,
     date: 1_800_000_000 + id,
-    chat: { id: chat, first_name: 'Sam' },
+    chat: { type: 'private', id: chat, first_name: 'Sam' },
     caption,
     photo: [{ file_id: `f${id}`, width: 10, height: 10 }]
   }
@@ -98,18 +98,27 @@ const pdf = (id: number, caption?: string): unknown => ({
   message: {
     message_id: id,
     date: 1_800_000_000 + id,
-    chat: { id: ME },
+    chat: { type: 'private', id: ME },
     caption,
     document: { file_id: `d${id}`, file_name: 'made-up pack.pdf', mime_type: 'application/pdf' }
   }
 })
 
 describe('TelegramIntake', () => {
+  it('a group chat linked before private chats became the rule counts as unlinked', () => {
+    settings.set('tg_chat', '-1001234')
+    expect(intake.status().linked).toBe(false)
+  })
   it('/start from an unlinked chat becomes the link candidate; linking accepts that chat', async () => {
     queue.push([
       {
         update_id: 1,
-        message: { message_id: 1, date: 1, chat: { id: ME, first_name: 'Sam' }, text: '/start' }
+        message: {
+          message_id: 1,
+          date: 1,
+          chat: { type: 'private', id: ME, first_name: 'Sam' },
+          text: '/start'
+        }
       }
     ])
     await intake.pollOnce()
@@ -151,7 +160,7 @@ describe('TelegramIntake', () => {
         message: {
           message_id: 9,
           date: 1,
-          chat: { id: ME },
+          chat: { type: 'private', id: ME },
           document: { file_id: 'z', file_name: 'notes.zip', mime_type: 'application/zip' }
         }
       }
@@ -289,7 +298,12 @@ describe('TelegramIntake: stopping, unlinking and bad files', () => {
     queue.push([
       {
         update_id: 1,
-        message: { message_id: 1, date: 1, chat: { id: ME, first_name: 'Sam' }, text: '/start' }
+        message: {
+          message_id: 1,
+          date: 1,
+          chat: { type: 'private', id: ME, first_name: 'Sam' },
+          text: '/start'
+        }
       }
     ])
     await intake.pollOnce()
@@ -319,7 +333,12 @@ describe('TelegramIntake: stopping, unlinking and bad files', () => {
     })
   const start = {
     update_id: 1,
-    message: { message_id: 1, date: 1, chat: { id: ME, first_name: 'Sam' }, text: '/start' }
+    message: {
+      message_id: 1,
+      date: 1,
+      chat: { type: 'private', id: ME, first_name: 'Sam' },
+      text: '/start'
+    }
   }
 
   it('photos sent before the chat is linked are kept, and arrive once it is', async () => {
@@ -414,7 +433,12 @@ describe('TelegramIntake in Russian', () => {
     queue.push([
       {
         update_id: 1,
-        message: { message_id: 1, date: 1, chat: { id: ME, first_name: 'Sam' }, text: '/start' }
+        message: {
+          message_id: 1,
+          date: 1,
+          chat: { type: 'private', id: ME, first_name: 'Sam' },
+          text: '/start'
+        }
       }
     ])
     await intake.pollOnce()

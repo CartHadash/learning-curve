@@ -8,7 +8,7 @@ const photo = (id: number, chat = ME, caption?: string): unknown => ({
   message: {
     message_id: id,
     date: 1_800_000_000 + id,
-    chat: { id: chat, first_name: 'Sam' },
+    chat: { type: 'private', id: chat, first_name: 'Sam' },
     caption,
     photo: [
       { file_id: `small-${id}`, file_unique_id: 's', width: 90, height: 120, file_size: 1000 },
@@ -22,13 +22,18 @@ const doc = (id: number, mime: string, name: string): unknown => ({
   message: {
     message_id: id,
     date: 1_800_000_000 + id,
-    chat: { id: ME, first_name: 'Sam' },
+    chat: { type: 'private', id: ME, first_name: 'Sam' },
     document: { file_id: `doc-${id}`, file_name: name, mime_type: mime }
   }
 })
 const text = (id: number, chat: number, t: string, name = 'Someone'): unknown => ({
   update_id: id,
-  message: { message_id: id, date: 1_800_000_000, chat: { id: chat, first_name: name }, text: t }
+  message: {
+    message_id: id,
+    date: 1_800_000_000,
+    chat: { type: 'private', id: chat, first_name: name },
+    text: t
+  }
 })
 
 describe('parseUpdates', () => {
@@ -93,7 +98,7 @@ describe('parseUpdates', () => {
       message: {
         message_id: 20,
         date: 1,
-        chat: { id: ME },
+        chat: { type: 'private', id: ME },
         document: {
           file_id: 'b',
           file_name: 'huge.pdf',
@@ -107,13 +112,13 @@ describe('parseUpdates', () => {
       message: {
         message_id: 21,
         date: 1,
-        chat: { id: ME },
+        chat: { type: 'private', id: ME },
         document: { file_id: 'g', file_name: 'anim.gif', mime_type: 'image/gif' }
       }
     }
     const odd = {
       update_id: 22,
-      message: { message_id: 22, date: 1, chat: { id: ME }, photo: ['nonsense'] }
+      message: { message_id: 22, date: 1, chat: { type: 'private', id: ME }, photo: ['nonsense'] }
     }
     const r = parseUpdates([big, gif, odd], ME)
     expect(r.media).toEqual([])
@@ -122,5 +127,28 @@ describe('parseUpdates', () => {
       'anim.gif is not a photo or PDF'
     ])
     expect(r.nextOffset).toBe(23)
+  })
+
+  it('ignores group chats: they cannot be linked, and send nothing in', () => {
+    const group = (id: number, chatId: number, extra: object): unknown => ({
+      update_id: id,
+      message: {
+        message_id: id,
+        date: 1,
+        chat: { type: 'supergroup', id: chatId, title: 'Class' },
+        ...extra
+      }
+    })
+    expect(parseUpdates([group(1, -500, { text: '/start' })], null).starts).toEqual([])
+    const r = parseUpdates(
+      [
+        group(2, -500, {
+          document: { file_id: 'd', file_name: 'x.pdf', mime_type: 'application/pdf' }
+        })
+      ],
+      -500
+    )
+    expect(r.media).toEqual([])
+    expect(r.nextOffset).toBe(3)
   })
 })

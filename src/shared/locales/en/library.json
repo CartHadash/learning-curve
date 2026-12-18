@@ -84,7 +84,7 @@
     "candidate": "{{name}} sent /start to {{bot}}. Link that chat? Only its photos and PDFs will be taken.",
     "link": "Link {{name}}",
     "another_bot": "Use another bot",
-    "send_start": "Now open {{bot}} in Telegram and send <code>/start</code>. Keep this window open; the link button appears here within a few seconds.",
+    "send_start": "Now open {{bot}} in Telegram and send <code>/start</code> in a private chat with it (groups are not accepted). Keep this window open; the link button appears here within a few seconds.",
     "linked": "Linked to {{chat}} through {{bot}}. Send photos of your working or PDFs there; they arrive here while Learning Curve is open, or the next time you open it (Telegram keeps them for about a day).",
     "linked_your_chat": "Linked to your chat through {{bot}}. Send photos of your working or PDFs there; they arrive here while Learning Curve is open, or the next time you open it (Telegram keeps them for about a day).",
     "unlink": "Unlink",

@@ -88,7 +88,9 @@ export class TelegramIntake {
 
   private chatId(): number | null {
     const v = this.deps.settings.get('tg_chat')
-    return v ? Number(v) : null
+    // Group chats have negative ids: one linked before private chats became the rule counts as
+    // unlinked, so he links his own chat again.
+    return v && Number(v) > 0 ? Number(v) : null
   }
 
   status(): TelegramStatus {
