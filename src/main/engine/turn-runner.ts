@@ -132,7 +132,7 @@ export interface TurnRunnerDeps {
    * Writes compact notes on a long lesson (study tools design §4); the runner then continues it
    * from the notes in a fresh conversation. Absent: lessons are never compacted.
    */
-  compact?: (sessionId: string, signal: AbortSignal) => Promise<string>
+  compact?: (sessionId: string, signal: AbortSignal, onActivity?: () => void) => Promise<string>
   /** Starts building a demo in the background (called only after its turn has succeeded). */
   startDemo?: (demoId: string) => void
   /** Queues a plan's visuals to be built one after another, in this order. */
@@ -722,7 +722,11 @@ export class TurnRunner {
     repo.setTurnState({ sessionId, status: 'running', pendingCheckId: null })
     this.emit(sessionId, 'state', repo.getTurnState(sessionId))
     try {
-      await this.compactIfDue(sessionId, abort.signal)
+      // Compacting a long lesson is a model call too: a silent one is stopped like a silent turn.
+      watch.start()
+      await this.compactIfDue(sessionId, abort.signal, () => watch.touch())
+      // Stopped or stalled while compacting: nothing of the turn has run yet, so it ends here.
+      if (abort.signal.aborted) throw new Error('Stopped while compacting.')
       const resumeId = this.session(sessionId).sdkSessionId
       // Without a trustworthy Claude session, a lesson already under way continues from our transcript.
       const hasHistory = repo.listMessages(sessionId).some((m) => m.role === 'teacher')
@@ -1326,7 +1330,11 @@ export class TurnRunner {
    * usage (study tools design §4). Failing to write the notes never stops the turn: it just goes
    * on in the old conversation.
    */
-  private async compactIfDue(sessionId: string, signal: AbortSignal): Promise<void> {
+  private async compactIfDue(
+    sessionId: string,
+    signal: AbortSignal,
+    onActivity?: () => void
+  ): Promise<void> {
     const { repo } = this.deps
     const s = this.session(sessionId)
     const stepped = this.stepped.delete(sessionId)
@@ -1336,7 +1344,7 @@ export class TurnRunner {
     if (this.compactFailed.has(sessionId) || !shouldCompact(s, stepped)) return
     let notes: string
     try {
-      notes = (await this.deps.compact(sessionId, signal)).trim()
+      notes = (await this.deps.compact(sessionId, signal, onActivity)).trim()
     } catch {
       this.compactFailed.add(sessionId)
       return

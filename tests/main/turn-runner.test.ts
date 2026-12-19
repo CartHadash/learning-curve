@@ -1710,7 +1710,7 @@ describe('automatic compaction (study tools design §4)', () => {
     await runner.start(s.id)
     const check = repo.pendingCheck(s.id)!
     await runner.answer(s.id, check.id, { choiceIndex: 0 })
-    expect(compact).toHaveBeenCalledWith(s.id, expect.anything())
+    expect(compact).toHaveBeenCalledWith(s.id, expect.anything(), expect.any(Function))
     expect(backend.calls[1].resumeId).toBeNull()
     expect(backend.calls[1].text).toContain('He knows normals; unsure about projection.')
     // The last few messages stay word for word after the notes (only two here).
@@ -1758,6 +1758,50 @@ describe('automatic compaction (study tools design §4)', () => {
     expect(backend2.calls[1].resumeId).toBe('old')
     expect(repo.getSession(t.id)!.notes).toBeNull()
     expect(repo.getTurnState(t.id).status).toBe('idle')
+  })
+})
+
+describe('a compaction that goes silent (2026-12-19)', () => {
+  it('is stopped by the stall watch, and the turn fails with Retry instead of hanging', async () => {
+    vi.useFakeTimers()
+    try {
+      const fullTurn =
+        (tokens: number): Step =>
+        async (req) => {
+          req.onText('First question')
+          await req.onToolCall('ask_check', choiceCheck)
+          return { sessionId: 'old', contextTokens: tokens, contextWindow: 200_000 }
+        }
+      const s = repo.createSession('Goal', 'sonnet')
+      const backend = new FakeBackend([fullTurn(180_000), textThenCheck('Q2', 'old')])
+      const heard: Array<() => void> = []
+      const compact = vi.fn(
+        (_id: string, signal: AbortSignal, onActivity?: () => void) =>
+          new Promise<string>((_, reject) => {
+            if (onActivity) heard.push(onActivity)
+            signal.addEventListener('abort', () => reject(new Error('aborted')))
+          })
+      )
+      const runner = new TurnRunner({
+        repo,
+        backend,
+        emit: () => undefined,
+        systemPrompt: 'S',
+        compact,
+        stallLimitMs: () => 60_000
+      })
+      await runner.start(s.id)
+      const answered = runner.answer(s.id, repo.pendingCheck(s.id)!.id, { choiceIndex: 0 })
+      await vi.advanceTimersByTimeAsync(120_000)
+      await answered
+      expect(compact).toHaveBeenCalled()
+      expect(heard).toHaveLength(1)
+      expect(backend.calls).toHaveLength(1)
+      expect(repo.getTurnState(s.id)).toMatchObject({ status: 'error', errorCode: 'other' })
+      expect(repo.getTurnState(s.id).error).toContain('stopped responding')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

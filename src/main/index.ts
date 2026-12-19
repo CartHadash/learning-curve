@@ -491,7 +491,7 @@ app.whenReady().then(() => {
     pauseForSitting: timeOn,
     personas,
     learner: () => profileRepo.get()?.profile.summary ?? null,
-    compact: (id, signal) => compactor.notes(id, signal),
+    compact: (id, signal, onActivity) => compactor.notes(id, signal, onActivity),
     subjects: subjectsRepo,
     mistakes: () =>
       mistakeBrief(
@@ -682,7 +682,11 @@ app.whenReady().then(() => {
   registerPersonaHandlers({ personas, dir: personasDir })
   registerVisualSkillHandlers({ dir: visualSkillsDir })
   registerProfileHandlers({ profile: profileRepo, subjects: subjectsRepo })
-  registerFirstRunHandlers({ profile: profileRepo, settings: settingsStore })
+  registerFirstRunHandlers({
+    profile: profileRepo,
+    settings: settingsStore,
+    changed: () => emit({ sessionId: '', kind: 'first-run', data: null })
+  })
   registerGraphViewHandlers({ settings: settingsStore })
   const setup = registerSetup({
     db,

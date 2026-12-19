@@ -18,7 +18,8 @@ export class LessonCompactor {
     private readonly deps: { repo: SessionsRepo; backend: ModelBackend; systemPrompt?: string }
   ) {}
 
-  async notes(sessionId: string, signal: AbortSignal): Promise<string> {
+  /** `onActivity` hears every sign of life from the model, for the stall watch. */
+  async notes(sessionId: string, signal: AbortSignal, onActivity?: () => void): Promise<string> {
     const { repo, backend } = this.deps
     const s = repo.getSession(sessionId)
     if (!s) throw new Error('No such lesson.')
@@ -51,7 +52,11 @@ export class LessonCompactor {
       model: COMPACT_MODEL,
       toolless: true,
       signal,
-      onText: (d) => (reply += d),
+      onActivity,
+      onText: (d) => {
+        onActivity?.()
+        reply += d
+      },
       onToolCall: async () => ({ text: 'No tools are available here.', isError: true })
     })
     const notes = reply.trim()
