@@ -29,6 +29,9 @@ export function clipBox(box: Box, within: Box): Box {
   }
 }
 
+/** The narrowest a card may be squeezed to, to sit clear of the spotlight. */
+export const MIN_CARD_W = 240
+
 const clamp = (v: number, size: number, extent: number, margin: number): number =>
   Math.max(margin, Math.min(v, extent - margin - size))
 
@@ -39,8 +42,9 @@ export function placeCard(
   card: { w: number; h: number },
   view: { w: number; h: number },
   gap = 16,
-  margin = 12
-): { x: number; y: number; side: CardSide } {
+  margin = 12,
+  narrowest = MIN_CARD_W
+): { x: number; y: number; side: CardSide; w?: number } {
   const roomBelow = view.h - (hole.y + hole.h)
   const roomAbove = hole.y
   const roomRight = view.w - (hole.x + hole.w)
@@ -80,5 +84,13 @@ export function placeCard(
   const side =
     order.find((s) => fits[s]) ??
     order.reduce((best, s) => (coverage(s) < coverage(best) ? s : best))
+  // No side had room, and the card would sit over the hole's edge: beside the hole, take the
+  // width the gap leaves (never under `narrowest`) so it stays clear of the target.
+  if (!fits[side] && (side === 'left' || side === 'right')) {
+    const room = (side === 'left' ? roomLeft : roomRight) - gap - margin
+    if (room >= narrowest && room < card.w) {
+      return { ...placeCard(hole, { w: room, h: card.h }, view, gap, margin, narrowest), w: room }
+    }
+  }
   return { ...landed(side), side }
 }

@@ -174,6 +174,18 @@ function FirstRunGate(): JSX.Element {
     }),
     [tabs]
   )
+  // A switch changed (here or in another window): ask again so it shows at once.
+  useEffect(
+    () =>
+      window.lc.on('turn:update', (u) => {
+        if (u.kind !== 'first-run') return
+        void Promise.resolve(window.lc.invoke('firstrun:get', undefined)).then(
+          (s) => setTabs((was) => shownFrom(s, was ?? SHOWN)),
+          () => undefined
+        )
+      }),
+    []
+  )
   // Which AI teaches him (Settings › AI model), kept current as he changes it. A failed or
   // missing answer leaves null, which counts as Claude on his login; until the first answer,
   // nothing about his Claude sign-in shows.

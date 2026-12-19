@@ -17,6 +17,7 @@ const call = async (channel: string, p?: unknown): Promise<unknown> => handlers.
 
 let repo: ProfileRepo
 let store: Map<string, string>
+let changed: ReturnType<typeof vi.fn<() => void>>
 
 const saveKind = (kind: ProgrammeKind): void => {
   const p = emptyProfile()
@@ -30,7 +31,9 @@ beforeEach(() => {
   migrate(db)
   repo = new ProfileRepo(db)
   store = new Map()
+  changed = vi.fn<() => void>()
   registerFirstRunHandlers({
+    changed,
     profile: repo,
     settings: {
       get: (k) => store.get(k) ?? null,
@@ -69,6 +72,16 @@ describe('first-run IPC', () => {
     expect(await call('firstrun:set-tab', { tab: 'time', on: true })).toMatchObject({ time: true })
     await call('firstrun:set-tab', { tab: 'corner', on: true })
     expect(await call('firstrun:get')).toMatchObject({ corner: true })
+  })
+
+  it('tells the windows once a switch is saved, and not for a read or a refused change', async () => {
+    saveKind('ib')
+    await call('firstrun:get')
+    expect(changed).not.toHaveBeenCalled()
+    await expect(call('firstrun:set-tab', { tab: 'nope', on: true })).rejects.toThrow()
+    expect(changed).not.toHaveBeenCalled()
+    await call('firstrun:set-tab', { tab: 'papers', on: false })
+    expect(changed).toHaveBeenCalledTimes(1)
   })
 
   it('remembers that the tour is done', async () => {

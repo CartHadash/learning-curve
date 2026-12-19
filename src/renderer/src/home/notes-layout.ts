@@ -42,15 +42,23 @@ export function freeArea(pane: DOMRect, column: DOMRect, pad = 24, top = 0): Fre
 }
 
 const CANDIDATES = 40
+const GAP = 6
 const JITTER = 30
 
 function overlapsBlock(b: Box, z: Zone): boolean {
   return b.x < z.x1 && b.x + b.w > z.x0 && b.y < z.y1 && b.y + b.h > z.y0
 }
 
+/** Whether two notes touch or sit closer than a small gap. */
+function overlapsBox(a: Box, b: Box): boolean {
+  return (
+    a.x < b.x + b.w + GAP && a.x + a.w + GAP > b.x && a.y < b.y + b.h + GAP && a.y + a.h + GAP > b.y
+  )
+}
+
 /**
  * A spot for each note, in order, or null where none fits. Each note takes the best of a few random
- * candidates wholly inside the bounds and off the column: the one farthest from the notes already
+ * candidates wholly inside the bounds, off the column and clear of the notes placed: the one farthest from the notes already
  * placed and from the column, with a little randomness so layouts differ.
  */
 export function spreadNotes(
@@ -74,7 +82,8 @@ export function spreadNotes(
         h
       }
       const jitter = rand() * JITTER
-      if (overlapsBlock(box, block)) continue
+      // Never on the column, and never on a note already placed (no room means no spot).
+      if (overlapsBlock(box, block) || placed.some((o) => overlapsBox(o, box))) continue
       const cx = box.x + w / 2
       const cy = box.y + h / 2
       let score = placed.length ? Infinity : 0

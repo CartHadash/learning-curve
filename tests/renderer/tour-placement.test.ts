@@ -110,3 +110,31 @@ describe('the sidebar during the tour', () => {
     for (const stop of STOPS) expect(stop.sidebar, stop.id).toBe(stop.screen !== 'lesson')
   })
 })
+
+describe('first stop in small windows', () => {
+  const clear = (
+    p: { x: number; y: number; w?: number },
+    c: { w: number; h: number },
+    hole: { x: number; y: number; w: number; h: number }
+  ): boolean => {
+    const w = p.w ?? c.w
+    return (
+      p.x + w <= hole.x || p.x >= hole.x + hole.w || p.y + c.h <= hole.y || p.y >= hole.y + hole.h
+    )
+  }
+  // The start box is 660 wide (+14 pad each side) in the content beside a 240 sidebar.
+  for (const [w, h, boxH] of [
+    [1440, 900, 150],
+    [1280, 800, 150],
+    [1280, 720, 150],
+    [1024, 640, 150]
+  ]) {
+    it(`the card clears the box at ${w} x ${h}`, () => {
+      const cx = 240 + (w - 240) / 2
+      const hole = { x: cx - 344, y: h * 0.35, w: 688, h: boxH + 28 }
+      const c = { w: Math.min(360, w - 24), h: 363 }
+      const p = placeCard(hole, c, { w, h })
+      expect(clear(p, c, hole)).toBe(true)
+    })
+  }
+})

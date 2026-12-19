@@ -55,7 +55,12 @@ function state(profile: ProfileRepo, settings: Settings): FirstRunState {
   }
 }
 
-export function registerFirstRunHandlers(deps: { profile: ProfileRepo; settings: Settings }): void {
+export function registerFirstRunHandlers(deps: {
+  profile: ProfileRepo
+  settings: Settings
+  /** Tells every open window a switch changed, so each shows it without a reload. */
+  changed?: () => void
+}): void {
   handle('firstrun:get', () => state(deps.profile, deps.settings))
   handle('firstrun:tour-done', () => {
     deps.settings.set('tour_done', '1')
@@ -68,6 +73,7 @@ export function registerFirstRunHandlers(deps: { profile: ProfileRepo; settings:
       p.tab === 'deadlines' || p.tab === 'papers' ? KEY[p.tab] : `show_${p.tab}`,
       p.on ? '1' : '0'
     )
+    deps.changed?.()
     return state(deps.profile, deps.settings)
   })
 }

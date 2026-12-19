@@ -154,3 +154,31 @@ describe('spread placement', () => {
     expect(spots[2]).toBeNull()
   })
 })
+
+describe('small windows', () => {
+  // The start column is about 560 wide and 360 tall, centred; the notes are 200 to 260 wide.
+  const sizes = [
+    { w: 240, h: 64 },
+    { w: 210, h: 76 },
+    { w: 260, h: 64 },
+    { w: 220, h: 88 },
+    { w: 200, h: 64 },
+    { w: 250, h: 76 }
+  ]
+  for (const [w, h] of [
+    [1024, 640],
+    [900, 600]
+  ]) {
+    it(`never lets two notes touch at ${w} x ${h}`, () => {
+      const column = rect((w - 560) / 2, (h - 360) / 2, 560, 360)
+      const area = freeArea(rect(0, 0, w, h), column)
+      for (let seed = 1; seed <= 200; seed++) {
+        const spots = spreadNotes(sizes, area, seeded(seed))
+        const boxes = spots.flatMap((p, i) => (p ? [{ ...p, ...sizes[i] }] : []))
+        boxes.forEach((a, i) =>
+          boxes.slice(i + 1).forEach((b) => expect(hit(a, b), `seed ${seed}`).toBe(false))
+        )
+      }
+    })
+  }
+})

@@ -526,6 +526,8 @@ export interface TurnUpdate {
     | 'claude'
     /** The AI provider choice, a key or an address changed. */
     | 'ai'
+    /** A start-screen or tab switch changed (firstrun:set-tab): ask firstrun:get again. */
+    | 'first-run'
     /** ChatGPT's sign-in moved a step (data: ChatGptState). */
     | 'chatgpt'
     /** The setup conversation finished (sent once its turn is saved): show the summary card. */

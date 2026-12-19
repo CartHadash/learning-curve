@@ -7,6 +7,8 @@ import './tour.css'
 /** How long a stop waits for its target to appear (the host may still be switching screens). */
 export const FIND_FOR = 500
 /** How long the closing card stays before the tour ends on its own. */
+/** The card's width in tour.css. */
+const CARD_W = 360
 export const CLOSE_AFTER = 2400
 
 /** The four start-screen menus that stop 1's table explains. */
@@ -16,7 +18,7 @@ interface Place {
   hole: Box
   /** No target: the veil covers everything and the card sits in the middle. */
   empty: boolean
-  card: { x: number; y: number; side?: CardSide }
+  card: { x: number; y: number; side?: CardSide; w?: number }
 }
 
 const boxOf = (r: DOMRect): Box => ({ x: r.left, y: r.top, w: r.width, h: r.height })
@@ -84,7 +86,8 @@ const samePlace = (a: Place | null, b: Place): boolean =>
   a.hole.h === b.hole.h &&
   a.card.x === b.card.x &&
   a.card.y === b.card.y &&
-  a.card.side === b.card.side
+  a.card.side === b.card.side &&
+  a.card.w === b.card.w
 
 /**
  * The first-time tour (first-time experience design 2026-12-05): a veil over the window with a
@@ -171,7 +174,8 @@ export function Tour({
       }
       const view = { w: window.innerWidth, h: window.innerHeight }
       const c = cardRef.current?.getBoundingClientRect()
-      const card = { w: c?.width ?? 0, h: c?.height ?? 0 }
+      // Its own width (as the CSS gives it), not the squeezed one a last placement left.
+      const card = { w: c ? Math.min(CARD_W, view.w - 24) : 0, h: c?.height ?? 0 }
       let placed: Place
       if (el) {
         if (el !== shown) {
@@ -320,7 +324,7 @@ export function Tour({
         data-placed={placed || undefined}
         data-side={place?.card.side}
         data-closing={closing || undefined}
-        style={place ? { left: place.card.x, top: place.card.y } : undefined}
+        style={place ? { left: place.card.x, top: place.card.y, width: place.card.w } : undefined}
       >
         {closing ? (
           <div key="end" className="tour-card-content">
