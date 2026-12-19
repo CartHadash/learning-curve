@@ -96,11 +96,14 @@ describe('placeCard', () => {
       expect(p.side).toBe('left')
       expect(overlap({ x: p.x, y: p.y, ...c }, hole)).toBeLessThan(0.02 * c.w * c.h)
     })
-    it('860x560, first stop: takes the side that covers least', () => {
+    it('860x560, first stop: takes the bigger gap, cut to fit, clear of the box', () => {
       const hole = { x: 123, y: 170, w: 690, h: 146 }
       const c = { w: 360, h: 363 }
       const v = { w: 860, h: 560 }
-      expect(placeCard(hole, c, v).side).toBe('left')
+      const p = placeCard(hole, c, v)
+      expect(p.side).toBe('below')
+      expect(p.y).toBeGreaterThanOrEqual(hole.y + hole.h)
+      expect(p.y + (p.h ?? c.h)).toBeLessThanOrEqual(v.h - 12)
     })
   })
 })
@@ -137,4 +140,17 @@ describe('first stop in small windows', () => {
       expect(clear(p, c, hole)).toBe(true)
     })
   }
+
+  it('in a window too small for any side, takes the bigger gap and is cut to fit, clear of the box', () => {
+    // Measured in a built app at 1024x640 (2026-12-19): the start box's hole and the card.
+    const hole = { x: 168, y: 275, w: 688, h: 123 }
+    const view = { w: 1024, h: 640 }
+    const p = placeCard(hole, { w: 360, h: 420 }, view)
+    const h = p.h ?? 420
+    const clear = p.y + h <= hole.y || p.y >= hole.y + hole.h
+    expect(clear).toBe(true)
+    expect(p.y).toBeGreaterThanOrEqual(12)
+    expect(p.y + h).toBeLessThanOrEqual(view.h - 12)
+    expect(h).toBeGreaterThanOrEqual(160)
+  })
 })

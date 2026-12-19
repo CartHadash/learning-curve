@@ -31,6 +31,8 @@ export function clipBox(box: Box, within: Box): Box {
 
 /** The narrowest a card may be squeezed to, to sit clear of the spotlight. */
 export const MIN_CARD_W = 240
+/** The shortest a card may be cut to (it scrolls inside) to sit clear of the spotlight. */
+export const MIN_CARD_H = 160
 
 const clamp = (v: number, size: number, extent: number, margin: number): number =>
   Math.max(margin, Math.min(v, extent - margin - size))
@@ -44,7 +46,7 @@ export function placeCard(
   gap = 16,
   margin = 12,
   narrowest = MIN_CARD_W
-): { x: number; y: number; side: CardSide; w?: number } {
+): { x: number; y: number; side: CardSide; w?: number; h?: number } {
   const roomBelow = view.h - (hole.y + hole.h)
   const roomAbove = hole.y
   const roomRight = view.w - (hole.x + hole.w)
@@ -90,6 +92,17 @@ export function placeCard(
     const room = (side === 'left' ? roomLeft : roomRight) - gap - margin
     if (room >= narrowest && room < card.w) {
       return { ...placeCard(hole, { w: room, h: card.h }, view, gap, margin, narrowest), w: room }
+    }
+  }
+  // Still no room clear of the hole (a small window, 2026-12-19): the card takes the bigger gap
+  // above or below it, as tall as that gap, and scrolls inside, rather than cover what it explains.
+  if (!fits[side]) {
+    const below = roomBelow >= roomAbove
+    const room = (below ? roomBelow : roomAbove) - gap - margin
+    if (room >= MIN_CARD_H && fitsX) {
+      const x = clamp(hole.x + hole.w / 2 - card.w / 2, card.w, view.w, margin)
+      const y = below ? hole.y + hole.h + gap : margin
+      return { x, y, side: below ? 'below' : 'above', h: Math.min(room, card.h) }
     }
   }
   return { ...landed(side), side }

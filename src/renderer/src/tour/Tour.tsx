@@ -18,7 +18,7 @@ interface Place {
   hole: Box
   /** No target: the veil covers everything and the card sits in the middle. */
   empty: boolean
-  card: { x: number; y: number; side?: CardSide; w?: number }
+  card: { x: number; y: number; side?: CardSide; w?: number; h?: number }
 }
 
 const boxOf = (r: DOMRect): Box => ({ x: r.left, y: r.top, w: r.width, h: r.height })
@@ -87,7 +87,8 @@ const samePlace = (a: Place | null, b: Place): boolean =>
   a.card.x === b.card.x &&
   a.card.y === b.card.y &&
   a.card.side === b.card.side &&
-  a.card.w === b.card.w
+  a.card.w === b.card.w &&
+  a.card.h === b.card.h
 
 /**
  * The first-time tour (first-time experience design 2026-12-05): a veil over the window with a
@@ -175,7 +176,12 @@ export function Tour({
       const view = { w: window.innerWidth, h: window.innerHeight }
       const c = cardRef.current?.getBoundingClientRect()
       // Its own width (as the CSS gives it), not the squeezed one a last placement left.
-      const card = { w: c ? Math.min(CARD_W, view.w - 24) : 0, h: c?.height ?? 0 }
+      // And its whole height, not the cut one a last placement left: its words may be scrolling.
+      const words = cardRef.current?.querySelector<HTMLElement>('.tour-card-content')
+      const card = {
+        w: c ? Math.min(CARD_W, view.w - 24) : 0,
+        h: c ? c.height + (words ? words.scrollHeight - words.clientHeight : 0) : 0
+      }
       let placed: Place
       if (el) {
         if (el !== shown) {
@@ -324,7 +330,16 @@ export function Tour({
         data-placed={placed || undefined}
         data-side={place?.card.side}
         data-closing={closing || undefined}
-        style={place ? { left: place.card.x, top: place.card.y, width: place.card.w } : undefined}
+        style={
+          place
+            ? {
+                left: place.card.x,
+                top: place.card.y,
+                width: place.card.w,
+                maxHeight: place.card.h
+              }
+            : undefined
+        }
       >
         {closing ? (
           <div key="end" className="tour-card-content">

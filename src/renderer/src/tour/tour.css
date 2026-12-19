@@ -156,6 +156,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* A card cut to fit a small window scrolls its words; its buttons stay in sight below. */
+  min-height: 0;
+  overflow-y: auto;
   animation: tour-fade-in var(--dur-pop-in) var(--ease-out);
 }
 
@@ -217,6 +220,7 @@
 }
 
 .tour-actions {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
