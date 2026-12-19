@@ -92,6 +92,21 @@ describe('pipeline IPC', () => {
     ])
   })
 
+  it('marks a file whose original is gone as missing, and lists when it was added', async () => {
+    const here = library.upsertFile('', { path: made('a.pdf'), size: 1, mtimeMs: 1 })
+    library.setFileIndexed(here, 3)
+    jobs.upsert(here, { stage: 'done' })
+    const gone = library.upsertFile('', { path: made('deleted.pdf'), size: 1, mtimeMs: 1 })
+    library.setFileIndexed(gone, 3)
+    jobs.upsert(gone, { stage: 'done' })
+    const rows = (await call('pipeline:list')) as Array<{ fileId: number; missing: boolean }>
+    expect(rows.find((r) => r.fileId === here)).toMatchObject({ missing: false })
+    expect(rows.find((r) => r.fileId === gone)).toMatchObject({ missing: true })
+    expect(
+      rows.every((r) => !Number.isNaN(Date.parse((r as never as { addedAt: string }).addedAt)))
+    ).toBe(true)
+  })
+
   it('set checks the kind, subject and scheme', async () => {
     await call('pipeline:set', { fileId: 4, kind: 'bank', subjectId: 'made-up' })
     expect(pipeline.set).toHaveBeenCalledWith(4, { kind: 'bank', subjectId: 'made-up' })

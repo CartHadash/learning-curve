@@ -129,7 +129,7 @@ export function registerSubjectsHandlers(deps: { subjects: SubjectsRepo; marks: 
 /** Adding and removing a subject from the Subjects page. */
 export function registerSubjectListHandlers(deps: SubjectListDeps): void {
   handle('subjects:add', (p) => ({
-    id: addSubject(deps, text(p?.name, 'name'), typeof p.level === 'string' ? p.level : null)
+    id: addSubject(deps, text(p?.name, 'name'), typeof p?.level === 'string' ? p.level : null)
   }))
   handle('subjects:remove', (p) => removeSubject(deps, text(p?.id, 'subject')))
 }

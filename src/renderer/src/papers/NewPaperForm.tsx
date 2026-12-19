@@ -8,6 +8,7 @@ import type { SubjectWithTopics } from '../../../core/subjects/types'
 import type { NewPaperRequest } from '../../../shared/ipc'
 import { LessonOptionsPicker } from '../components/LessonOptionsPicker'
 import { useBusy } from '../components/useBusy'
+import { localDate } from '../../../core/common/dates'
 
 /** The question mixes, in order; each one's label is `papers.new_paper.mix.<id>`. */
 const MIX: Array<NewPaperRequest['mix']> = ['new', 'mixed', 'past']
@@ -119,7 +120,7 @@ export function NewPaperForm({
         setSuggested({
           subjectId: match.id,
           s: suggestScope({
-            today: today?.date ?? new Date().toISOString().slice(0, 10),
+            today: today?.date ?? localDate(),
             examDate: today?.examDate ?? '',
             deadlines: (today?.deadlines ?? []).filter((d) => d.subject?.id === match.id),
             topics: match.topics.map((tp) => ({

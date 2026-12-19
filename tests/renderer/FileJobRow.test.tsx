@@ -26,7 +26,9 @@ const job: FileJobItem = {
   pages: 143,
   subjectName: 'Made-up subject',
   questions: 0,
-  sections: 0
+  sections: 0,
+  addedAt: '',
+  missing: false
 }
 
 describe('FileJobRow', () => {

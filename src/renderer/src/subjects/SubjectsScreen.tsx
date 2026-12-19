@@ -123,6 +123,8 @@ export function SubjectsScreen({
         </form>
       )}
 
+      {subjects.length === 0 && !adding && <p className="muted">{t('library.subjects.empty')}</p>}
+
       <section className="subject-rows">
         {subjects.map((s) => (
           <button

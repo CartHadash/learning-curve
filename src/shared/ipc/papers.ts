@@ -41,6 +41,10 @@ export interface PapersChannels {
         questions: number
         /** Sections of a file that is not questions (notes, slides, photos). */
         sections: number
+        /** When the file was read into the index (or, before that, last changed). */
+        addedAt: string
+        /** The original is no longer where it was added from (the app keeps no copy). */
+        missing: boolean
       }
     >
   }

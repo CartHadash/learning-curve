@@ -37,6 +37,8 @@ function job(over: Partial<FileJobItem> = {}): FileJobItem {
     subjectName: 'Made-up subject A',
     questions: 0,
     sections: 0,
+    addedAt: '',
+    missing: false,
     ...over
   }
 }

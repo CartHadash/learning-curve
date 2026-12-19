@@ -22,6 +22,8 @@ export interface LibraryFile extends KnownFile {
   name: string
   pages: number | null
   error: string | null
+  /** When it was last read into the index; null while it waits. */
+  indexedAt: string | null
 }
 
 export interface SearchHit {
@@ -86,7 +88,8 @@ export class LibraryRepo {
       mtimeMs: r.mtime_ms as number,
       pages: (r.pages as number | null) ?? null,
       status: r.status as KnownFile['status'],
-      error: (r.error as string | null) ?? null
+      error: (r.error as string | null) ?? null,
+      indexedAt: (r.indexed_at as string | null) ?? null
     }))
   }
 

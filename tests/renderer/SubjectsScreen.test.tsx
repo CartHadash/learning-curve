@@ -145,7 +145,15 @@ describe('SubjectsScreen', () => {
   it('marks draft topic lists', async () => {
     render(<SubjectsScreen />)
     fireEvent.click(await screen.findByRole('button', { name: /Physics SL/ }))
-    expect(await screen.findByText(/draft/i)).toBeTruthy()
+    expect(await screen.findByText(/you haven't checked it yet/i)).toBeTruthy()
+  })
+
+  it('says what subjects are for and how to add one when there are none', async () => {
+    invoke.mockImplementation(async (c: string) => (c === 'subjects:list' ? [] : undefined))
+    render(<SubjectsScreen />)
+    expect(await screen.findByText(/a subject is a course you study/i)).toBeTruthy()
+    expect(screen.getByText(/choose new subject above/i)).toBeTruthy()
+    expect(screen.queryByText(/draft/i)).toBeNull()
   })
 
   it('removing a topic in use shows where it is used', async () => {

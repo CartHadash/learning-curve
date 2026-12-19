@@ -19,14 +19,20 @@ const todayView = (connected: boolean): unknown => ({
   toddle: { connected, error: null, fetchedAt: null }
 })
 
-const mount = (connected = false): ReturnType<typeof vi.fn> => {
+const mount = (
+  connected = false,
+  subjects: unknown = undefined,
+  examDateSet = false
+): ReturnType<typeof vi.fn> => {
   const invoke = vi.fn(async (channel: string) => {
     switch (channel) {
       case 'ai:get':
         return viewWith('claude-sub')
       case 'today:get':
       case 'today:set':
-        return todayView(connected)
+        return { ...(todayView(connected) as object), examDateSet }
+      case 'subjects:list':
+        return subjects
       case 'toddle:connect':
         throw new Error(
           "Error invoking remote method 'toddle:connect': Error: Paste the calendar subscription link from Toddle; it starts with https:// or webcal://."
@@ -153,6 +159,43 @@ describe('SettingsScreen', () => {
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith('today:set', { examDate: '2027-05-04' })
     )
+  })
+
+  describe('Toddle and the exam countdown', () => {
+    const school = [{ id: 'math', name: 'Math', track: false }]
+    const track = [{ id: 'chess', name: 'Chess', track: true }]
+    const shown = async (): Promise<boolean> => {
+      await screen.findByRole('heading', { name: 'Telegram' })
+      await new Promise((r) => setTimeout(r, 20))
+      return !!screen.queryByRole('heading', { name: 'Toddle calendar' })
+    }
+
+    it('are shown to a learner with a school subject', async () => {
+      mount(false, school)
+      show('connections')
+      expect(await shown()).toBe(true)
+      expect(await screen.findByRole('group', { name: 'Exams start' })).toBeTruthy()
+    })
+
+    it('are hidden from someone who only learns things for themselves', async () => {
+      mount(false, track)
+      show('connections')
+      expect(await shown()).toBe(false)
+      cleanup()
+      mount(false, [])
+      show('connections')
+      expect(await shown()).toBe(false)
+    })
+
+    it('stay for anyone who already connected Toddle or set the exam date', async () => {
+      mount(true, [])
+      show('connections')
+      expect(await shown()).toBe(true)
+      cleanup()
+      mount(false, [], true)
+      show('connections')
+      expect(await shown()).toBe(true)
+    })
   })
 
   it('Deadlines says why a Toddle link was refused', async () => {

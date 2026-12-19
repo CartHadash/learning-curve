@@ -5,6 +5,8 @@ import type { Rec } from './recommend'
 export interface TodayView {
   date: string
   examDate: string
+  /** He set the exam date himself (otherwise it is the built-in default). */
+  examDateSet?: boolean
   daysLeft: number
   /** Due within the next two weeks (holidays and hidden ones left out). */
   deadlines: DeadlineRow[]

@@ -1,7 +1,7 @@
 import { SittingSetting } from './SittingSetting'
 import { DictationSetting } from './DictationSetting'
 import { CodeLanguagesSetting } from './CodeLanguagesSetting'
-import { useContext, type JSX, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { BriefSettings } from '../today/BriefSettings'
@@ -143,20 +143,52 @@ function Section(props: { section: SettingsSection; inbox: ReactNode }): JSX.Ele
 function Connections(): JSX.Element {
   const { t } = useTranslation()
   const { deadlines } = useContext(FirstRunContext)
+  const school = useSchoolSettings()
   return (
     <div className="connections">
-      <section className="connection">
-        <h2>{t('settings.connections.toddle')}</h2>
-        {deadlines ? (
-          <ToddleSettings />
-        ) : (
-          <p className="muted">{t('settings.connections.toddle_off')}</p>
-        )}
-      </section>
+      {school && (
+        <section className="connection">
+          <h2>{t('settings.connections.toddle')}</h2>
+          {deadlines ? (
+            <ToddleSettings />
+          ) : (
+            <p className="muted">{t('settings.connections.toddle_off')}</p>
+          )}
+        </section>
+      )}
       <section className="connection">
         <h2>{t('settings.connections.telegram')}</h2>
         <TelegramCard />
       </section>
     </div>
   )
+}
+
+/**
+ * Whether Toddle and the exam countdown belong in Settings: the learner has a school subject
+ * (the catalogue is IB; learning tracks don't count, removed subjects are already left out),
+ * or has already connected Toddle or set an exam date. While that is being read, or if it can't
+ * be read, they stay shown rather than vanish.
+ */
+function useSchoolSettings(): boolean {
+  const [school, setSchool] = useState(true)
+  useEffect(() => {
+    let live = true
+    void Promise.all([
+      window.lc.invoke('subjects:list', undefined),
+      window.lc.invoke('today:get', undefined)
+    ]).then(
+      ([subjects, today]) => {
+        if (!live || !Array.isArray(subjects)) return
+        setSchool(
+          subjects.some((s) => !s.track) || !!today?.toddle.connected || !!today?.examDateSet
+        )
+      },
+      () => undefined
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+  return school
 }

@@ -267,6 +267,7 @@ export class TodayService {
     return {
       date: today,
       examDate,
+      examDateSet: settings.get('exam_date') != null,
       daysLeft: Math.max(0, daysBetween(today, examDate)),
       deadlines,
       plan,

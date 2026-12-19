@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { LibraryView } from '../../../shared/ipc'
 import { statusLine } from './statusLine'
 import { useLocale } from '../app/language'
+import { ImportedFiles } from './ImportedFiles'
 
 /** His library folders, how far the background reading has got, and any files it couldn't read. */
 export function LibraryFolders(): JSX.Element {
@@ -135,6 +136,8 @@ export function LibraryFolders(): JSX.Element {
           </table>
         </section>
       )}
+
+      <ImportedFiles />
     </div>
   )
 }

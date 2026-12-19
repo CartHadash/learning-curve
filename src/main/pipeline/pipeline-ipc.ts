@@ -2,7 +2,7 @@
  * The file pipeline's requests: add files, list their jobs, and his choices on each row.
  */
 import { app, dialog, ipcMain } from 'electron'
-import { readFile, stat } from 'node:fs/promises'
+import { access, readFile, stat } from 'node:fs/promises'
 import { HistoryCsvError } from '../../core/pipeline/history-csv'
 import { tMain } from '../language/i18n'
 import { isPickedSource } from '../app/picked-path'
@@ -78,10 +78,28 @@ export function registerPipelineHandlers(deps: {
     return r.canceled ? [] : r.filePaths
   })
 
-  handle('pipeline:list', () => {
+  handle('pipeline:list', async () => {
     const files = new Map(library.listFiles().map((f) => [f.id, f]))
+    // The app keeps no copy of an added file, only its text: if the original has been deleted
+    // or moved, the row says so instead of staying "ready".
+    const there = new Map(
+      await Promise.all(
+        [...files.values()].map(
+          async (f) =>
+            [
+              f.id,
+              await access(f.path).then(
+                () => true,
+                () => false
+              )
+            ] as const
+        )
+      )
+    )
     return jobs.list().map((j) => ({
       ...j,
+      addedAt: files.get(j.fileId)?.indexedAt ?? j.updatedAt,
+      missing: files.has(j.fileId) && there.get(j.fileId) === false,
       name: files.get(j.fileId)?.name ?? '',
       pages: files.get(j.fileId)?.pages ?? null,
       subjectName: j.subjectId ? deps.subjectName(j.subjectId) : null,

@@ -135,4 +135,22 @@ describe('NewPaperForm', () => {
     expect(onCreate).toHaveBeenCalledTimes(1)
     finish()
   })
+
+  it('counts to the exams from the date on his Mac, not the UTC date', async () => {
+    // 12:00 on 16 December in Auckland is still 15 December in UTC.
+    const zone = process.env.TZ
+    process.env.TZ = 'Pacific/Auckland'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T23:00:00Z'))
+    try {
+      replies['today:get'] = { examDate: '2026-12-16', deadlines: [] }
+      render(<NewPaperForm subjects={['Math AA HL']} onCreate={vi.fn()} onCancel={vi.fn()} />)
+      expect(await screen.findByText(/your exams start in 0 days/i)).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+      replies['today:get'] = { date: '2026-12-15', examDate: '', deadlines: [] }
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    }
+  })
 })

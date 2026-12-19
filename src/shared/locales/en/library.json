@@ -167,18 +167,19 @@
     "learning_track": "Learning track",
     "topics_count_one": "{{count}} topic",
     "topics_count_other": "{{count}} topics",
-    "topics_count_draft_one": "{{count}} topic, draft list",
-    "topics_count_draft_other": "{{count}} topics, draft list",
+    "topics_count_draft_one": "{{count}} topic, not checked yet",
+    "topics_count_draft_other": "{{count}} topics, not checked yet",
     "list_and": "{{head}} and {{last}}",
     "new_subject": "New subject",
     "new_name": "Name",
     "new_level": "Level, if it has one",
     "add_subject": "Add subject",
-    "new_note": "The tutor drafts its topic list in the background."
+    "new_note": "The tutor writes its topic list in the background.",
+    "empty": "A subject is a course you study, and each one keeps its own list of topics for lessons, practice and marks. Choose New subject above, type its name, and the tutor will write the topic list for you in the background, ready for you to check."
   },
   "subject": {
     "back": "← Your subjects",
-    "draft_note": "This topic list is a draft written from the syllabus outline. Check it against your course, and rename, add or remove topics as you need.",
+    "draft_note": "The tutor wrote this topic list from the course outline, and you haven't checked it yet. Compare it with your course, and rename, add or remove topics as you need.",
     "cant_remove": "You can't remove {{name}}: it's used in {{list}}.",
     "topics": "All topics",
     "col_code": "Code",
@@ -267,5 +268,19 @@
     "add": "Add a skill",
     "none": "You have none yet. Put a Markdown file in your visual skills folder; its README says how.",
     "add_more": "Put another Markdown file in the folder, or delete one to remove it; its README says how."
+  },
+  "imports": {
+    "title": "Files you added",
+    "intro": "These are the files you added yourself, such as PDFs, slides and photos. Learning Curve keeps only their text, not a copy, so a file that you delete or move from its folder is marked as missing here.",
+    "col_name": "File",
+    "col_subject": "Subject",
+    "col_added": "Added",
+    "col_status": "Status",
+    "no_subject": "Not chosen yet",
+    "status_ready": "Ready",
+    "status_working": "Being prepared",
+    "status_waiting": "Waiting for you",
+    "status_failed": "Could not be read",
+    "status_missing": "Original file not found"
   }
 }
