@@ -43,6 +43,8 @@ import { lessonStyle } from '../../../core/personas/persona'
 import { ContinueLesson } from './ContinueLesson'
 import { TurnStatus } from './TurnStatus'
 import { useSession } from './useSession'
+import { ModelNote } from './ModelNote'
+import { isModel } from '../../../core/lesson/lesson-options'
 import { useStickToBottom } from './useStickToBottom'
 import { useShortcut } from '../keyboard/useShortcut'
 import { notePour } from '../home/pour'
@@ -554,6 +556,13 @@ export function LessonView({
           session.kind === 'lesson' &&
           view.graphRun?.status !== 'running' &&
           !running && <ContinueLesson sessionId={sessionId} />}
+        {/* A project asks more of the tutor: a quiet note when the model in use is a weak fit. */}
+        {session.phase !== 'done' && view.project?.isProject && (
+          <ModelNote
+            sessionId={sessionId}
+            model={isModel(session.model) ? session.model : 'sonnet'}
+          />
+        )}
         {session.phase !== 'done' && (
           <Composer
             running={running}

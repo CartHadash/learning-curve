@@ -152,6 +152,13 @@
     "usage_2": "Uses a fair share of your weekly limit",
     "usage_3": "Uses the most of your weekly limit"
   },
+  "model_note": {
+    "use_claude": "Projects work best with Claude. You can switch in the model menu.",
+    "lightest": "You picked the lightest model. {{model}} works better for projects; switch in the model menu.",
+    "lightest_free": "You picked the lightest model. On a free plan you can keep this one; it just slips more often.",
+    "not_now": "Not now",
+    "never": "Don’t show again"
+  },
   "models": {
     "sonnet": {
       "label": "Sonnet",

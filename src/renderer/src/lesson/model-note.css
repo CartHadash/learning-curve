@@ -1,0 +1,24 @@
+/* The quiet note above a project's message box: a stronger model would serve it better. */
+.model-note {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet-quiet);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.model-note p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.model-note-actions {
+  display: flex;
+  gap: 4px;
+}
