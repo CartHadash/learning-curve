@@ -30,6 +30,8 @@ export interface AppChannels {
   }
   /** A piece of sound from the window's microphone (16 kHz, one channel, 16-bit samples). */
   'dictation:sound': { req: ArrayBuffer; res: void }
+  /** The bytes of one button sound's file (v0.3.0 design §5): the window decodes and plays it. */
+  'sound:sample': { req: { name: 'knob' | 'press' | 'soft' | 'on' | 'off' }; res: Uint8Array }
   /** He is done speaking. `now` drops the last words instead of waiting for them. */
   'dictation:stop': { req: { now?: boolean }; res: void }
   /** Which build this is: the Trial shows a small mark on every page (first-run setup §8). */

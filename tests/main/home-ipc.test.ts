@@ -165,7 +165,9 @@ describe('appearance', () => {
       topics: null,
       theme: 'dark',
       look: FIRST_OPEN_CHOICE,
-      solid: false
+      solid: false,
+      sounds: true,
+      soundVolume: 30
     })
   })
 
@@ -178,7 +180,9 @@ describe('appearance', () => {
       topics: null,
       theme: 'dark',
       look: FIRST_OPEN_CHOICE,
-      solid: false
+      solid: false,
+      sounds: true,
+      soundVolume: 30
     })
     writeAppearance(settings, { motion: false, topics: ['physics', 'maths'] })
     expect(readAppearance(settings)).toEqual({
@@ -187,7 +191,9 @@ describe('appearance', () => {
       topics: ['physics', 'maths'],
       theme: 'dark',
       look: FIRST_OPEN_CHOICE,
-      solid: false
+      solid: false,
+      sounds: true,
+      soundVolume: 30
     })
   })
 

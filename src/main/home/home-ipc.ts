@@ -116,8 +116,18 @@ export function readAppearance(settings: Settings): Appearance {
     topics,
     theme: readTheme(settings),
     look: readLook(settings),
-    solid: settings.get('solid_surfaces') === '1'
+    solid: settings.get('solid_surfaces') === '1',
+    sounds: settings.get('sounds') !== 'off',
+    soundVolume: readSoundVolume(settings)
   }
+}
+
+/** How loud the button sounds are, 0 to 100; nothing stored, or anything damaged, is 30. */
+export const DEFAULT_SOUND_VOLUME = 30
+function readSoundVolume(settings: Settings): number {
+  const raw = settings.get('sound_volume')
+  const n = raw === null ? Number.NaN : Number(raw)
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : DEFAULT_SOUND_VOLUME
 }
 
 /** The stored look; nothing stored, or anything damaged, is the look the app first opens with. */
@@ -144,6 +154,14 @@ export function writeAppearance(settings: Settings, p: AppearanceChange): Appear
   if (typeof p.notes === 'boolean') settings.set('home_notes', p.notes ? null : 'off')
   if (typeof p.motion === 'boolean') settings.set('home_notes_motion', p.motion ? null : 'off')
   if (typeof p.solid === 'boolean') settings.set('solid_surfaces', p.solid ? '1' : null)
+  if (typeof p.sounds === 'boolean') settings.set('sounds', p.sounds ? null : 'off')
+  if (typeof p.soundVolume === 'number')
+    settings.set(
+      'sound_volume',
+      String(
+        Number.isNaN(p.soundVolume) ? 0 : Math.min(100, Math.max(0, Math.round(p.soundVolume)))
+      )
+    )
   if (typeof p.theme === 'string' && THEMES.has(p.theme)) settings.set('app_theme', p.theme)
   if (p.topics === null) settings.set('home_notes_topics', null)
   else if (Array.isArray(p.topics)) {

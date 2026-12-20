@@ -195,6 +195,10 @@ export interface Appearance {
   look: LookChoice
   /** Solid surfaces: glass off, pop-ups and panels opaque (run 7, 2026-12-13). */
   solid: boolean
+  /** Button sounds on or off (v0.3.0 design §5); on unless he turned them off. */
+  sounds: boolean
+  /** How loud they are, 0 to 100 (30 unless he changed it). */
+  soundVolume: number
 }
 
 /** What `appearance:set` takes: only what changed, down to one field of the look. */
@@ -387,6 +391,7 @@ const ALLOWED: Record<Channel, true> = {
   'dictation:start': true,
   'dictation:sound': true,
   'dictation:stop': true,
+  'sound:sample': true,
   'appearance:get': true,
   'appearance:set': true,
   'graph:seen': true,

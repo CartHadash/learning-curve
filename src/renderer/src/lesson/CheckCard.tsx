@@ -10,6 +10,7 @@ import { MAX_PHOTOS, usePhotoUploads } from './photos'
 import { useKeys, useShortcut } from '../keyboard/useShortcut'
 import { optionIndexForKey } from '../keyboard/shortcuts'
 import { DrawnCheck } from '../components/DrawnCheck'
+import { useVerdictSound } from '../sound/useSound'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from '../../../shared/i18n'
 
@@ -479,6 +480,9 @@ function AnsweredCheck({ check, still }: { check: Check; still: boolean }): JSX.
       ? t('lesson.check.dont_know')
       : (a.latex ?? a.text ?? (a.photoPaths?.length ? t('lesson.check.answer_photos') : ''))
   const showOptions = check.kind === 'choice' && !!check.options?.length
+  // A tone when the verdict arrives while he is looking; never for a prediction or old history.
+  const card = useRef<HTMLDivElement>(null)
+  useVerdictSound(predict ? undefined : check.verdict, still, card)
 
   /** right: the correct answer. wrong: his pick when it wasn't (never on a prediction). */
   function markFor(i: number): 'right' | 'wrong' | 'picked' | undefined {
@@ -495,6 +499,7 @@ function AnsweredCheck({ check, still }: { check: Check; still: boolean }): JSX.
 
   return (
     <div
+      ref={card}
       className="check-card answered"
       data-verdict={predict ? 'prediction' : (check.verdict ?? 'none')}
       data-still={still || undefined}

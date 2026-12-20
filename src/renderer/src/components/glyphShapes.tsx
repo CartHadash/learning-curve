@@ -104,6 +104,13 @@ export const GLYPHS = {
       {dot(10.7, 8, 1.4)}
     </>
   ),
+  /** Sound: a speaker, and the sound it makes as the dot. */
+  sound: (
+    <>
+      <path d="M2.6 6.4h2.2L8 3.7v8.6L4.8 9.6H2.6z" />
+      {dot(11.7, 8, 1.4)}
+    </>
+  ),
   /** Personas: shoulders, and the dot as the head. */
   personas: (
     <>

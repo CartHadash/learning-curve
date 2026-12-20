@@ -45,6 +45,7 @@ import type { BriefChannel } from './brief/brief-service'
 import { readLook, readTheme, registerHomeHandlers } from './home/home-ipc'
 import { StudyClock } from './study/study-clock'
 import { registerDictationHandlers } from './dictation/dictation'
+import { registerSoundHandlers } from './app/sound-ipc'
 import { MarksRepo } from './db/marks-repo'
 import { mistakeBrief } from '../core/marks/mistake-brief'
 import { recurring } from '../core/marks/topic-stats'
@@ -414,6 +415,8 @@ app.whenReady().then(() => {
     ? join(process.resourcesPath, 'app.asar.unpacked', 'resources', 'bin', 'lc-pdftext')
     : join(app.getAppPath(), 'resources', 'bin', 'lc-pdftext')
   const pdf = new PdfText(pdfHelper)
+  // The button sounds' files sit in resources/sounds, beside the Swift helpers.
+  registerSoundHandlers(join(dirname(dirname(pdfHelper)), 'sounds'))
   // Dictation (run 4): the speech helper sits beside the PDF one.
   const dictation = registerDictationHandlers({
     bin: join(dirname(pdfHelper), 'lc-dictate'),

@@ -83,6 +83,7 @@ const NAMES = [
   'General',
   'AI model',
   'Appearance',
+  'Sound',
   'Personas',
   'Inbox',
   'Connections',

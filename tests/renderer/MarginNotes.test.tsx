@@ -63,6 +63,8 @@ function mount(
             motion: true,
             topics: null,
             solid: false,
+            sounds: true,
+            soundVolume: 30,
             theme: 'system',
             look: FIRST_OPEN_CHOICE
           }
@@ -130,6 +132,8 @@ describe('MarginNotes', () => {
         motion: true,
         topics: null,
         solid: false,
+        sounds: true,
+        soundVolume: 30,
         theme: 'system',
         look: FIRST_OPEN_CHOICE
       }
@@ -352,6 +356,8 @@ describe('MarginNotes', () => {
         motion: false,
         topics: null,
         solid: false,
+        sounds: true,
+        soundVolume: 30,
         theme: 'system',
         look: FIRST_OPEN_CHOICE
       }
@@ -392,6 +398,8 @@ describe('MarginNotes', () => {
         motion: false,
         topics: ['physics'],
         solid: false,
+        sounds: true,
+        soundVolume: 30,
         theme: 'system',
         look: FIRST_OPEN_CHOICE
       },
@@ -412,6 +420,8 @@ describe('MarginNotes', () => {
         motion: false,
         topics: ['music'],
         solid: false,
+        sounds: true,
+        soundVolume: 30,
         theme: 'system',
         look: FIRST_OPEN_CHOICE
       },
@@ -511,6 +521,8 @@ describe('MarginNotes', () => {
     motion: false,
     topics: null,
     solid: false,
+    sounds: true,
+    soundVolume: 30,
     theme: 'system',
     look: FIRST_OPEN_CHOICE
   }
@@ -647,6 +659,8 @@ describe('MarginNotes', () => {
         motion: false,
         topics: null,
         solid: false,
+        sounds: true,
+        soundVolume: 30,
         theme: 'system',
         look: FIRST_OPEN_CHOICE
       }
@@ -670,6 +684,8 @@ describe('MarginNotes', () => {
         motion: false,
         topics: ['art'],
         solid: false,
+        sounds: true,
+        soundVolume: 30,
         theme: 'system',
         look: FIRST_OPEN_CHOICE
       },

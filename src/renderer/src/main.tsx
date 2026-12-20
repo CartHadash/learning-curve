@@ -27,6 +27,7 @@ import App from './App'
 import { playOpening } from './app/opening'
 import { loadDictationPrefs } from './dictation/prefs'
 import { guardDrops } from './app/drop-guard'
+import { startSounds } from './sound/useSound'
 
 // A file dropped outside a drop zone does nothing (never opens in the window).
 guardDrops(window)
@@ -49,6 +50,7 @@ async function start(): Promise<void> {
   applyLook(readLookChoice(appearance?.look))
   applySolid(!!appearance?.solid)
   followLook()
+  startSounds(appearance)
   playOpening()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

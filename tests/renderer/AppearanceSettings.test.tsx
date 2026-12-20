@@ -30,6 +30,8 @@ const ALL_ON: Appearance = {
   motion: true,
   topics: null,
   solid: false,
+  sounds: true,
+  soundVolume: 30,
   theme: 'system',
   look: FIRST_OPEN_CHOICE
 }
@@ -89,6 +91,8 @@ describe('AppearanceSettings', () => {
       motion: true,
       topics: ['physics'],
       solid: false,
+      sounds: true,
+      soundVolume: 30,
       theme: 'system',
       look: FIRST_OPEN_CHOICE
     })

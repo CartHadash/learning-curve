@@ -5,6 +5,7 @@ export const SETTINGS_SECTIONS = [
   'general',
   'ai',
   'appearance',
+  'sound',
   'personas',
   'inbox',
   'connections',

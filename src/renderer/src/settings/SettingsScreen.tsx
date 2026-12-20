@@ -18,6 +18,7 @@ import { Guide } from '../guide/Guide'
 import { FirstRunContext } from '../first-run/FirstRunContext'
 import { ExtrasSetting } from './ExtrasSetting'
 import { PictureSetting } from './PictureSetting'
+import { SoundSettings } from './SoundSettings'
 import { TourSetting } from './TourSetting'
 import { UpdateSetting } from './UpdateSetting'
 import { Glyph } from '../components/icons'
@@ -30,6 +31,7 @@ const ICON: Record<SettingsSection, GlyphName> = {
   general: 'settings',
   ai: 'ai',
   appearance: 'appearance',
+  sound: 'sound',
   personas: 'personas',
   inbox: 'inbox',
   connections: 'connections',
@@ -112,6 +114,8 @@ function Section(props: { section: SettingsSection; inbox: ReactNode }): JSX.Ele
       return <AiChooser claudeStatus />
     case 'appearance':
       return <AppearanceSettings />
+    case 'sound':
+      return <SoundSettings />
     case 'personas':
       return (
         <>

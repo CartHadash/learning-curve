@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Popover } from './Popover'
+import { playSound } from '../../sound/useSound'
 import type { Side } from './placement'
 
 export interface MenuOption {
@@ -70,6 +71,7 @@ export function OptionMenu({
     if (disabled || open) return
     setActive(chosen && !chosen.disabled ? chosen.id : (enabled[0]?.id ?? ''))
     glideShown.current = false
+    playSound('soft')
     setOpen(true)
   }
   const close = (): void => setOpen(false)

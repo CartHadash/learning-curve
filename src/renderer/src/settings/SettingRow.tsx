@@ -1,4 +1,5 @@
 import { useId, type JSX, type ReactNode } from 'react'
+import { playSound } from '../sound/useSound'
 
 /**
  * One setting (Settings tab design 2026-12-04): its name and a line on what it does at the left,
@@ -50,7 +51,10 @@ export function Switch(props: {
       aria-labelledby={props.labelledBy}
       checked={props.checked}
       disabled={props.disabled}
-      onChange={(e) => props.onChange(e.target.checked)}
+      onChange={(e) => {
+        playSound(e.target.checked ? 'on' : 'off')
+        props.onChange(e.target.checked)
+      }}
     />
   )
 }

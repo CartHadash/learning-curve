@@ -3,7 +3,7 @@
  * app in tenth-of-a-second pieces and the words come back while he speaks. Pressing again waits
  * for the last words; typing in the box, or leaving the screen, ends it at once.
  */
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   NOTHING_HEARD,
@@ -19,6 +19,7 @@ import {
 } from '../../../core/dictation/words'
 import { DICTATION_EVENT } from '../../../shared/ipc'
 import { useDictationPrefs } from './prefs'
+import { setSoundQuiet } from '../sound/useSound'
 // Kept as a file of its own: folded into the page, the app's safety rule blocks it (fix run A).
 import workletUrl from './pcm-worklet.js?url&no-inline'
 
@@ -57,6 +58,13 @@ export function useDictation(
   const [state, setState] = useState<Listening>('idle')
   const [problem, setProblem] = useState<DictationProblem | null>(null)
   const live = useRef<Live | null>(null)
+  // A button sound must never land in a recording: the app is quiet from the moment the microphone
+  // opens until it is let go.
+  const quietKey = `dictation:${useId()}`
+  useEffect(() => {
+    setSoundQuiet(quietKey, state !== 'idle')
+    return () => setSoundQuiet(quietKey, false)
+  }, [state, quietKey])
   const dot = useRef<HTMLButtonElement | null>(null)
 
   const voice = (level: number): void => {

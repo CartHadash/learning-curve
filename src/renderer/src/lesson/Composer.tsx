@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Glyph } from '../components/icons'
 import { Popover } from '../components/menu/Popover'
 import { DictationDot } from '../dictation/DictationDot'
+import { playSound } from '../sound/useSound'
 
 /**
  * The message box under the lesson. He can always write to the teacher: ask, steer, or say something
@@ -47,6 +48,7 @@ export function Composer({
 
   function send(): void {
     if (!canSend) return
+    playSound('press')
     onSend(text.trim())
     setText('')
   }

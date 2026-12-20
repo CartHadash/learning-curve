@@ -4,6 +4,7 @@
     "general": "General",
     "ai": "AI model",
     "appearance": "Appearance",
+    "sound": "Sound",
     "personas": "Personas",
     "inbox": "Inbox",
     "brief": "Daily brief",
@@ -56,6 +57,12 @@
     "history_no_file": "No file of yours has this name, or more than one does.",
     "history_no_question": "No single question on this page or with this key.",
     "history_more": "and {{count}} more rows."
+  },
+  "sound": {
+    "title": "Button sounds",
+    "text": "Small clicks when you press a button or change a switch. Never while you type.",
+    "volume": "Volume",
+    "volume_text": "How loud they are. Let go of the slider to hear it."
   },
   "appearance": {
     "theme": "Theme",
