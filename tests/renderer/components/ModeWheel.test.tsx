@@ -11,14 +11,11 @@ vi.mock('../../../src/renderer/src/sound/useSound', () => ({
 import { ModeWheel } from '../../../src/renderer/src/components/ModeWheel'
 
 let clock = 1000
-const invoke = vi.fn(async () => undefined)
 
 beforeEach(() => {
   clock = 1000
   played.calls.length = 0
-  invoke.mockClear()
   vi.spyOn(performance, 'now').mockImplementation(() => clock)
-  ;(window as unknown as { lc: unknown }).lc = { invoke }
 })
 afterEach(() => {
   cleanup()
@@ -58,6 +55,30 @@ describe('ModeWheel', () => {
     expect(wheel().textContent).toContain('Practice')
     expect(wheel().textContent).not.toContain('Teach')
     expect(wheel().textContent).not.toContain('Project')
+  })
+
+  it('stands alone: no dots and no line under the word', () => {
+    const { container } = render(<Harness />)
+    expect(container.querySelector('.mode-wheel-dots')).toBeNull()
+    expect(container.querySelectorAll('i').length).toBe(0)
+    expect(container.querySelector('.mode-wheel-word')).not.toBeNull()
+  })
+
+  it("a second scroll started while the first one's tail still runs moves again", () => {
+    const seen: StartMode[] = []
+    render(<Harness seen={seen} />)
+    // A flick: ramp up, then a fading tail.
+    for (const d of [10, 25, 40, 36, 30, 24, 18, 14, 10, 8, 6, 5]) {
+      fireEvent.wheel(wheel(), { deltaY: d })
+      clock += 16
+    }
+    expect(seen).toEqual(['practice'])
+    // The tail is still going when the next swipe rises out of it.
+    for (const d of [14, 26, 40, 30]) {
+      fireEvent.wheel(wheel(), { deltaY: d })
+      clock += 16
+    }
+    expect(seen).toEqual(['practice', 'project'])
   })
 
   it('wheel down moves teach to practice, and wheel up goes back', () => {
@@ -146,23 +167,13 @@ describe('ModeWheel', () => {
     expect(noise.defaultPrevented).toBe(true)
   })
 
-  it('each step plays the knob and taps the trackpad; the ends make no sound', () => {
+  it('each step plays the knob; the ends make no sound', () => {
     render(<Harness start="project" />)
     flick(wheel(), 1)
     fireEvent.keyDown(wheel(), { key: 'ArrowDown' })
     expect(played.calls).toEqual([])
-    expect(invoke).not.toHaveBeenCalled()
     fireEvent.keyDown(wheel(), { key: 'ArrowUp' })
     expect(played.calls).toEqual(['knob'])
-    expect(invoke).toHaveBeenCalledWith('haptic:tap', undefined)
-  })
-
-  it('a trackpad tap that fails changes nothing', () => {
-    invoke.mockRejectedValueOnce(new Error('No handler registered'))
-    const seen: StartMode[] = []
-    render(<Harness seen={seen} />)
-    fireEvent.click(wheel())
-    expect(seen).toEqual(['practice'])
   })
 
   it('follows a mode that changed from outside, such as a picked note', () => {

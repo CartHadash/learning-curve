@@ -46,6 +46,8 @@ export function SoundSettings(): JSX.Element | null {
             <div className="sitting-setting">
               <Slider
                 aria-labelledby={labelId}
+                // It plays its own sample when let go: no tick per step on top of that.
+                data-no-tick=""
                 min={0}
                 max={100}
                 step={5}

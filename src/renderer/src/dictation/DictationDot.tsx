@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDictation } from './useDictation'
 import { addBox, pickBox, useBoxInUse } from './boxInUse'
+import { playSound } from '../sound/useSound'
 
 interface DotProps {
   text: string
@@ -65,6 +66,21 @@ function Dot({ text, onText, corner }: DotProps): JSX.Element {
   // Each press lets one wave go; a new press takes the place of the last one's.
   const [wave, setWave] = useState(0)
 
+  // A press that starts dictation sounds at once, before the microphone opens (the app goes quiet
+  // from then on, so it never lands in the recording). A press that stops it sounds once the
+  // microphone is let go and the app is no longer quiet.
+  const stopped = useRef(false)
+  useEffect(() => {
+    if (state !== 'idle' || !stopped.current) return
+    stopped.current = false
+    playSound('soft')
+  }, [state])
+  const press = (el: HTMLElement): void => {
+    if (el.closest('.tour-stage')) return
+    if (on) stopped.current = true
+    else playSound('press')
+  }
+
   // The dot leans toward a pointer that comes near, and straightens when it goes.
   useEffect(() => {
     const el = dot.current
@@ -114,6 +130,7 @@ function Dot({ text, onText, corner }: DotProps): JSX.Element {
         onClick={(e) => {
           if (e.detail === 0) contact(e.currentTarget, null, null)
           setWave((w) => w + 1)
+          press(e.currentTarget)
           toggle()
         }}
       >

@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { START_MODES, type StartMode } from '../../../core/lesson/lesson-options'
-import { createWheelGate } from '../../../core/home/wheel-gate'
-import { playSound } from '../sound/useSound'
+import { stepFeedback, useWheelStep } from './useWheelStep'
 
 /** How far the word slides in or out of place, and how far it bumps at either end. */
 const SLIDE = 12
@@ -15,8 +14,7 @@ const SPRING = { type: 'spring', stiffness: 520, damping: 40 } as const
  * Scrolling over it moves one step per gesture, up for the one before and down for the next (the
  * wheel gate absorbs a flick's momentum); it stops at the ends. Clicking moves to the next and
  * wraps round from the last, and the arrow keys step. Each step slides the word on a short spring,
- * clicks like a knob and gives the trackpad a tap (a mouse has none). The page never scrolls while
- * the pointer is on the word.
+ * clicks like a knob. The page never scrolls while the pointer is on the word.
  */
 export function ModeWheel({
   value,
@@ -38,9 +36,7 @@ export function ModeWheel({
 
   const go = (to: number): void => {
     if (to === index) return
-    playSound('knob')
-    // A tap on the trackpad; where there is none, or the helper is missing, nothing happens.
-    void Promise.resolve(window.lc.invoke('haptic:tap', undefined)).catch(() => undefined)
+    stepFeedback()
     onChange(START_MODES[to])
   }
   /** One step in a direction; at an end it only bumps, with no sound. */
@@ -53,24 +49,7 @@ export function ModeWheel({
     go(to)
   }
 
-  // The wheel is listened to by hand: React's own wheel handler is passive, and a passive one
-  // cannot stop the page scrolling.
-  const gate = useRef(createWheelGate())
-  const stepRef = useRef(step)
-  useEffect(() => {
-    stepRef.current = step
-  })
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    const onWheel = (e: WheelEvent): void => {
-      e.preventDefault()
-      const dir = gate.current.feed(e.deltaY, performance.now())
-      if (dir) stepRef.current(dir)
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [])
+  useWheelStep(box, step)
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -117,11 +96,6 @@ export function ModeWheel({
           </motion.span>
         </AnimatePresence>
       </motion.span>
-      <span className="mode-wheel-dots" aria-hidden="true">
-        {START_MODES.map((m) => (
-          <i key={m} data-on={m === value || undefined} />
-        ))}
-      </span>
     </span>
   )
 }

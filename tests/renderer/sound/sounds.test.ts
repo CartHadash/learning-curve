@@ -58,6 +58,11 @@ describe('sounds', () => {
     __setSoundDepsForTests(null)
   })
 
+  it('a level scales the set volume, for the sounds meant to be barely there', () => {
+    playSound('knob', 0.4)
+    expect(audio.started[0].gain).toBeCloseTo(0.12)
+  })
+
   it('plays nothing when disabled', () => {
     configureSounds({ enabled: false, volume: 30, muted: () => false })
     playSound('soft')

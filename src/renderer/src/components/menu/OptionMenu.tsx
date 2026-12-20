@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Popover } from './Popover'
 import { playSound } from '../../sound/useSound'
 import type { Side } from './placement'
+import { stepFeedback, useWheelStep } from '../useWheelStep'
 
 export interface MenuOption {
   id: string
@@ -107,6 +108,22 @@ export function OptionMenu({
     const i = enabled.findIndex((o) => o.id === active)
     move(enabled[Math.max(0, Math.min(enabled.length - 1, i + dir))])
   }
+
+  // Scrolling over the closed pill steps to the option before or after the chosen one, skipping
+  // disabled ones and crossing groups; at either end nothing happens. Clicking still opens it.
+  useWheelStep(
+    pill,
+    (dir) => {
+      if (open) return
+      const i = enabled.findIndex((o) => o.id === value)
+      // A chosen option that is gone or disabled: down goes to the first, up to the last.
+      const to = i < 0 ? enabled[dir > 0 ? 0 : enabled.length - 1] : enabled[i + dir]
+      if (!to) return
+      stepFeedback()
+      onChange(to.id)
+    },
+    !disabled
+  )
 
   const onListKey = (e: React.KeyboardEvent): void => {
     if (e.key === 'Escape') return // Popover closes and refocuses the pill

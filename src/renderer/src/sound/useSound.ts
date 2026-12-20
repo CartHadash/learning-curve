@@ -17,6 +17,11 @@ export function setSoundQuiet(reason: string, on: boolean): void {
 /** Whether anything asked for quiet. */
 export const soundsQuiet = (): boolean => quiet.size > 0
 
+/** A slider's tick is this share of the set volume: there, but far quieter than a button. */
+export const SLIDER_TICK_LEVEL = 0.4
+/** The shortest time between two ticks while a slider is dragged. */
+export const SLIDER_TICK_MS = 60
+
 function apply(a: Pick<Appearance, 'sounds' | 'soundVolume'> | null | undefined): void {
   const enabled = a?.sounds !== false && a != null
   configureSounds({ enabled, volume: a?.soundVolume ?? 30, muted: soundsQuiet })
@@ -27,7 +32,9 @@ function apply(a: Pick<Appearance, 'sounds' | 'soundVolume'> | null | undefined)
 /**
  * Starts the button sounds with the stored settings and keeps them following the settings screen.
  * The one delegated listener plays a click for every `.btn` button (a fuller press for the
- * primary ones), so no button needs wiring by hand. Nothing here listens to typing, hovering or
+ * primary ones), so no button needs wiring by hand. A second one ticks, very softly, for each
+ * step of any range slider while it is dragged or moved by key (a slider that sounds on its own
+ * says so with `data-no-tick`). Nothing here listens to typing, hovering or
  * links, and nothing on the tour's stage can be clicked.
  */
 export function startSounds(
@@ -40,11 +47,22 @@ export function startSounds(
     if (!el || (el as HTMLButtonElement).disabled || el.closest('.tour-stage')) return
     playSound(el.classList.contains('btn-primary') ? 'press' : 'soft')
   }
+  let lastTick = -Infinity
+  const tick = (e: Event): void => {
+    const el = e.target instanceof HTMLInputElement && e.target.type === 'range' ? e.target : null
+    if (!el || el.disabled || el.dataset.noTick !== undefined || el.closest('.tour-stage')) return
+    const now = performance.now()
+    if (now - lastTick < SLIDER_TICK_MS) return
+    lastTick = now
+    playSound('knob', SLIDER_TICK_LEVEL)
+  }
   window.addEventListener(APPEARANCE_CHANGED, changed)
   document.addEventListener('click', click)
+  document.addEventListener('input', tick)
   return () => {
     window.removeEventListener(APPEARANCE_CHANGED, changed)
     document.removeEventListener('click', click)
+    document.removeEventListener('input', tick)
   }
 }
 

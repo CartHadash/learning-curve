@@ -3,15 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useRef, type JSX } from 'react'
 
-const played = vi.hoisted(() => ({ calls: [] as string[] }))
+const played = vi.hoisted(() => ({ calls: [] as string[], levels: [] as (number | undefined)[] }))
 vi.mock('../../../src/renderer/src/sound/sounds', async (orig) => {
   const real = await orig<typeof import('../../../src/renderer/src/sound/sounds')>()
   return {
     ...real,
     loadSounds: vi.fn(async () => undefined),
-    playSound: (name: string) => {
+    playSound: (name: string, level?: number) => {
       // The real gate (on/off, quiet) still decides: play only what it lets through.
       played.calls.push(name)
+      played.levels.push(level)
     },
     configureSounds: vi.fn(real.configureSounds)
   }
@@ -109,6 +110,60 @@ describe('startSounds', () => {
     expect(soundsQuiet()).toBe(true)
     setSoundQuiet('dictation:1', false)
     expect(soundsQuiet()).toBe(false)
+  })
+})
+
+describe('startSounds: range sliders', () => {
+  let stop: () => void
+  let clock = 1000
+  const nudge = (el: Element): void => {
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    clock += 70
+  }
+  beforeEach(() => {
+    played.calls.length = 0
+    played.levels.length = 0
+    clock = 1000
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    stop = startSounds({ sounds: true, soundVolume: 30 })
+  })
+  afterEach(() => {
+    stop()
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('ticks softly for each step of a range slider', () => {
+    const { getByLabelText } = render(<input type="range" aria-label="time" />)
+    nudge(getByLabelText('time'))
+    nudge(getByLabelText('time'))
+    expect(played.calls).toEqual(['knob', 'knob'])
+    expect(played.levels).toEqual([0.4, 0.4])
+  })
+
+  it('is throttled: a fast drag ticks about every 60 ms, not on every event', () => {
+    const { getByLabelText } = render(<input type="range" aria-label="time" />)
+    const el = getByLabelText('time')
+    for (let i = 0; i < 20; i++) {
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+      clock += 10
+    }
+    expect(played.calls.length).toBe(4)
+  })
+
+  it('leaves other inputs, a disabled slider, the sound volume slider and the tour stage alone', () => {
+    const { getByLabelText } = render(
+      <>
+        <input aria-label="text" />
+        <input type="range" aria-label="off" disabled />
+        <input type="range" aria-label="volume" data-no-tick="" />
+        <div className="tour-stage">
+          <input type="range" aria-label="staged" />
+        </div>
+      </>
+    )
+    for (const name of ['text', 'off', 'volume', 'staged']) nudge(getByLabelText(name))
+    expect(played.calls).toEqual([])
   })
 })
 

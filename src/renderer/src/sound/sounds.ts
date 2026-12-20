@@ -116,10 +116,13 @@ function start(name: SoundName, buffer: AudioBuffer, gainValue: number): void {
   source.start(0, sample + 1, length)
 }
 
-/** Plays one of the sound's samples, unless sounds are off, muted or too close to the last. */
-export function playSound(name: SoundName): void {
+/**
+ * Plays one of the sound's samples, unless sounds are off, muted or too close to the last.
+ * `level` (0 to 1) scales the set volume, for the sounds meant to be barely there.
+ */
+export function playSound(name: SoundName, level = 1): void {
   if (!setup.enabled || setup.muted()) return
-  const gain = Math.min(100, Math.max(0, setup.volume)) / 100
+  const gain = (Math.min(100, Math.max(0, setup.volume)) / 100) * Math.min(1, Math.max(0, level))
   if (gain === 0) return
   const now = deps.now()
   if (now - lastAt < SOUND_GAP_MS) return

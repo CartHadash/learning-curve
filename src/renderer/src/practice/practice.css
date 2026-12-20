@@ -114,7 +114,6 @@
 /* The mode as one word (v0.3.0): scroll over it, click it or use the arrow keys. The word slides
    vertically on a spring, in and out of one grid cell so the two overlap while it moves. */
 .mode-wheel {
-  gap: 6px;
   align-items: center;
   cursor: ns-resize;
   user-select: none;
@@ -131,7 +130,8 @@
   min-width: 9ch;
   overflow: hidden;
   padding: 2px 0 1px;
-  border-bottom: 1px solid var(--text);
+  justify-items: center;
+  text-align: center;
   font-size: 13.5px;
   font-weight: 700;
   color: var(--text);
@@ -139,25 +139,4 @@
 
 .mode-wheel-name {
   grid-area: 1 / 1;
-}
-
-/* Three small dots, the one you are on filled: where you are among the modes. */
-.mode-wheel-dots {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.mode-wheel-dots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--muted);
-  opacity: 0.45;
-  transition: opacity var(--dur-1) var(--ease);
-}
-
-.mode-wheel-dots i[data-on] {
-  opacity: 1;
-  background: var(--text);
 }
