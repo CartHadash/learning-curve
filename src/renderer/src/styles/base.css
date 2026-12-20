@@ -238,19 +238,21 @@ h1 {
 
 .side-filter {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Four words (Teach, Practice, Project, All), each as wide as it needs. */
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
   padding: 2px;
   border: 1px solid var(--line);
   border-radius: var(--radius-option);
 }
 
 .side-filter-option {
-  padding: 3px 0;
+  padding: 3px 6px;
   border-radius: 5px;
   text-align: center;
   cursor: pointer;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .side-filter-option[data-on] {

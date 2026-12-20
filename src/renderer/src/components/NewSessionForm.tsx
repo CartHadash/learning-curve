@@ -1,7 +1,11 @@
 import { useContext, useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MAX_GOAL_LENGTH } from '../../../shared/ipc'
-import { DEFAULT_LESSON_OPTIONS, type LessonOptions } from '../../../core/lesson/lesson-options'
+import {
+  DEFAULT_LESSON_OPTIONS,
+  type LessonOptions,
+  type StartMode
+} from '../../../core/lesson/lesson-options'
 import type { Session } from '../../../core/types'
 import { LessonOptionsPicker } from './LessonOptionsPicker'
 import { DictationDot } from '../dictation/DictationDot'
@@ -14,7 +18,7 @@ import type { DeadlineRow } from '../../../shared/ipc'
 import { GraphPicker } from '../practice/GraphPicker'
 import { clearDraft, readDraft, saveDraft } from './new-chat-draft'
 import { usePersonas } from './usePersonas'
-import { motion } from 'motion/react'
+import { ModeWheel } from './ModeWheel'
 import { MarginNotes, type PickedNote } from '../home/MarginNotes'
 import { fly } from '../home/flight'
 import { useHomeNotes } from '../home/useHomeNotes'
@@ -33,7 +37,7 @@ const reducedMotion = (): boolean =>
 /** What a picked note replaced, so Undo can put it back. */
 interface Replaced {
   goal: string
-  mode: 'teach' | 'practice'
+  mode: StartMode
   targets: number[]
   targetTexts: Record<number, string>
 }
@@ -56,7 +60,9 @@ export function NewSessionForm({
     goal: string,
     sources: string[],
     options: LessonOptions,
-    practice?: { targets: number[] }
+    practice?: { targets: number[] },
+    /** Project mode: a lesson he finishes by making something (v0.3.0). */
+    project?: boolean
   ) => Promise<void>
   /** His most recent unfinished lesson, offered under the box. */
   resume?: Session | null
@@ -66,8 +72,8 @@ export function NewSessionForm({
   onDeadlines?: () => void
   /** Fading ideas to review (final-version part 4), and their flashcards. */
   review?: HomeReview
-  /** Teach or practice to start in (the sidebar's Practice asks for practice). */
-  initialMode?: 'teach' | 'practice'
+  /** The mode to start in (the sidebar's Practice asks for practice). */
+  initialMode?: StartMode
   /** Each change puts the cursor in the goal box (the sidebar's New lesson). */
   focusSignal?: number
   /** Puts the cursor in the goal box when home opens (New lesson from another screen). */
@@ -85,7 +91,7 @@ export function NewSessionForm({
   const [options, setOptions] = useState<LessonOptions>(draft?.options ?? DEFAULT_LESSON_OPTIONS)
   // Shown at his default until he picks another; the main process fills the default in too.
   const { list: personas } = usePersonas()
-  const [mode, setMode] = useState<'teach' | 'practice'>(initialMode ?? draft?.mode ?? 'teach')
+  const [mode, setMode] = useState<StartMode>(initialMode ?? draft?.mode ?? 'teach')
   // Each time the sidebar asks again (Practice clicked), switch to the mode it asks for.
   const [asked, setAsked] = useState({ mode: initialMode, signal: focusSignal })
   if (asked.mode !== initialMode || asked.signal !== focusSignal) {
@@ -112,7 +118,7 @@ export function NewSessionForm({
       .then((o) => {
         if (!live || !o) return
         setOptions(o)
-        if (o.mode === 'practice' && !startMode.current) setMode('practice')
+        if ((o.mode === 'practice' || o.mode === 'project') && !startMode.current) setMode(o.mode)
       })
       .catch(() => undefined)
     return () => {
@@ -123,6 +129,7 @@ export function NewSessionForm({
   const [targetTexts, setTargetTexts] = useState<Record<number, string>>(draft?.targetTexts ?? {})
   const [picking, setPicking] = useState(false)
   const practice = mode === 'practice'
+  const project = mode === 'project'
   const [goal, setGoal] = useState(draft?.goal ?? '')
   const [files, setFiles] = useState<string[]>(draft?.files ?? [])
   useEffect(() => {
@@ -170,6 +177,7 @@ export function NewSessionForm({
     setError(null)
     try {
       if (practice) await onCreate(trimmed, [], options, { targets })
+      else if (project) await onCreate(trimmed, files, options, undefined, true)
       else await onCreate(trimmed, files, options)
       // Starting a lesson usually swaps home away before this line, so the state below never
       // lands; the draft itself must be forgotten here.
@@ -212,7 +220,8 @@ export function NewSessionForm({
       await fly(n.from, to, n.title, n.font, parseFloat(cs.fontSize) || 15).catch(() => undefined)
     }
     if (mine !== run.current) return
-    setMode(n.mode)
+    // A topic picked while making a project is the topic of that project.
+    setMode(n.mode === 'teach' && mode === 'project' ? 'project' : n.mode)
     setTargets([])
     setGlow(true)
     filled.current = n.prompt
@@ -264,7 +273,15 @@ export function NewSessionForm({
   return (
     <div className="start-screen">
       <div className="start-column" ref={column}>
-        <h1 className="start-title">{t('app.home.title')}</h1>
+        <h1 className="start-title">
+          {t(
+            project
+              ? 'app.home.title_project'
+              : practice
+                ? 'app.home.title_practice'
+                : 'app.home.title'
+          )}
+        </h1>
         <div className="start-composer">
           {practice && targets.length > 0 && (
             <div className="source-strip" aria-label={t('app.home.targets_label')}>
@@ -319,7 +336,13 @@ export function NewSessionForm({
               <textarea
                 ref={goalRef}
                 className="goal-input"
-                aria-label={practice ? t('app.home.goal_practice_label') : t('app.home.goal_label')}
+                aria-label={
+                  practice
+                    ? t('app.home.goal_practice_label')
+                    : project
+                      ? t('app.home.goal_project_label')
+                      : t('app.home.goal_label')
+                }
                 value={goal}
                 rows={2}
                 maxLength={MAX_GOAL_LENGTH}
@@ -375,7 +398,9 @@ export function NewSessionForm({
                       : t('app.home.starting')
                     : practice
                       ? t('app.home.start_practice')
-                      : t('app.home.start_lesson')}
+                      : project
+                        ? t('app.home.start_project')
+                        : t('app.home.start_lesson')}
                 </button>
               </div>
             </div>
@@ -389,29 +414,7 @@ export function NewSessionForm({
                 if (pulsing && e.animationName === 'tour-pill-pulse') setPulsed(pulse)
               }}
             >
-              <div className="mode-switch" role="radiogroup" aria-label={t('app.home.mode_label')}>
-                {(['teach', 'practice'] as const).map((m) => (
-                  <label key={m} className="mode-option" data-on={mode === m || undefined}>
-                    {/* The thumb slides between the two on a spring (Motion's shared layout). */}
-                    {mode === m && (
-                      <motion.span
-                        layoutId="start-mode-thumb"
-                        className="mode-thumb"
-                        aria-hidden="true"
-                        transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                      />
-                    )}
-                    <input
-                      type="radio"
-                      name="start-mode"
-                      aria-label={t(`app.home.modes.${m}`)}
-                      checked={mode === m}
-                      onChange={() => setMode(m)}
-                    />
-                    <span className="mode-name">{t(`app.home.modes.${m}`)}</span>
-                  </label>
-                ))}
-              </div>
+              <ModeWheel value={mode} onChange={setMode} />
               <LessonOptionsPicker
                 value={options}
                 onChange={setOptions}

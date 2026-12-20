@@ -10,6 +10,10 @@ export { isPersonaId }
  * current version of each model. Effort is the Agent SDK's effort setting.
  */
 
+/** What the start box is making: a lesson, practice, or a project (v0.3.0), in this order. */
+export type StartMode = 'teach' | 'practice' | 'project'
+export const START_MODES: readonly StartMode[] = ['teach', 'practice', 'project']
+
 export type ModelId = 'sonnet' | 'opus' | 'haiku'
 export type EffortId = 'low' | 'medium' | 'high'
 
@@ -18,8 +22,8 @@ export interface LessonOptions {
   effort: EffortId
   /** How Claude teaches (tutor personas design 2026-12-03); absent: his default persona. */
   persona?: string
-  /** Whether the start screen was last used to teach or to practise (absent: teach). */
-  mode?: 'teach' | 'practice'
+  /** Which mode the start screen was last used in (absent: teach). */
+  mode?: StartMode
 }
 
 export const MODELS: ReadonlyArray<{
@@ -57,7 +61,7 @@ export function parseLessonOptions(
   fallback: LessonOptions = DEFAULT_LESSON_OPTIONS
 ): LessonOptions {
   const o = typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {}
-  const mode = o.mode === 'practice' || o.mode === 'teach' ? o.mode : fallback.mode
+  const mode = START_MODES.find((m) => m === o.mode) ?? fallback.mode
   const persona = isPersonaId(o.persona) ? o.persona : fallback.persona
   return {
     model: isModel(o.model) ? o.model : fallback.model,

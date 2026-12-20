@@ -289,7 +289,7 @@ export function Tour({
 
   const rowName = (row: (typeof ROWS)[number]): string =>
     row === 'mode'
-      ? `${t('app.home.modes.teach')} / ${t('app.home.modes.practice')}`
+      ? `${t('app.home.modes.teach')} / ${t('app.home.modes.practice')} / ${t('app.home.modes.project')}`
       : row === 'style'
         ? `${t('app.options.voice')} / ${t('app.options.shape')}`
         : t(`app.options.${row}`)

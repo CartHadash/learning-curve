@@ -1,4 +1,4 @@
-import type { LessonOptions } from '../../../core/lesson/lesson-options'
+import type { LessonOptions, StartMode } from '../../../core/lesson/lesson-options'
 
 /**
  * What he has typed or chosen in the new-lesson box but not sent. It lives in memory, so it lasts
@@ -9,7 +9,7 @@ export interface NewChatDraft {
   files: string[]
   targets: number[]
   targetTexts: Record<number, string>
-  mode: 'teach' | 'practice'
+  mode: StartMode
   options: LessonOptions
 }
 

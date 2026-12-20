@@ -30,6 +30,8 @@ export interface AppChannels {
   }
   /** A piece of sound from the window's microphone (16 kHz, one channel, 16-bit samples). */
   'dictation:sound': { req: ArrayBuffer; res: void }
+  /** A tap on the Mac's trackpad as the start box's mode changes (v0.3.0): nothing without a Force Touch trackpad. */
+  'haptic:tap': { req: void; res: void }
   /** The bytes of one button sound's file (v0.3.0 design §5): the window decodes and plays it. */
   'sound:sample': { req: { name: 'knob' | 'press' | 'soft' | 'on' | 'off' }; res: Uint8Array }
   /** He is done speaking. `now` drops the last words instead of waiting for them. */

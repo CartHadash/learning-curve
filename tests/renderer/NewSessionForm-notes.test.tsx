@@ -42,8 +42,17 @@ afterEach(() => {
 })
 
 const box = (): HTMLTextAreaElement => screen.getByRole('textbox') as HTMLTextAreaElement
-const radio = (name: string): HTMLInputElement =>
-  screen.getByRole('radio', { name }) as HTMLInputElement
+/** The mode word's own description, such as "Practice, 2 of 3". */
+const modeText = (): string | null => screen.getByRole('spinbutton').getAttribute('aria-valuetext')
+const MODES = ['Teach', 'Practice', 'Project']
+/** Moves the mode word to the one named, with the arrow keys. */
+function chooseMode(name: string): void {
+  const word = screen.getByRole('spinbutton')
+  const from = MODES.findIndex((m) => modeText()?.startsWith(m))
+  const to = MODES.indexOf(name)
+  for (let i = from; i !== to; i += Math.sign(to - from))
+    fireEvent.keyDown(word, { key: to > from ? 'ArrowDown' : 'ArrowUp' })
+}
 
 async function pick(mode: 'teach' | 'practice'): Promise<void> {
   ctl.picked = pickOf(mode)
@@ -65,7 +74,7 @@ describe('NewSessionForm: a picked note', () => {
     render(<Form onCreate={onCreate} />)
     await pick('practice')
     expect(box().value).toBe(PROMPT)
-    expect(radio('Practice').checked).toBe(true)
+    expect(modeText()).toBe('Practice, 2 of 3')
     expect(document.activeElement).toBe(box())
     expect(box().selectionStart).toBe(PROMPT.length)
     expect(onCreate).not.toHaveBeenCalled()
@@ -103,9 +112,9 @@ describe('NewSessionForm: a picked note', () => {
     })
     render(<Form />)
     await pick('teach')
-    expect(radio('Teach').checked).toBe(true)
+    expect(modeText()).toBe('Teach, 1 of 3')
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(radio('Practice').checked).toBe(true)
+    expect(modeText()).toBe('Practice, 2 of 3')
     expect(box().value).toBe('distance to a plane')
     expect(screen.getByText('The normal of ax+by+cz=d is (a,b,c)')).toBeTruthy()
   })
@@ -273,12 +282,12 @@ describe('NewSessionForm: a picked note', () => {
     const onCreate = vi.fn(async () => undefined)
     render(<Form onCreate={onCreate} />)
     await pick('practice')
-    expect(radio('Practice').checked).toBe(true)
+    expect(modeText()).toBe('Practice, 2 of 3')
     // Practice works from his ideas, not files: the strip steps aside.
     expect(screen.queryByText('notes.pdf')).toBeNull()
-    fireEvent.click(radio('Teach'))
+    chooseMode('Teach')
     expect(screen.getByText('notes.pdf')).toBeTruthy()
-    fireEvent.click(radio('Practice'))
+    chooseMode('Practice')
     await act(async () => {
       fireEvent.keyDown(box(), { key: 'Enter', metaKey: true })
       await vi.advanceTimersByTimeAsync(10)

@@ -26,6 +26,32 @@ describe('filterSessions', () => {
     expect(filterSessions(all, '', 'practice').map((x) => x.id)).toEqual(['c'])
   })
 
+  it('lists projects apart: teach leaves them out, project keeps only them, all has them', () => {
+    const list = [
+      ...all,
+      { ...s('p', 'A weather station', 'lesson'), isProject: true },
+      { ...s('q', 'Old lesson', 'lesson'), isProject: false }
+    ]
+    expect(filterSessions(list, '', 'project').map((x) => x.id)).toEqual(['p'])
+    expect(filterSessions(list, '', 'teach').map((x) => x.id)).toEqual(['a', 'b', 'q'])
+    expect(filterSessions(list, '', 'practice').map((x) => x.id)).toEqual(['c'])
+    expect(filterSessions(list, '', 'all')).toHaveLength(5)
+    expect(filterSessions(list, 'weather', 'project').map((x) => x.id)).toEqual(['p'])
+  })
+
+  it('remembers the project filter, and reads an unknown stored one as all', () => {
+    const mem = new Map<string, string>()
+    const store = (): Storage =>
+      ({
+        getItem: (k: string) => mem.get(k) ?? null,
+        setItem: (k: string, v: string) => void mem.set(k, v)
+      }) as Storage
+    saveSessionFilter('project', store)
+    expect(loadSessionFilter(store)).toBe('project')
+    mem.set('lc.sessionFilter', 'nonsense')
+    expect(loadSessionFilter(store)).toBe('all')
+  })
+
   it('keeps everything for a blank search', () => {
     expect(filterSessions(all, '   ', 'all')).toHaveLength(3)
   })

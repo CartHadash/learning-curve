@@ -182,7 +182,7 @@ describe('Sidebar', () => {
     const group = screen.getByRole('radiogroup', { name: 'Which lessons' })
     expect(
       Array.from(group.querySelectorAll('input')).map((r) => r.getAttribute('aria-label'))
-    ).toEqual(['Teach', 'Practice', 'All'])
+    ).toEqual(['Teach', 'Practice', 'Project', 'All'])
   })
 
   it('searches lesson titles and filters by kind', () => {

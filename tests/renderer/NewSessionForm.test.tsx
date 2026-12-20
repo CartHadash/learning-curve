@@ -86,11 +86,11 @@ describe('NewSessionForm', () => {
     expect(onCreate).toHaveBeenCalledWith('Vectors', [], { model: 'opus', effort: 'low' })
   })
 
-  it('names Teach and Practice on the radios themselves, for any screen reader or audit', () => {
+  it('shows the mode as one word that a screen reader can read and step', () => {
     render(<NewSessionForm onCreate={vi.fn()} />)
-    const group = screen.getByRole('radiogroup', { name: 'Teach or practise' })
-    const radios = Array.from(group.querySelectorAll('input[type="radio"]'))
-    expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['Teach', 'Practice'])
+    const wheel = screen.getByRole('spinbutton', { name: 'Mode' })
+    expect(wheel.getAttribute('aria-valuetext')).toBe('Teach, 1 of 3')
+    expect(wheel.textContent).toBe('Teach')
   })
 
   it('is only the question, the box and its quiet lines: no Today card, resume card or graph', async () => {
@@ -134,7 +134,7 @@ describe('NewSessionForm', () => {
   it('practice mode sends kind practice with the topic and chosen ideas', async () => {
     const onCreate = vi.fn(async () => undefined)
     render(<NewSessionForm onCreate={onCreate} />)
-    fireEvent.click(screen.getByRole('radio', { name: /practice/i }))
+    fireEvent.click(screen.getByRole('spinbutton'))
     fireEvent.change(screen.getByLabelText(/what to practise/i), { target: { value: 'Planes' } })
     fireEvent.click(screen.getByRole('button', { name: /choose ideas from your graph/i }))
     fireEvent.click(await screen.findByRole('checkbox', { name: /the normal of/i }))
@@ -145,10 +145,42 @@ describe('NewSessionForm', () => {
     )
   })
 
+  it('project mode asks what to build and starts a project, with its files', async () => {
+    const onCreate = vi.fn(async () => undefined)
+    render(<NewSessionForm onCreate={onCreate} />)
+    const wheel = screen.getByRole('spinbutton')
+    fireEvent.keyDown(wheel, { key: 'ArrowDown' })
+    fireEvent.keyDown(wheel, { key: 'ArrowDown' })
+    expect(screen.getByRole('heading', { name: 'What do you want to build?' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/what to build/i), {
+      target: { value: 'A weather log' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: /start project/i }))
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith('A weather log', [], expect.anything(), undefined, true)
+    )
+  })
+
+  it('practice mode has its own question', () => {
+    render(<NewSessionForm onCreate={vi.fn()} />)
+    fireEvent.click(screen.getByRole('spinbutton'))
+    expect(screen.getByRole('heading', { name: 'What do you want to practise?' })).toBeTruthy()
+  })
+
+  it('the mode he left on is remembered in the unsent draft', () => {
+    const { unmount } = render(<NewSessionForm onCreate={vi.fn()} />)
+    fireEvent.click(screen.getByRole('spinbutton'))
+    fireEvent.click(screen.getByRole('spinbutton'))
+    fireEvent.change(screen.getByLabelText(/what to build/i), { target: { value: 'A kite' } })
+    unmount()
+    render(<NewSessionForm onCreate={vi.fn()} />)
+    expect(screen.getByRole('spinbutton').getAttribute('aria-valuetext')).toBe('Project, 3 of 3')
+  })
+
   it('practice can start from ideas alone', async () => {
     const onCreate = vi.fn(async () => undefined)
     render(<NewSessionForm onCreate={onCreate} />)
-    fireEvent.click(screen.getByRole('radio', { name: /practice/i }))
+    fireEvent.click(screen.getByRole('spinbutton'))
     expect(
       (screen.getByRole('button', { name: /start practice/i }) as HTMLButtonElement).disabled
     ).toBe(true)
@@ -164,9 +196,7 @@ describe('NewSessionForm', () => {
   it('starts in practice when asked, even if he last taught', async () => {
     render(<NewSessionForm onCreate={vi.fn()} initialMode="practice" />)
     await waitFor(() =>
-      expect((screen.getByRole('radio', { name: 'Practice' }) as HTMLInputElement).checked).toBe(
-        true
-      )
+      expect(screen.getByRole('spinbutton').getAttribute('aria-valuetext')).toBe('Practice, 2 of 3')
     )
   })
 
@@ -229,9 +259,7 @@ describe('NewSessionForm draft', () => {
     first.unmount()
     render(<NewSessionForm onCreate={vi.fn()} initialMode="practice" focusSignal={2} />)
     await waitFor(() =>
-      expect((screen.getByRole('radio', { name: 'Practice' }) as HTMLInputElement).checked).toBe(
-        true
-      )
+      expect(screen.getByRole('spinbutton').getAttribute('aria-valuetext')).toBe('Practice, 2 of 3')
     )
     expect((screen.getByLabelText(/what to practise/i) as HTMLTextAreaElement).value).toBe('Planes')
   })

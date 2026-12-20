@@ -20,6 +20,7 @@
     "filters": {
       "teach": "Teach",
       "practice": "Practice",
+      "project": "Project",
       "all": "All"
     },
     "home_label": "Learning Curve: go to the main screen",
@@ -80,12 +81,18 @@
     "reading_files": "Reading your files…",
     "starting": "Starting…",
     "start_practice": "Start practice",
+    "start_project": "Start project",
+    "goal_project_label": "What to build",
     "start_lesson": "Start lesson",
-    "mode_label": "Teach or practise",
+    "mode_label": "Mode",
+    "mode_value": "{{name}}, {{n}} of {{total}}",
     "modes": {
       "teach": "Teach",
-      "practice": "Practice"
+      "practice": "Practice",
+      "project": "Project"
     },
+    "title_practice": "What do you want to practise?",
+    "title_project": "What do you want to build?",
     "hint": "Press ⌘ Enter to start."
   },
   "home_lines": {
@@ -231,7 +238,7 @@
       "title": "Ask for anything",
       "body": "Write what you want to learn in your own words. The menus underneath set how you're taught:",
       "rows": {
-        "mode": "learn something new, or drill what you know",
+        "mode": "learn something new, drill what you know, or build something",
         "model": "how capable the teacher is",
         "effort": "how long it thinks first",
         "style": "how the teacher talks and how each step is built: Socratic, step by step, examples first and more"

@@ -540,7 +540,9 @@ function MainApp({
     options: LessonOptions,
     practice?: { targets: number[] },
     /** From his own words: the start box or a floating idea (the tutor may suggest a style). */
-    ownStart = false
+    ownStart = false,
+    /** Project mode: a lesson he finishes by making something (v0.3.0). */
+    project = false
   ): Promise<void> {
     const { mode: _mode, ...choice } = options
     void _mode
@@ -548,7 +550,9 @@ function MainApp({
       goal,
       sources,
       ...choice,
-      ...(practice ? { kind: 'practice' as const, targets: practice.targets } : { ownStart })
+      ...(practice
+        ? { kind: 'practice' as const, targets: practice.targets }
+        : { ownStart, ...(project ? { project: true } : {}) })
     })
     setGraph(null)
     setPanel(null)
@@ -806,8 +810,8 @@ function MainApp({
                   />
                 ) : (
                   <NewSessionForm
-                    onCreate={(goal, sources, options, practice) =>
-                      createSession(goal, sources, options, practice, true)
+                    onCreate={(goal, sources, options, practice, project) =>
+                      createSession(goal, sources, options, practice, true, project)
                     }
                     resume={resumeTarget(sessions)}
                     onResume={openLesson}
