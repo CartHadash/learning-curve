@@ -22,7 +22,12 @@ import {
   type TurnImage
 } from './model-backend'
 import { STALL_LIMIT_MS, StallWatch } from './stall-watch'
-import { buildSystemPrompt } from './build-system-prompt'
+import {
+  buildSystemPrompt,
+  PROGRAMMING_SECTION,
+  PROJECT_SECTION,
+  type ProjectSections as Sections
+} from './build-system-prompt'
 import { visualSkill } from './visual-skills'
 import { validateToolCall, type ValidatedCall } from '../../core/engine/validate-tools'
 import { replyExcerpt } from '../../core/slips/slips'
@@ -77,7 +82,13 @@ import { tMain } from '../language/i18n'
 import extendPrompt from './prompts/extend.md?raw'
 import { type LookupBudget } from './tools/budget'
 import { formatIdeas, graphAnswerer, type GraphLookup } from './tools/graph'
-import { cardAgreed, projectView, type DoneCard } from '../../core/project/project'
+import {
+  cardAgreed,
+  isProjectLanguage,
+  projectSections,
+  projectView,
+  type DoneCard
+} from '../../core/project/project'
 import { LIBRARY_TOOLS, libraryAnswerer, type LibraryLookup } from './tools/library'
 import {
   questionsAnswerer,
@@ -214,6 +225,15 @@ export function gradeLocally(check: Check, answer: Answer): Verdict | null {
  * already holds in full is shortened (core/engine/turn-input.ts resumedHeader). A fresh
  * conversation, or a turn without a header (practice, setup), gets the whole text.
  */
+const NO_SECTIONS: Sections = {}
+
+/** The set_plan result that asks the tutor to offer a project, once (v0.3.0 design §1). */
+const PROJECT_OFFER =
+  'This lesson teaches a programming language, which is learned best by building something. Before teaching, offer once to turn it into a small project he builds piece by piece. Call ask_question with single: true and exactly three options in his language, in this order: make it a project, keep it a lesson, don’t ask again. In its words, say in a sentence or two what the project would be like next to the plan he sees. Then end your turn: his choice reaches the app on its own, and you never decide it for him.'
+
+const OFFER_SHAPE_ERROR =
+  'The project offer needs exactly three options, in this order: make it a project, keep it a lesson, don’t ask again.'
+
 function resumedText(input: TurnInput, known: string | undefined): string {
   const { header, text } = input
   if (!header || !known || !text.startsWith(header)) return text
@@ -234,7 +254,14 @@ export class TurnRunner {
    */
   private readonly setupFinished = new Map<string, 'done' | 'correction'>()
   /** The lesson's system prompt for a conversation that starts in this phase. */
-  private readonly systemPrompt: (phase: Phase) => string
+  private readonly systemPrompt: (phase: Phase, sections?: Sections) => string
+  /**
+   * The project sections each conversation's system prompt started with (v0.3.0), kept like its
+   * phase, and those it has been given in all, there or in a turn since, so neither is sent twice.
+   * Unknown after a restart: the lesson's own state stands in.
+   */
+  private readonly promptSections = new Map<string, Sections>()
+  private readonly sectionsSent = new Map<string, Sections>()
   /**
    * The phase each conversation started in, which picks its system prompt for good: Claude Code
    * keeps a conversation's first system prompt, and changing it would rewrite the whole cache.
@@ -244,14 +271,16 @@ export class TurnRunner {
 
   constructor(private readonly deps: TurnRunnerDeps) {
     const fixed = deps.systemPrompt
-    const built = new Map<Phase, string>()
+    const built = new Map<string, string>()
     this.systemPrompt =
       fixed !== undefined
         ? () => fixed
-        : (phase) => {
+        : (phase, sections = NO_SECTIONS) => {
             // Two variants only: probing has every section, later phases all but the probe's.
-            const key: Phase = phase === 'probing' ? 'probing' : 'teaching'
-            if (!built.has(key)) built.set(key, buildSystemPrompt(key))
+            // A project adds its own sections after them.
+            const at: Phase = phase === 'probing' ? 'probing' : 'teaching'
+            const key = `${at}:${sections.project ? 1 : 0}${sections.programming ? 1 : 0}`
+            if (!built.has(key)) built.set(key, buildSystemPrompt(at, sections))
             return built.get(key)!
           }
   }
@@ -337,9 +366,10 @@ export class TurnRunner {
     repo.answerCheck(pending.id, answer, verdict)
     repo.setTurnState({ sessionId, status: 'idle', pendingCheckId: null })
     this.emit(sessionId, 'check', repo.getCheck(pending.id))
+    const offer = this.settleOffer(sessionId, pending, answer)
 
     const { header, startTeaching } = this.headerFor(sessionId)
-    const text = `${header}\n\n${formatAnswerTurn(pending, answer, verdict)}`
+    const text = `${header}\n\n${formatAnswerTurn(pending, answer, verdict)}${offer}`
     await this.run(sessionId, { text, header, photoPaths: answer.photoPaths, startTeaching })
   }
 
@@ -480,6 +510,44 @@ export class TurnRunner {
    * The header for his next turn. While the plan waits for him, his reply is what starts teaching,
    * so the header already says teaching (the switch itself happens inside the turn, see `attempt`).
    */
+  /**
+   * His answer to the programming suggestion (v0.3.0), the only way a lesson becomes a project
+   * after it started: the question's three choices, in order, are make it a project, keep it a
+   * lesson, and don't ask again. Anything else he writes keeps it a lesson. Returns what the
+   * tutor is told about it, after his answer ('' for any other question).
+   */
+  private settleOffer(sessionId: string, check: Check, answer: Answer): string {
+    const { repo } = this.deps
+    const s = this.session(sessionId)
+    if (s.kind !== 'lesson' || s.projectOfferCheck !== check.id) return ''
+    const said = answer.text?.trim()
+    const choice = said ? (check.options ?? []).findIndex((o) => o.trim() === said) : -1
+    if (choice !== 0) {
+      repo.setProjectOffer(sessionId, 'declined')
+      if (choice === 2) repo.setSuggestProjectsForCode(false)
+      this.emit(sessionId, 'project', projectView(this.session(sessionId)))
+      return '\n\nHe keeps it a lesson. Start teaching the plan as it is, and do not offer a project again.'
+    }
+    // Nothing has been taught yet, so the plan is simply set aside, with the visuals it asked for.
+    repo.setIsProject(sessionId, true)
+    repo.setProjectOffer(sessionId, 'offered')
+    repo.updateSession(sessionId, { plan: null, currentNodeId: null })
+    repo.deleteDemos(
+      repo
+        .listDemos(sessionId)
+        .filter((d) => d.nodeId && d.shownSeq === null)
+        .map((d) => d.id)
+    )
+    const now = this.session(sessionId)
+    this.emit(sessionId, 'project', projectView(now))
+    this.emit(sessionId, 'plan', now)
+    // The project section, unless this conversation already has it.
+    const sent = s.sdkSessionId ? this.sectionsSent.get(s.sdkSessionId) : undefined
+    if (s.sdkSessionId) this.sectionsSent.set(s.sdkSessionId, { ...sent, project: true })
+    const section = s.sdkSessionId && !sent?.project ? `\n\n${PROJECT_SECTION}` : ''
+    return `\n\nHe chose to make this lesson a project. The plan is set aside, since nothing has been taught yet: choose the project with him, agree the done card, then plan its pieces with set_plan.${section}`
+  }
+
   private headerFor(sessionId: string): { header: string; startTeaching: boolean } {
     const s = this.session(sessionId)
     if (s.kind === 'practice')
@@ -859,6 +927,13 @@ export class TurnRunner {
     const phase = this.session(sessionId).phase
     /** A resumed conversation keeps the prompt it started with (see startPhase). */
     const promptPhase = resumeId ? (this.startPhase.get(resumeId) ?? 'probing') : phase
+    /** The project sections this conversation's prompt has, and those it is sent in this turn. */
+    const sections: Sections =
+      (resumeId ? this.promptSections.get(resumeId) : undefined) ?? projectSections(snapshot)
+    const sent: Sections = { ...sections, ...(resumeId ? this.sectionsSent.get(resumeId) : {}) }
+    /** The programming suggestion was made in this turn: its question comes next (set_plan). */
+    let offering = false
+    let offerCheckId: string | null = null
     let teacher: Message | null = null
     let teacherText = ''
     let posedCheckId: string | null = null
@@ -1038,9 +1113,29 @@ export class TurnRunner {
           }
           if (call.args.topics?.length) this.deps.subjects?.suggestTags(sessionId, call.args.topics)
           this.emit(sessionId, 'plan', this.session(sessionId))
+          const language = call.args.codeLanguage ?? s.codeLanguage
+          // A code project gets the programming section with its plan, once per conversation.
+          const programming =
+            s.isProject && isProjectLanguage(language) && !sent.programming
+              ? `\n\n${PROGRAMMING_SECTION}`
+              : ''
+          if (programming) sent.programming = true
+          // A lesson that teaches a programming language is offered a project once, at its first plan.
+          if (
+            s.kind === 'lesson' &&
+            !s.isProject &&
+            s.phase === 'planning' &&
+            s.plan === null &&
+            (s.projectOffer ?? 'none') === 'none' &&
+            isProjectLanguage(language) &&
+            repo.suggestProjectsForCode()
+          ) {
+            offering = true
+            return `Plan recorded and shown to him. ${PROJECT_OFFER}`
+          }
           if (s.phase === 'planning')
-            return 'Plan recorded and shown to him. In one or two sentences, invite him to start or to ask for changes, then end your turn. Do not teach yet.'
-          return 'Plan updated.'
+            return `Plan recorded and shown to him. In one or two sentences, invite him to start or to ask for changes, then end your turn. Do not teach yet.${programming}`
+          return `Plan updated.${programming}`
         }
         case 'set_done_card': {
           const before = cardNow()
@@ -1225,6 +1320,13 @@ export class TurnRunner {
         if (r.posed) posedProblem = true
         return { text: r.text, ...over }
       }
+      if (offering && !offerCheckId && v.value.name === 'ask_question') {
+        // The suggestion's question: three choices in a fixed order, one of which he picks.
+        if (v.value.args.options?.length !== 3) return { text: OFFER_SHAPE_ERROR, isError: true }
+        const text = apply({ ...v.value, args: { ...v.value.args, single: true } })
+        offerCheckId = posedCheckId
+        return { text, ...over }
+      }
       if (v.value.name === 'search_graph')
         return answerGraph(v.value.args.query, v.value.args.limit)
       if (v.value.name === 'find_questions') return answerQuestions(v.value.args)
@@ -1244,7 +1346,7 @@ export class TurnRunner {
           ? setup.systemPrompt
           : practice
             ? this.promptFor(practice.systemPrompt, snapshot, 'practice')
-            : this.promptFor(this.systemPrompt(promptPhase), snapshot, 'lesson'),
+            : this.promptFor(this.systemPrompt(promptPhase, sections), snapshot, 'lesson'),
         job: setup
           ? { kind: 'setup', label: tMain('main.engine.setup.job_setup'), sessionId }
           : {
@@ -1312,7 +1414,15 @@ export class TurnRunner {
       if (teacher && teacherText !== teacherText.trim())
         repo.updateMessage((teacher as Message).id, teacherText.trim())
       // A turn that ends without a question leaves him the message box.
-      if (!practice && !setup) this.startPhase.set(result.sessionId, promptPhase)
+      if (!practice && !setup) {
+        this.startPhase.set(result.sessionId, promptPhase)
+        this.promptSections.set(result.sessionId, sections)
+        this.sectionsSent.set(result.sessionId, sent)
+      }
+      if (offerCheckId) {
+        repo.setProjectOffer(sessionId, 'offered', offerCheckId)
+        this.emit(sessionId, 'project', projectView(this.session(sessionId)))
+      }
       repo.updateSession(sessionId, {
         sdkSessionId: result.sessionId,
         // How full Claude's memory of the lesson is now: shown as a ring, and used to compact.

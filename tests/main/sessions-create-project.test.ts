@@ -75,6 +75,15 @@ describe('sessions:create with project', () => {
     expect(list.find((s) => s.id === l.id)!.isProject).toBe(false)
   })
 
+  it('the start box remembers Project as the mode last used', async () => {
+    await create({ goal: 'A small weather station', project: true })
+    expect(sessions.lessonDefaults().mode).toBe('project')
+    await create({ goal: 'Tides' })
+    expect(sessions.lessonDefaults().mode).toBe('teach')
+    await create({ goal: 'Vectors', kind: 'practice', project: true })
+    expect(sessions.lessonDefaults().mode).toBe('practice')
+  })
+
   it('a practice has no project view', async () => {
     const s = await create({ goal: 'Vectors', kind: 'practice' })
     const view = (await handlers.get('sessions:get')!(null, { id: s.id })) as SessionView

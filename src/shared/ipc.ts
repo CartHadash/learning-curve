@@ -224,6 +224,8 @@ const ALLOWED: Record<Channel, true> = {
   'claude:leftovers': true,
   'sessions:create': true,
   'lesson-options:defaults': true,
+  'projects:suggest-code': true,
+  'projects:set-suggest-code': true,
   'personas:list': true,
   'personas:set-default': true,
   'profile:get': true,

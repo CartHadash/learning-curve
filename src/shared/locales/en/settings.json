@@ -171,6 +171,8 @@
     "tour_title": "Tour",
     "tour_note": "A five-stop look at what the app does.",
     "tour_button": "Show the tour again",
+    "project_suggest_title": "Suggest projects for programming",
+    "project_suggest_text": "When a lesson teaches a programming language, the tutor offers once to turn it into a small project you build piece by piece.",
     "time_title": "Study time",
     "time_text": "Times your sittings with the sand clock and counts your minutes. Turn it off for just lessons.",
     "sitting_title": "Sitting time",

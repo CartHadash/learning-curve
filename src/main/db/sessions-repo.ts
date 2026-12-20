@@ -76,6 +76,8 @@ const SIZE_KEY = 'lesson.size'
 const USAGE_KEY = 'plan.usage'
 const DEFAULTS_KEY = 'lesson_defaults'
 const NEXT_KEY = 'lesson_next:'
+/** 'off' once he chose "Don't ask again" for the programming suggestion (v0.3.0). */
+const SUGGEST_KEY = 'projects_suggest_code'
 const now = (): string => new Date().toISOString()
 const parse = <T>(v: unknown): T | null => (typeof v === 'string' ? (JSON.parse(v) as T) : null)
 /** A JSON column that may hold something unreadable: read as missing rather than break the lesson. */
@@ -180,9 +182,30 @@ export class SessionsRepo {
       .run(scope ? JSON.stringify(scope) : null, id)
   }
 
-  /** Where the programming suggestion stands: made at most once per lesson. */
-  setProjectOffer(id: string, offer: ProjectOffer): void {
-    this.db.prepare('UPDATE sessions SET project_offer = ? WHERE id = ?').run(offer, id)
+  /**
+   * Where the programming suggestion stands: made at most once per lesson. An offer that is waiting
+   * keeps the id of the question that asks it, which only his answer can accept.
+   */
+  setProjectOffer(id: string, offer: ProjectOffer, checkId?: string): void {
+    const value = offer === 'offered' && checkId ? `offered:${checkId}` : offer
+    this.db.prepare('UPDATE sessions SET project_offer = ? WHERE id = ?').run(value, id)
+  }
+
+  /** Whether a lesson that teaches a programming language is offered a project (on until he says no). */
+  suggestProjectsForCode(): boolean {
+    const r = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(SUGGEST_KEY) as
+      { value: string } | undefined
+    return r?.value !== 'off'
+  }
+
+  setSuggestProjectsForCode(on: boolean): void {
+    if (on) this.db.prepare('DELETE FROM settings WHERE key = ?').run(SUGGEST_KEY)
+    else
+      this.db
+        .prepare(
+          "INSERT INTO settings (key, value) VALUES (?, 'off') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+        )
+        .run(SUGGEST_KEY)
   }
 
   /**
@@ -933,6 +956,13 @@ export interface Checkpoint {
   problem?: Problem | null
 }
 
+/** The offer's state, and the question that asks it while it waits ("offered:<check id>"). */
+function readOffer(v: unknown): Pick<Session, 'projectOffer' | 'projectOfferCheck'> {
+  if (typeof v === 'string' && v.startsWith('offered:'))
+    return { projectOffer: 'offered', projectOfferCheck: v.slice('offered:'.length) }
+  return { projectOffer: isProjectOffer(v) ? v : 'none', projectOfferCheck: null }
+}
+
 function toSession(r: Row): Session {
   return {
     id: r.id as string,
@@ -956,7 +986,7 @@ function toSession(r: Row): Session {
     isProject: r.is_project === 1,
     scope: parseOr<Scope>(r.scope),
     doneCard: parseOr<DoneCard>(r.done_card),
-    projectOffer: isProjectOffer(r.project_offer) ? r.project_offer : 'none',
+    ...readOffer(r.project_offer),
     notes: str(r.notes),
     notesSeq: num(r.notes_seq) ?? null,
     contextTokens: num(r.context_tokens) ?? null,

@@ -1,4 +1,5 @@
 import type { Session } from '../types'
+import { isRunnable } from '../code/languages'
 
 /**
  * Projects (v0.3.0): a lesson the learner finishes by making something. A project is a lesson
@@ -64,3 +65,16 @@ export function projectView(s: Session): ProjectView | null {
  */
 export const cardAgreed = (card: DoneCard | null | undefined): boolean =>
   !!card && (card.agreed || card.changed === true)
+
+/**
+ * A language a code project can be built in: one his Mac runs, other than SQL, whose answers are
+ * queries rather than programs. Git is not run at all.
+ */
+export const isProjectLanguage = (id: string | null | undefined): boolean =>
+  !!id && id !== 'sql' && isRunnable(id)
+
+/** Which project sections a lesson's instructions need: any project, and a code project. */
+export function projectSections(s: Session): { project: boolean; programming: boolean } {
+  const project = s.kind === 'lesson' && s.isProject === true
+  return { project, programming: project && isProjectLanguage(s.codeLanguage) }
+}

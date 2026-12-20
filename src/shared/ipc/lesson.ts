@@ -50,6 +50,9 @@ export interface LessonChannels {
   'practice:end': { req: { sessionId: string }; res: void }
   /** The model and effort the start screen offers first (his last choice). */
   'lesson-options:defaults': { req: void; res: LessonOptions }
+  /** Whether a lesson that teaches a programming language is offered a project (v0.3.0). */
+  'projects:suggest-code': { req: void; res: boolean }
+  'projects:set-suggest-code': { req: { on: boolean }; res: boolean }
   /**
    * Runs his code from the code editor and returns what it printed. A language whose tools are
    * missing installs them first when it can (code languages design 2026-12-15).

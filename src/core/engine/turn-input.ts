@@ -79,6 +79,14 @@ export function turnHeader(
   if (session.kind === 'lesson' && sitting && session.phase !== 'done')
     lines.push(sittingLine(sitting))
   if (session.kind === 'lesson' && session.phase === 'teaching' && lookBack) lines.push(lookBack)
+  // A project's card, so a conversation that starts afresh still knows it. A resumed one is sent
+  // the line only when it changed.
+  if (session.kind === 'lesson' && session.isProject && session.doneCard) {
+    const c = session.doneCard
+    lines.push(
+      `Done card${c.agreed ? ' (agreed)' : ''}: ${c.title}. ${c.points.map((p) => `- ${p}`).join(' ')}`
+    )
+  }
   return lines.join('\n')
 }
 

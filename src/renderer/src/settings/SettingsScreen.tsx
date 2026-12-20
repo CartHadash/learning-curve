@@ -1,4 +1,5 @@
 import { SittingSetting } from './SittingSetting'
+import { ProjectSettings } from './ProjectSettings'
 import { DictationSetting } from './DictationSetting'
 import { CodeLanguagesSetting } from './CodeLanguagesSetting'
 import { useContext, useEffect, useState, type JSX, type ReactNode } from 'react'
@@ -105,6 +106,7 @@ function Section(props: { section: SettingsSection; inbox: ReactNode }): JSX.Ele
           <SittingSetting />
           <DictationSetting />
           <ExtrasSetting />
+          <ProjectSettings />
           <CodeLanguagesSetting />
           <UpdateSetting />
           <TourSetting />

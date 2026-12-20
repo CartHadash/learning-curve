@@ -227,7 +227,11 @@ export function registerIpcHandlers(
     const options = parseLessonOptions(p, repo.lessonDefaults())
     // The persona is not remembered here: the start screen always offers his default persona.
     const { persona, ...remembered } = options
-    repo.setLessonDefaults({ ...remembered, mode: practice ? 'practice' : 'teach' })
+    const project = !practice && p.project === true
+    repo.setLessonDefaults({
+      ...remembered,
+      mode: practice ? 'practice' : project ? 'project' : 'teach'
+    })
     const session = repo.createSession(
       goal,
       options.model,
@@ -237,7 +241,7 @@ export function registerIpcHandlers(
       {
         ownStart: !practice && p.ownStart === true,
         // Project mode in the start box: a lesson he finishes by making something (v0.3.0).
-        isProject: !practice && p.project === true,
+        isProject: project,
         // A lesson style never starts practice, nor a practice style a lesson.
         persona:
           persona && isPracticeStyle(persona) === practice ? persona : defaultPersona?.(practice)
@@ -255,6 +259,13 @@ export function registerIpcHandlers(
   })
 
   handle('lesson-options:defaults', () => repo.lessonDefaults())
+  handle('projects:suggest-code', () => repo.suggestProjectsForCode())
+  handle('projects:set-suggest-code', (p) => {
+    if (!isObject(p) || typeof p.on !== 'boolean')
+      throw new Error('Say whether to suggest projects.')
+    repo.setSuggestProjectsForCode(p.on)
+    return repo.suggestProjectsForCode()
+  })
 
   if (graph)
     registerGraphHandlers(

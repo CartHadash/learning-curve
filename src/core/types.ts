@@ -85,6 +85,8 @@ export interface Session {
   doneCard?: DoneCard | null
   /** Whether the programming suggestion was made on this lesson (once at most). */
   projectOffer?: ProjectOffer
+  /** The question that asks it, while his answer is awaited; only that answer can accept it. */
+  projectOfferCheck?: string | null
   /** A better voice the tutor suggests while the plan waits; null once he has answered. */
   styleTip?: StyleTip | null
   /** Compact lesson notes standing in for the messages up to notesSeq (design §4). */
