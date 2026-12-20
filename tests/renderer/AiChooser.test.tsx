@@ -1085,6 +1085,15 @@ describe('AiChooser: Gemini beside the subscriptions', () => {
     expect(screen.queryByRole('button', { name: 'Set up Gemini' })).toBeNull()
   })
 
+  it('names its models plainly, with no description', async () => {
+    view = { ...view, added: ['gemini'], chosen: 'gemini' }
+    render(<AiChooser />)
+    const card = await screen.findByRole('article', { name: 'Google Gemini' })
+    expect(within(card).getByText('Gemini Helium')).toBeTruthy()
+    expect(within(card).getByText('Gemini 3.5 Flash-Lite')).toBeTruthy()
+    expect(within(card).queryByText(/free, best for lessons/)).toBeNull()
+  })
+
   it('an added Gemini sits beside the subscriptions, not under Your providers', async () => {
     view = { ...view, added: ['openai', 'gemini'] }
     render(<AiChooser />)

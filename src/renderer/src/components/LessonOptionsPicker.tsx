@@ -9,6 +9,7 @@ import {
   type ModelId
 } from '../../../core/lesson/lesson-options'
 import { TIER_FIELD, menuModels } from '../../../core/ai/providers'
+import { modelName as plainModelName } from '../../../core/ai/model-labels'
 import { AiContext } from '../ai/AiContext'
 import {
   isPracticeStyle,
@@ -59,7 +60,9 @@ export function LessonOptionsPicker({
     if (!tiers) return t(`app.models.${id}.label`)
     const field = TIER_FIELD[id]
     const tier = t(`app.models.tiers.${field}`)
-    return tiers[field] ? t('app.models.tier_name', { tier, model: tiers[field] }) : tier
+    return tiers[field]
+      ? t('app.models.tier_name', { tier, model: plainModelName(tiers[field]) })
+      : tier
   }
   const modelNote = (id: ModelId): string =>
     tiers ? t(`app.models.tier_notes.${TIER_FIELD[id]}`) : t(`app.models.${id}.note`)

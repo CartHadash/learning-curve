@@ -1,17 +1,16 @@
-// Short plain labels for models whose cost or fit isn't obvious from the id, so a learner picking
-// a model can see which one to use. Gemini only for now: Google's "Choosing a model" and pricing
-// pages, read 2026-12-20 (Helium and 3.5 Flash-Lite are on the free tier; Neon and Carbon are not).
+// Plain names for model ids that read badly as ids, so a learner sees "Gemini Helium" rather than
+// "gemini-helium" (his call, 2026-12-20: names only, no descriptions). Gemini only for now; ids
+// from Google's "Choosing a model" page, read 2026-12-20. Any other id is shown as it is.
 
-export type ModelLabel = 'free_best' | 'free_light' | 'paid_key'
-
-const LABELS: Readonly<Record<string, ModelLabel>> = {
-  'gemini-helium': 'free_best',
-  'gemini-3.5-flash-lite': 'free_light',
-  'gemini-4-neon': 'paid_key',
-  'gemini-4-carbon': 'paid_key'
+const NAMES: Readonly<Record<string, string>> = {
+  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
+  'gemini-helium': 'Gemini Helium',
+  'gemini-4-neon': 'Gemini 4 Neon',
+  'gemini-4-carbon': 'Gemini 4 Carbon'
 }
 
-/** The label for a model id as stored or as a provider lists it ("models/…"), or null. */
-export function modelLabel(model: string): ModelLabel | null {
-  return LABELS[model.trim().replace(/^models\//, '')] ?? null
+/** The plain name for a model id as stored or as a provider lists it ("models/…"). */
+export function modelName(model: string): string {
+  const id = model.trim()
+  return NAMES[id.replace(/^models\//, '')] ?? id
 }

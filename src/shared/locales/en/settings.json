@@ -278,11 +278,6 @@
       "note": "Works with a free key from Google AI Studio, not a Gemini or school subscription. The free key covers a few lessons a day; choose Gemini Helium, which is free and best for lessons.",
       "set_up": "Set up Gemini"
     },
-    "model_labels": {
-      "free_best": "free, best for lessons",
-      "free_light": "free, fastest and lightest",
-      "paid_key": "needs a paid key"
-    },
     "your_providers": "Your providers",
     "none_added": "You haven't added a provider yet. Add one to learn with an API key or a model on this Mac.",
     "add": "Add a provider",
