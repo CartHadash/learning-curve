@@ -892,6 +892,39 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
     sql: `
       ALTER TABLE checks ADD COLUMN regrade TEXT;
     `
+  },
+  {
+    // Projects (v0.3.0): a lesson can be a project the learner builds. The flag, the scope of a
+    // code project (JSON), the agreed "done" card (JSON) and whether the programming suggestion
+    // was made. A project's files and its input/output tests belong to a lesson or to a practice
+    // working on a copy; both are sessions, so they go with the session.
+    version: 49,
+    sql: `
+      ALTER TABLE sessions ADD COLUMN is_project INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sessions ADD COLUMN scope TEXT;
+      ALTER TABLE sessions ADD COLUMN done_card TEXT;
+      ALTER TABLE sessions ADD COLUMN project_offer TEXT NOT NULL DEFAULT 'none';
+      CREATE TABLE project_files (
+        owner_kind TEXT NOT NULL CHECK (owner_kind IN ('lesson', 'practice')),
+        owner_id   TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        path       TEXT NOT NULL,
+        content    TEXT NOT NULL,
+        given      INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (owner_kind, owner_id, path)
+      );
+      CREATE TABLE project_tests (
+        id         INTEGER PRIMARY KEY,
+        owner_kind TEXT NOT NULL CHECK (owner_kind IN ('lesson', 'practice')),
+        owner_id   TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        name       TEXT NOT NULL,
+        input      TEXT NOT NULL,
+        expected   TEXT NOT NULL,
+        match      TEXT NOT NULL CHECK (match IN ('exact', 'contains')),
+        source     TEXT NOT NULL CHECK (source IN ('tutor', 'student'))
+      );
+      CREATE INDEX project_tests_owner ON project_tests (owner_kind, owner_id);
+    `
   }
 ]
 

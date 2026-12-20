@@ -1,6 +1,7 @@
 import type { TraceAnswer } from './code/trace'
 import type { CodeRun, CodeSpec } from './code/languages'
 import type { ErrorCode } from './engine/errors'
+import type { DoneCard, ProjectOffer, Scope } from './project/project'
 /**
  * Shared domain types for Learning Curve.
  * Plain TypeScript: no Electron, React or Node imports, so main, renderer and tests can all use them.
@@ -76,6 +77,14 @@ export interface Session {
   ownStart?: boolean
   /** The programming language the lesson teaches, as its plan named it (null: none named). */
   codeLanguage?: string | null
+  /** A project: a lesson the learner finishes by making something (v0.3.0). */
+  isProject?: boolean
+  /** A code project's scope: what of the language it needs, later, or can skip. */
+  scope?: Scope | null
+  /** The agreed picture of the finished project; null until the tutor proposes one. */
+  doneCard?: DoneCard | null
+  /** Whether the programming suggestion was made on this lesson (once at most). */
+  projectOffer?: ProjectOffer
   /** A better voice the tutor suggests while the plan waits; null once he has answered. */
   styleTip?: StyleTip | null
   /** Compact lesson notes standing in for the messages up to notesSeq (design §4). */

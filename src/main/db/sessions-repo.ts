@@ -32,6 +32,7 @@ import type {
   LessonSheet
 } from '../../core/types'
 import { tMain } from '../language/i18n'
+import { isProjectOffer, type DoneCard, type Scope } from '../../core/project/project'
 import { makeI18n, type Language } from '../../shared/i18n'
 import type { ModelId } from '../../core/lesson/lesson-options'
 
@@ -72,6 +73,14 @@ const DEFAULTS_KEY = 'lesson_defaults'
 const NEXT_KEY = 'lesson_next:'
 const now = (): string => new Date().toISOString()
 const parse = <T>(v: unknown): T | null => (typeof v === 'string' ? (JSON.parse(v) as T) : null)
+/** A JSON column that may hold something unreadable: read as missing rather than break the lesson. */
+const parseOr = <T>(v: unknown): T | null => {
+  try {
+    return parse<T>(v)
+  } catch {
+    return null
+  }
+}
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined)
 
@@ -911,6 +920,10 @@ function toSession(r: Row): Session {
     ownStart: r.own_start === 1,
     styleTip: parse<StyleTip>(r.style_tip),
     codeLanguage: str(r.code_language),
+    isProject: r.is_project === 1,
+    scope: parseOr<Scope>(r.scope),
+    doneCard: parseOr<DoneCard>(r.done_card),
+    projectOffer: isProjectOffer(r.project_offer) ? r.project_offer : 'none',
     notes: str(r.notes),
     notesSeq: num(r.notes_seq) ?? null,
     contextTokens: num(r.context_tokens) ?? null,

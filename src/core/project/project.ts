@@ -1,0 +1,46 @@
+/**
+ * Projects (v0.3.0): a lesson the learner finishes by making something. A project is a lesson
+ * session with its project flag on, not a session kind of its own.
+ */
+
+/** What the finished project should be like, agreed in the chat before building starts. */
+export interface DoneCard {
+  title: string
+  /** Three to six plain points; no marks, levels or criteria. */
+  points: string[]
+  /** The learner agreed to it (the tutor's call from the chat). */
+  agreed: boolean
+  /** 1 for the first proposal, one more for each change. */
+  version: number
+  /** Set on a version made after an agreed one: the card shows "Changed". */
+  changed?: boolean
+  /** The lesson message the latest version was set on, so the card shows there. */
+  seq?: number
+}
+
+/** One item of a code project's scope: what it is and why this project needs it. */
+export interface ScopeItem {
+  name: string
+  why?: string
+}
+
+/** The language sorted for this project: needed now, later, and safe to skip. */
+export interface Scope {
+  needed: ScopeItem[]
+  later: ScopeItem[]
+  skip: ScopeItem[]
+}
+
+/** Where the programming suggestion stands on a lesson: made at most once. */
+export type ProjectOffer = 'none' | 'offered' | 'declined'
+
+export const isProjectOffer = (v: unknown): v is ProjectOffer =>
+  v === 'none' || v === 'offered' || v === 'declined'
+
+/** What the renderer needs to show a project: its flag, card, scope and the offer's state. */
+export interface ProjectView {
+  isProject: boolean
+  doneCard: DoneCard | null
+  scope: Scope | null
+  offer: ProjectOffer
+}
