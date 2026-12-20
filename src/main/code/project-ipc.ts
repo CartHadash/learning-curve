@@ -68,7 +68,11 @@ export function projectHandlers(deps: ProjectDeps): ProjectHandlers {
   return {
     files(p: Req<'project:files'>): Res<'project:files'> {
       const owner = ownerOf(deps.sessions, p?.sessionId)
-      return { files: deps.projects.files(owner), tests: deps.projects.tests(owner) }
+      // A tutor's test is hidden: the window gets its name only, never its input or output.
+      const tests = deps.projects
+        .tests(owner)
+        .map((t) => (t.source === 'student' ? t : { ...t, input: '', expected: '' }))
+      return { files: deps.projects.files(owner), tests }
     },
 
     saveFile(p: Req<'project:save-file'>): ProjectFile {
@@ -100,17 +104,15 @@ export function projectHandlers(deps: ProjectDeps): ProjectHandlers {
         if (i === -1) files.push({ path, content })
         else files[i] = { path, content }
       }
+      // The project's tests (his own, and any a tutor kept), then those of what he is answering now.
+      const kept = deps.projects.tests(owner)
       const tests = p.tests
         ? [
-            ...deps.projects.tests(owner).map(({ name, input, expected, match }) => ({
-              name,
-              input,
-              expected,
-              match
-            })),
+            ...kept.map(({ name, input, expected, match }) => ({ name, input, expected, match })),
             ...(deps.hiddenTests?.(p.sessionId) ?? [])
           ]
         : undefined
+      const hidden = (i: number): boolean => i >= kept.length || kept[i].source !== 'student'
       running.get(p.sessionId)?.abort()
       const abort = new AbortController()
       running.set(p.sessionId, abort)
@@ -128,7 +130,16 @@ export function projectHandlers(deps: ProjectDeps): ProjectHandlers {
           timedOut: r.timedOut,
           ms: r.ms,
           ...(r.missing ? { missing: true } : {}),
-          ...(r.tests ? { tests: r.tests } : {})
+          // Hidden tests stay hidden (his rule): their name and whether they passed, nothing of
+          // what they expected or got. His own keep the whole message. A result list that does
+          // not line up with the tests is shown with no messages at all.
+          ...(r.tests
+            ? {
+                tests: r.tests.map((t, i) =>
+                  hidden(i) || r.tests!.length !== tests?.length ? { name: t.name, ok: t.ok } : t
+                )
+              }
+            : {})
         }
       } finally {
         if (running.get(p.sessionId) === abort) running.delete(p.sessionId)

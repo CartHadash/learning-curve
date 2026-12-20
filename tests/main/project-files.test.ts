@@ -267,6 +267,39 @@ describe('the project panel channels', () => {
     expect(projects.tests(owner(id))[0]).toMatchObject({ source: 'student', match: 'exact' })
   })
 
+  it('hidden tests stay hidden: he sees only their name and whether they passed', async () => {
+    const id = project()
+    projects.addTest(owner(id), {
+      name: 'tutor kept',
+      input: 'secret in',
+      expected: 'secret out',
+      match: 'exact',
+      source: 'tutor'
+    })
+    const { h } = handlers(async (r) => ({
+      output: '',
+      ok: false,
+      timedOut: false,
+      ms: 1,
+      tests: r.tests!.map((t) => ({
+        name: t.name,
+        ok: false,
+        message: `Line 1: expected "${t.expected}", got "".`
+      }))
+    }))
+    h.addTest({ sessionId: id, test: { name: 'mine', input: '', expected: '0' } })
+    const r = await h.run({ sessionId: id, language: 'python', tests: true })
+    expect(r.tests).toEqual([
+      { name: 'tutor kept', ok: false },
+      { name: 'mine', ok: false, message: 'Line 1: expected "0", got "".' },
+      { name: 'hidden', ok: false }
+    ])
+    expect(JSON.stringify(r)).not.toContain('secret')
+    expect(JSON.stringify(r)).not.toContain('"6"')
+    // The panel's list never carries a tutor test's input or expected output either.
+    expect(JSON.stringify(h.files({ sessionId: id }))).not.toContain('secret')
+  })
+
   it('refuses a lesson that is not a project, and SQL', async () => {
     const plain = repo.createSession('x', 'sonnet', 'high', 'lesson', []).id
     const id = project()
