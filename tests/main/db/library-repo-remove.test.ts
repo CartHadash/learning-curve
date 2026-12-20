@@ -107,6 +107,37 @@ describe('LibraryRepo.removeDocument', () => {
     ).toBe(0)
   })
 
+  it('forgets the file’s idea run, so a new file with a reused id (or a re-import) is read again', () => {
+    const graph = new GraphRepo(db)
+    const id = fullFile('/files/notes.pdf')
+    graph.finishRun('file', String(id), { added: 2, reused: 0 })
+    lib.removeDocument(id)
+    expect(graph.getRun('file', String(id))).toBeNull()
+    // A lesson-linked file that stays as a row loses its run too.
+    const kept = fullFile('/files/kept.pdf')
+    const sessions = new SessionsRepo(db)
+    sessions.addSource(sessions.createSession('Stars', 'sonnet').id, kept)
+    graph.finishRun('file', String(kept), { added: 1, reused: 0 })
+    lib.removeDocument(kept)
+    expect(graph.getRun('file', String(kept))).toBeNull()
+  })
+
+  it('a paper made from the file’s questions forgets them, so a reused id never points at another paper’s question', () => {
+    const id = fullFile('/files/paper.pdf')
+    const pastId = papers.listPastPapers()[0].id
+    const made = papers.paperFromPast(pastId, {
+      minutes: 60,
+      calculator: false,
+      model: 'sonnet',
+      effort: 'medium'
+    })
+    lib.removeDocument(id)
+    expect(papers.paperQuestions(made.id).map((q) => q.pastQuestionId)).toEqual([null])
+    // A new paper's question may take the old id; the made paper still points at nothing.
+    fullFile('/files/other.pdf')
+    expect(papers.paperQuestions(made.id).map((q) => q.pastQuestionId)).toEqual([null])
+  })
+
   it('a file a lesson uses keeps its library row (outside his folders) and its text, so the lesson still reads it', () => {
     const id = fullFile('/files/notes.pdf')
     const sessions = new SessionsRepo(db)
@@ -147,5 +178,16 @@ describe('LibraryRepo.removeDocument', () => {
     const id = fullFile('/files/notes.pdf')
     lib.removeDocument(id)
     expect(() => lib.removeDocument(id)).not.toThrow()
+  })
+})
+
+describe('PapersRepo.removePastPaper', () => {
+  it('papers made from its questions forget the link', () => {
+    fullFile('/files/paper.pdf')
+    const pastId = papers.listPastPapers()[0].id
+    const opts = { minutes: 60, calculator: false, model: 'sonnet', effort: 'medium' }
+    const made = papers.paperFromPast(pastId, opts)
+    papers.removePastPaper(pastId)
+    expect(papers.paperQuestions(made.id).map((q) => q.pastQuestionId)).toEqual([null])
   })
 })

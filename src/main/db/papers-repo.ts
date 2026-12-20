@@ -216,6 +216,13 @@ export class PapersRepo {
 
   /** Removes a past paper and its questions (they go with it, ON DELETE CASCADE). */
   removePastPaper(id: number): void {
+    // Papers made from its questions forget the link, which a reused id would otherwise take over.
+    this.db
+      .prepare(
+        `UPDATE paper_questions SET past_question_id = NULL
+         WHERE past_question_id IN (SELECT id FROM past_questions WHERE past_paper_id = ?)`
+      )
+      .run(id)
     this.db.prepare('DELETE FROM past_papers WHERE id = ?').run(id)
   }
 

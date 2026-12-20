@@ -139,10 +139,25 @@ export class LibraryRepo {
       this.db
         .prepare('UPDATE past_papers SET markscheme_file_id = NULL WHERE markscheme_file_id = ?')
         .run(fileId)
+      // Papers made from its questions keep their own copy but forget the link (there is no
+      // foreign key): question ids are reused, and a stale link would show another paper's
+      // picture and write his marks onto another question.
+      this.db
+        .prepare(
+          `UPDATE paper_questions SET past_question_id = NULL WHERE past_question_id IN
+             (SELECT q.id FROM past_questions q JOIN past_papers p ON p.id = q.past_paper_id
+              WHERE p.file_id = ?)`
+        )
+        .run(fileId)
       // The paper's questions go with it (ON DELETE CASCADE).
       this.db.prepare('DELETE FROM past_papers WHERE file_id = ?').run(fileId)
       this.db.prepare('DELETE FROM file_sections WHERE file_id = ?').run(fileId)
       this.removeFileIdeas(fileId)
+      // Its idea run goes too: ids are reused, and a run marked done would stop a new file (or
+      // this one imported again) from ever being read for ideas.
+      this.db
+        .prepare("DELETE FROM graph_runs WHERE kind = 'file' AND source_id = ?")
+        .run(String(fileId))
       if (this.db.prepare('SELECT 1 FROM session_sources WHERE file_id = ? LIMIT 1').get(fileId)) {
         this.db.prepare("UPDATE library_files SET folder = '' WHERE id = ?").run(fileId)
         return
