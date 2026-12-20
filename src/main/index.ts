@@ -114,6 +114,7 @@ import { ProjectRepo } from './db/project-repo'
 import { registerSearchHandlers } from './search/search-ipc'
 import { registerPapers } from './papers/register-papers'
 import { registerModelAccess } from './ai/register-model-access'
+import { CATALOGUE } from '../core/ai/catalogue'
 
 // Only the app's own page may ask the main process for anything, and no window may navigate away
 // from it (a dropped file or a link would otherwise load with the window.lc bridge). Set up before
@@ -497,6 +498,8 @@ app.whenReady().then(() => {
   let codeRunner: CodeRunner | null = null
   const runner = new TurnRunner({
     projects: projectRepo,
+    // A local model (Ollama, LM Studio) tutoring a project gets the weak-model rule (v0.3.0 §4).
+    isLocal: () => CATALOGUE[ai.config().active].local,
     runProject: (r) => {
       if (!codeRunner) throw new Error('The code runner is not ready yet.')
       return codeRunner.runProject(r)

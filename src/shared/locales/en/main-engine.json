@@ -72,7 +72,8 @@
     "jump_line": "Take me to “{{title}}”.",
     "extend_line": "Let’s go further: {{direction}}",
     "not_finished": "This lesson isn’t finished yet.",
-    "stalled": "The tutor stopped responding for several minutes, so this answer was cancelled. This can happen when the AI service hangs or the Mac went to sleep mid-answer. Press Retry to run it again."
+    "stalled": "The tutor stopped responding for several minutes, so this answer was cancelled. This can happen when the AI service hangs or the Mac went to sleep mid-answer. Press Retry to run it again.",
+    "gave_away": "The tutor gave away the answer here, so it is folded away. Try it yourself first."
   },
   "side": {
     "job": "answering a side question",

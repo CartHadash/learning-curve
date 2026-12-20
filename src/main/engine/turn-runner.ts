@@ -132,6 +132,11 @@ export interface TurnRunnerDeps {
   onLessonDone?: (sessionId: string) => void
   /** Runs practice sessions (absent: practice sessions can't be started). */
   practice?: PracticeTools
+  /**
+   * Whether the tutor is a local model (the `local` provider): projects on one get a short
+   * reminder each turn and a check that no reply hands over the answer (v0.3.0 §4).
+   */
+  isLocal?: () => boolean
   /** Runs the first-run setup conversation (absent: setup sessions can't be started). */
   setup?: SetupTools
   /**
@@ -279,6 +284,8 @@ export class TurnRunner {
   /** The project outline each conversation was last sent (v0.3.0), so it goes only when changed. */
   private readonly outlineSent = new Map<string, string>()
   /** The outline a lesson's next turn carries, kept for its conversation once the turn is saved. */
+  /** A local model's project turn: its updates, held until the reply has been checked. */
+  private readonly held = new Map<string, TurnUpdate[]>()
   private readonly pendingOutline = new Map<string, string>()
 
   constructor(private readonly deps: TurnRunnerDeps) {
@@ -625,6 +632,42 @@ export class TurnRunner {
   }
 
   /**
+   * The code blocks in a tutor reply that pass the current check's hidden tests when put in
+   * place of its file: a finished answer handed over (v0.3.0 §4). The current check is the
+   * latest one on a project file, posed this turn or still unsolved (a message skips a waiting
+   * check, and "I'm stuck" is when an answer is most likely handed over). Close misses are left
+   * to the reminder. The tutor writes no solution of its own for this.
+   */
+  private async givenAway(sessionId: string, reply: string, owner: Owner): Promise<string[]> {
+    const last = this.deps.repo
+      .listChecks(sessionId)
+      .filter((c) => c.code?.file && c.code.io_tests?.length)
+      .at(-1)
+    const spec = last && last.verdict !== 'correct' ? last.code : undefined
+    const s = this.session(sessionId)
+    const projects = this.deps.projects
+    if (!projects || !this.deps.runProject || !spec?.file || !spec.io_tests?.length) return []
+    if (!isProjectLanguage(s.codeLanguage)) return []
+    const file = spec.file
+    const others = projects
+      .files(owner)
+      .filter((f) => f.path !== file)
+      .map((f) => ({ path: f.path, content: f.content }))
+    const found: string[] = []
+    for (const block of codeBlocks(reply).slice(0, 3)) {
+      const run = await this.deps
+        .runProject({
+          language: s.codeLanguage!,
+          files: [...others, { path: file, content: block }],
+          tests: spec.io_tests
+        })
+        .catch(() => null)
+      if (run?.tests?.length && run.tests.every((t) => t.ok)) found.push(block)
+    }
+    return found
+  }
+
+  /**
    * Whose project files a session works on: a code project lesson's own, or a practice's copy of
    * a finished project (12-16 design, "Practice"). Null when it has none.
    */
@@ -846,7 +889,21 @@ export class TurnRunner {
   }
 
   private emit(sessionId: string, kind: TurnUpdate['kind'], data: unknown): void {
-    this.deps.emit({ sessionId, kind, data })
+    const held = this.held.get(sessionId)
+    if (!held) return this.deps.emit({ sessionId, kind, data })
+    // Only the latest text of a held message matters: each update carries all of it.
+    if (kind === 'text-delta') {
+      const i = held.findIndex((u) => u.kind === 'text-delta')
+      if (i >= 0) held.splice(i, 1)
+    }
+    held.push({ sessionId, kind, data })
+  }
+
+  /** What a held turn (a project on a local model) would have shown, sent now that it is done. */
+  private release(sessionId: string): void {
+    const held = this.held.get(sessionId)
+    this.held.delete(sessionId)
+    for (const u of held ?? []) this.deps.emit(u)
   }
 
   private async run(sessionId: string, input: TurnInput): Promise<void> {
@@ -905,20 +962,32 @@ export class TurnRunner {
         const menu = s.kind === 'lesson' && !s.plan ? this.topicMenuText() : ''
         return menu ? `${text}\n\n${menu}` : text
       }
+      // A reply that handed over the answer was undone: it runs once more, with a firmer
+      // reminder, and a second one is shown with the answer folded away (v0.3.0 §4).
+      const guarded = async (first: () => Promise<void>): Promise<void> => {
+        try {
+          await first()
+        } catch (e) {
+          if (!(e instanceof GaveAwayError) || abort.signal.aborted) throw e
+          await this.attempt(sessionId, replay(), input, null, abort.signal, watch, 'fold')
+        }
+      }
       try {
-        await this.attempt(
-          sessionId,
-          resumeId ? resumedText(input, known) : !hasHistory ? input.text : replay(),
-          input,
-          resumeId,
-          abort.signal,
-          watch
+        await guarded(() =>
+          this.attempt(
+            sessionId,
+            resumeId ? resumedText(input, known) : !hasHistory ? input.text : replay(),
+            input,
+            resumeId,
+            abort.signal,
+            watch
+          )
         )
       } catch (e) {
         // Claude's copy of the conversation is gone: continue from our saved transcript instead.
         if (!(e instanceof BackendError && e.code === 'resume-failed' && resumeId)) throw e
         if (abort.signal.aborted) throw e
-        await this.attempt(sessionId, replay(), input, null, abort.signal, watch)
+        await guarded(() => this.attempt(sessionId, replay(), input, null, abort.signal, watch))
       }
     } catch (e) {
       if (watch.stalled) {
@@ -993,7 +1062,9 @@ export class TurnRunner {
     input: TurnInput,
     resumeId: string | null,
     signal: AbortSignal,
-    watch: StallWatch
+    watch: StallWatch,
+    /** After a reply that gave the answer away: 'fold' shows the next one with it folded. */
+    guard: 'check' | 'fold' = 'check'
   ): Promise<void> {
     const { repo, backend } = this.deps
     const snapshot = this.session(sessionId)
@@ -1495,6 +1566,15 @@ export class TurnRunner {
       return { text: apply(v.value), ...over }
     }
 
+    // A project on a local model: a short reminder each turn, and nothing shown until checked.
+    const weak =
+      !practice && !setup && snapshot.isProject === true && (this.deps.isLocal?.() ?? false)
+    if (weak) {
+      const piece = snapshot.plan?.find((n) => n.id === snapshot.currentNodeId)?.title ?? null
+      text = `${text}\n\n${weakReminder(piece, guard === 'fold')}`
+      this.held.set(sessionId, [])
+    }
+
     try {
       const images = (input.photoPaths ?? []).map((p) => {
         if (!this.deps.loadImage) throw new Error(tMain('main.engine.turn.photos_unsupported'))
@@ -1577,6 +1657,19 @@ export class TurnRunner {
         )
       if (teacher && teacherText !== teacherText.trim())
         repo.updateMessage((teacher as Message).id, teacherText.trim())
+      // The reply check: a code block that passes the waiting check's hidden tests is the answer.
+      if (weak && teacher) {
+        const given = await this.givenAway(sessionId, teacherText, owner)
+        if (given.length && guard === 'check') throw new GaveAwayError()
+        if (given.length) {
+          teacherText = foldBlocks(teacherText, given, tMain('main.engine.turn.gave_away'))
+          repo.updateMessage((teacher as Message).id, teacherText)
+          this.emit(sessionId, 'text-delta', {
+            messageId: (teacher as Message).id,
+            markdown: teacherText
+          })
+        }
+      }
       // A turn that ends without a question leaves him the message box.
       if (!practice && !setup) {
         this.startPhase.set(result.sessionId, promptPhase)
@@ -1632,7 +1725,9 @@ export class TurnRunner {
         this.setupFinished.set(sessionId, 'done')
       } else if (refreshSetup) this.setupFinished.set(sessionId, 'correction')
       if (lessonEnded) this.deps.onLessonDone?.(sessionId)
+      this.release(sessionId)
     } catch (e) {
+      this.held.delete(sessionId)
       repo.rollbackTo(sessionId, checkpoint)
       practice?.rollback(sessionId, checkpoint.seq, problemBefore)
       // Claude's own copy may now hold the half turn we just undid, so stop resuming it.
@@ -1749,4 +1844,40 @@ function practiceCopyBlock(outline: string, language: string): string {
     outline,
     'Pose each problem as a code problem on one of these files: code.file names it, and code.io_tests say when it is done. Either plant 2 to 4 bugs: put the whole file, with the bugs in it, in code.starter, which replaces that file in his copy. Or ask for a small feature with no starter, so he works on the file as it is.'
   ].join('\n')
+}
+
+/** A reply that handed over the answer on a local model: undone, and the turn runs again. */
+class GaveAwayError extends Error {
+  constructor() {
+    super('The reply gave the answer away.')
+  }
+}
+
+/**
+ * The few lines a local model gets each project turn (v0.3.0 §4), kept under 100 tokens. The
+ * firmer one follows a reply that handed over the answer.
+ */
+export function weakReminder(piece: string | null, firmer: boolean): string {
+  return [
+    '[Reminder for this turn]',
+    ...(piece ? [`The piece he is building now: "${piece}".`] : []),
+    'He writes the part that carries the idea himself. Give questions, hints and small fragments.',
+    firmer
+      ? 'Your last try showed a working answer and was not sent. Include no code that solves this piece, not even as an example.'
+      : 'Never give him the finished code or answer for this piece.'
+  ].join('\n')
+}
+
+const FENCED = /```[^\n]*\n([\s\S]*?)```/g
+
+/** The contents of a reply's fenced code blocks. */
+export function codeBlocks(markdown: string): string[] {
+  return [...markdown.matchAll(FENCED)].map((m) => m[1]).filter((b) => b.trim())
+}
+
+/** The reply with the given blocks replaced by a note that the answer was folded away. */
+export function foldBlocks(markdown: string, blocks: string[], note: string): string {
+  return markdown.replace(FENCED, (whole, body: string) =>
+    blocks.includes(body) ? `> ${note}` : whole
+  )
 }
