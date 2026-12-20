@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type JSX } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type JSX,
+  type ReactNode
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { PlanNode } from '../../../core/types'
@@ -39,6 +47,8 @@ export function LessonMap(props: {
   onJump: (id: string) => void
   onShow: (id: string) => void
   onClose: () => void
+  /** Shown above the tree: a project's "done" card, always one look away (v0.3.0). */
+  pinned?: ReactNode
 }): JSX.Element {
   const { t } = useTranslation()
   const { plan } = props
@@ -158,6 +168,7 @@ export function LessonMap(props: {
           </button>
         </div>
         <div className="map-scroll">
+          {props.pinned}
           <div
             className="map-art"
             style={

@@ -57,3 +57,10 @@ export function projectView(s: Session): ProjectView | null {
     offer: s.projectOffer ?? 'none'
   }
 }
+
+/**
+ * A project may plan once its card has been agreed. A card changed after that still counts: he
+ * asked for the change, and building carries on.
+ */
+export const cardAgreed = (card: DoneCard | null | undefined): boolean =>
+  !!card && (card.agreed || card.changed === true)

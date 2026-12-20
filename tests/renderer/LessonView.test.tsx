@@ -268,6 +268,35 @@ describe('visuals in the lesson', () => {
   })
 })
 
+describe('a project in the lesson', () => {
+  const doneCard = {
+    title: 'A made-up weather station',
+    points: ['Reads the temperature', 'Shows it every minute', 'Never crashes'],
+    agreed: true,
+    version: 2,
+    seq: 6
+  }
+  it('shows the done card under the message it was set on, and pinned in the plan', async () => {
+    current = view({
+      project: { isProject: true, doneCard, scope: null, offer: 'none' }
+    })
+    render(<LessonView sessionId="s1" />)
+    const title = await screen.findByText('A made-up weather station')
+    expect(title.closest('[data-seq]')!.getAttribute('data-seq')).toBe('6')
+    expect(screen.getByText('Agreed')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'The plan' }))
+    const pinned = document.querySelector('.lesson-map .done-card')!
+    expect(pinned.textContent).toContain('Never crashes')
+  })
+
+  it('a lesson that is not a project has no card', async () => {
+    current = view({ project: { isProject: false, doneCard: null, scope: null, offer: 'none' } })
+    render(<LessonView sessionId="s1" />)
+    await screen.findAllByText(/parabola/)
+    expect(document.querySelector('.done-card')).toBeNull()
+  })
+})
+
 describe('LessonView', () => {
   it('shows the progress bar and only the current step; earlier steps are tick lines', async () => {
     current = view({

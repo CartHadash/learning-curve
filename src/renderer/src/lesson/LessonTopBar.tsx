@@ -61,6 +61,8 @@ export function LessonTopBar(props: {
   onJump?: (id: string) => void
   /** He asked for a step he has been through: show its page of the lesson. */
   onShowStep?: (id: string) => void
+  /** A project's agreed "done" card, pinned at the top of the plan (v0.3.0). */
+  doneCard?: ReactNode
 }): JSX.Element {
   const { t } = useTranslation()
   const plan = props.plan ?? []
@@ -182,6 +184,7 @@ export function LessonTopBar(props: {
           colour={props.colour}
           canJump={props.phase === 'teaching' && !!props.onJump}
           busy={props.busy}
+          pinned={props.doneCard}
           onJump={(id) => {
             setMap(false)
             props.onJump?.(id)

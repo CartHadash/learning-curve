@@ -201,6 +201,13 @@
     "page_short": "p. {{page}}",
     "open_in_preview": "Open in Preview"
   },
+  "done_card": {
+    "title": "What done looks like",
+    "agreed": "Agreed",
+    "changed": "Changed",
+    "hint": "You can change it in the chat at any time.",
+    "propose": "Does this fit? Change it in the chat, or say it looks good."
+  },
   "probe": {
     "title": "What the questions showed",
     "your_goal": "Your goal",

@@ -77,6 +77,7 @@ import { tMain } from '../language/i18n'
 import extendPrompt from './prompts/extend.md?raw'
 import { type LookupBudget } from './tools/budget'
 import { formatIdeas, graphAnswerer, type GraphLookup } from './tools/graph'
+import { cardAgreed, projectView, type DoneCard } from '../../core/project/project'
 import { LIBRARY_TOOLS, libraryAnswerer, type LibraryLookup } from './tools/library'
 import {
   questionsAnswerer,
@@ -874,6 +875,9 @@ export class TurnRunner {
     /** Automatic marks the tutor overruled in this turn, saved once the turn is (regrade). */
     const regrades: Array<{ checkId: string; verdict: 'correct' | 'incorrect'; reason: string }> =
       []
+    /** The project's "done" card as this turn left it, saved once the turn is (set_done_card). */
+    let doneCard = null as DoneCard | null
+    const cardNow = (): DoneCard | null => doneCard ?? this.session(sessionId).doneCard ?? null
     // The first move of a turn in which he picked the step himself (see `jump`).
     let jumped = false
     const budget: LookupBudget = { calls: 0 }
@@ -987,6 +991,10 @@ export class TurnRunner {
           teacher = null
           teacherText = ''
           this.emit(sessionId, 'phase', this.session(sessionId))
+          if (s.isProject && !cardAgreed(cardNow()))
+            return pause
+              ? 'Probe recorded. Tell him in one or two sentences what you found, then end your turn: he now chooses the time for this sitting.'
+              : 'Probe recorded. Now propose the done card with set_done_card and ask whether it fits; plan once he agrees.'
           return pause
             ? 'Probe recorded. Tell him in one or two sentences what you found, then end your turn without planning: he now chooses the time for this sitting, and the next turn asks you to plan.'
             : 'Probe recorded. Now plan the lesson with set_plan.'
@@ -1033,6 +1041,27 @@ export class TurnRunner {
           if (s.phase === 'planning')
             return 'Plan recorded and shown to him. In one or two sentences, invite him to start or to ask for changes, then end your turn. Do not teach yet.'
           return 'Plan updated.'
+        }
+        case 'set_done_card': {
+          const before = cardNow()
+          const a = call.args
+          const differs =
+            !before ||
+            before.title !== a.title ||
+            before.points.length !== a.points.length ||
+            before.points.some((p, i) => p !== a.points[i])
+          // Saved once the turn is, so an undone turn leaves the card as it was.
+          doneCard = {
+            title: a.title,
+            points: a.points,
+            agreed: a.agreed === true || (!differs && before?.agreed === true),
+            version: (before?.version ?? 0) + 1,
+            seq: ensureTeacher().seq,
+            ...(before && (before.changed || (differs && before.agreed)) ? { changed: true } : {})
+          }
+          return doneCard.agreed
+            ? 'Card saved as agreed and shown to him.'
+            : 'Card shown to him. Ask in a sentence whether it fits; he can change it in the chat.'
         }
         case 'note_slip': {
           // A side note for the app makers: saving it must never stop the lesson.
@@ -1165,6 +1194,9 @@ export class TurnRunner {
           ...c,
           regraded: c.regraded || regrades.some((r) => r.checkId === c.id)
         })),
+        ...(s.isProject && s.kind === 'lesson'
+          ? { project: { cardAgreed: cardAgreed(cardNow()) } }
+          : {}),
         practice: practice?.context(sessionId, { hintAsked: input.hintAsked, hintsThisTurn }),
         setup: setup?.context()
       })
@@ -1230,7 +1262,8 @@ export class TurnRunner {
             ? SETUP_TOOLS
             : lessonTools(phase, {
                 holdPlan: pause && snapshot.phase === 'probing',
-                styleWanted: !!input.planNow && !!snapshot.ownStart
+                styleWanted: !!input.planNow && !!snapshot.ownStart,
+                project: snapshot.isProject === true
               }),
         text,
         images,
@@ -1298,6 +1331,10 @@ export class TurnRunner {
       if (styleTip) {
         repo.updateSession(sessionId, { styleTip }, { touch: false })
         this.emit(sessionId, 'plan', this.session(sessionId))
+      }
+      if (doneCard) {
+        repo.setDoneCard(sessionId, doneCard)
+        this.emit(sessionId, 'project', projectView(this.session(sessionId)))
       }
       repo.setTurnState({ sessionId, status: 'idle', pendingCheckId: posedCheckId })
       // Only now, with the turn safely saved, is it worth spending usage on its demo.

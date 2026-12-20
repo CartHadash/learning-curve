@@ -32,6 +32,7 @@ import { useReadyVisual } from './useReadyVisual'
 import { PageCards } from './PageCards'
 import { SourceStrip } from './SourceStrip'
 import { PlanReady, ProbeSummaryCard } from './PhaseBlocks'
+import { DoneCard } from './DoneCard'
 import { SittingPause } from '../study/SittingPause'
 import { LessonTopBar } from './LessonTopBar'
 import { useLessonSize } from './useLessonSize'
@@ -296,8 +297,10 @@ export function LessonView({
     }
     const blockChecks = checksBySeq.get(m.seq) ?? []
     const visuals = view.demos.filter((d) => d.shownSeq === m.seq)
+    // A project's "done" card sits under the message it was proposed in (v0.3.0).
+    const card = view.project?.doneCard?.seq === m.seq ? view.project.doneCard : null
     // Nothing to show yet. A visual asked for before any words waits for them, unless none come.
-    const wordless = !m.markdown.trim() && blockChecks.length === 0
+    const wordless = !m.markdown.trim() && blockChecks.length === 0 && !card
     if (wordless && (visuals.length === 0 || (running && m.seq === last?.seq))) return null
     return (
       <section
@@ -329,6 +332,7 @@ export function LessonView({
             onInView={onInView}
           />
         ))}
+        {card && <DoneCard card={card} />}
         {view.sideThreads
           .filter((th) => th.anchorSeq === m.seq && !closed.has(th.id))
           .map((th) => (
@@ -439,6 +443,9 @@ export function LessonView({
               if (steps.some((st) => st.key === id)) setShown(id)
               else if (latest) setShown(latest)
             }}
+            doneCard={
+              view.project?.doneCard ? <DoneCard card={view.project.doneCard} pinned /> : undefined
+            }
             memory={contextPercent(session.contextTokens, session.contextWindow)}
             onSummary={() => setSheetOpen(true)}
             tags={<TagChips sessionId={session.id} />}

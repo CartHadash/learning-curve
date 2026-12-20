@@ -11,7 +11,7 @@ import type {
   SideThread,
   TurnState
 } from '../../../core/types'
-import type { SessionView } from '../../../shared/ipc'
+import type { ProjectView, SessionView } from '../../../shared/ipc'
 import { completeView } from './sessionView'
 import type { ProblemView } from '../../../core/practice/types'
 
@@ -89,6 +89,10 @@ export function useSession(sessionId: string): {
             problems: has ? v.problems.map((x) => (x.id === p.id ? p : x)) : [...v.problems, p]
           }
         })
+      } else if (u.kind === 'project') {
+        // The card, flag or offer changed: shown in place, like a check.
+        const project = u.data as ProjectView
+        setView((v) => (v ? { ...v, project } : v))
       } else if (u.kind === 'graph') {
         const run = u.data as GraphRun
         setView((v) => (v ? { ...v, graphRun: run } : v))

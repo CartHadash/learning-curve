@@ -184,6 +184,22 @@ export const setPlanShape = {
     )
 }
 
+/** The most points a project's "done" card may list, and the fewest. */
+export const DONE_CARD_POINTS = { min: 3, max: 6 } as const
+
+export const setDoneCardShape = {
+  title: z.string().min(1).max(120).describe('What the finished project is, in one line.'),
+  points: z
+    .array(z.string().min(1).max(160))
+    .min(DONE_CARD_POINTS.min)
+    .max(DONE_CARD_POINTS.max)
+    .describe('3 to 6 plain points on what the finished thing is like. No marks or levels.'),
+  agreed: z
+    .boolean()
+    .optional()
+    .describe('True once the learner has accepted this version (or asked you to skip it).')
+}
+
 export const setCurrentNodeShape = {
   id: z.string().min(1).describe('The plan node now taught.')
 }
@@ -494,6 +510,7 @@ export const TOOL_SHAPES = {
   ask_check: askCheckShape,
   probe_done: probeDoneShape,
   set_plan: setPlanShape,
+  set_done_card: setDoneCardShape,
   set_current_node: setCurrentNodeShape,
   name_lesson: nameLessonShape,
   suggest_style: suggestStyleShape,
@@ -535,6 +552,8 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
     'Finish probing once every strand is bracketed: his concrete goal and, per strand, its floor, ceiling and misconceptions. Call once.',
   set_plan:
     'Record the plan: the smallest set of ideas from what he holds to the goal, as a dependency map. After probe_done; again only if the route must change.',
+  set_done_card:
+    'Projects only. Show the learner what the finished project should be like, as a card; again whenever it changes. Before set_plan it must be agreed.',
   set_current_node: 'Mark the plan node you now teach, whenever you move to a new one.',
   name_lesson:
     'Name the lesson for his list (at most 40 characters), once, when the header says it has no name. Needs no reply.',
@@ -591,6 +610,7 @@ export type AskQuestionArgs = z.infer<z.ZodObject<typeof askQuestionShape>>
 export type AskCheckArgs = z.infer<z.ZodObject<typeof askCheckShape>>
 export type ProbeDoneArgs = z.infer<z.ZodObject<typeof probeDoneShape>>
 export type SetPlanArgs = z.infer<z.ZodObject<typeof setPlanShape>>
+export type SetDoneCardArgs = z.infer<z.ZodObject<typeof setDoneCardShape>>
 export type SetCurrentNodeArgs = z.infer<z.ZodObject<typeof setCurrentNodeShape>>
 export type NameLessonArgs = z.infer<z.ZodObject<typeof nameLessonShape>>
 export type SuggestStyleArgs = z.infer<z.ZodObject<typeof suggestStyleShape>>
@@ -646,6 +666,7 @@ export const LESSON_TOOLS: ToolName[] = [
   'ask_check',
   'probe_done',
   'set_plan',
+  'set_done_card',
   'set_current_node',
   'name_lesson',
   'suggest_style',
@@ -657,6 +678,9 @@ export const LESSON_TOOLS: ToolName[] = [
   'note_slip',
   'regrade'
 ]
+
+/** The lesson tools only a project offers; its own instructions describe them (v0.3.0). */
+export const PROJECT_TOOLS: ToolName[] = ['set_done_card']
 
 /** The tools a practice session offers. */
 export const PRACTICE_TOOLS: ToolName[] = [

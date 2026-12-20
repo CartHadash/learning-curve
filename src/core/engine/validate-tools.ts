@@ -36,6 +36,7 @@ import {
   type NoteSlipArgs,
   type RegradeArgs,
   type SetPlanArgs,
+  type SetDoneCardArgs,
   type NoteProfileArgs,
   type SaveTopicsArgs,
   type SetupDoneArgs,
@@ -75,6 +76,8 @@ export interface ToolContext {
    * which the tutor may re-mark once each (regrade).
    */
   regradable?: ReadonlyArray<{ id: string; verdict: 'correct' | 'incorrect'; regraded: boolean }>
+  /** Present in a project lesson: whether its "done" card has been agreed (v0.3.0). */
+  project?: { cardAgreed: boolean }
   /** Present in practice sessions: the open problem, the problems owed a retest, and whether
    * he has ended the session himself. */
   /** Present in the first-run setup conversation: how many subjects are saved, and the ids of
@@ -101,6 +104,7 @@ export type ValidatedCall =
   | { name: 'ask_check'; args: AskCheckArgs }
   | { name: 'probe_done'; args: ProbeDoneArgs }
   | { name: 'set_plan'; args: SetPlanArgs }
+  | { name: 'set_done_card'; args: SetDoneCardArgs }
   | { name: 'set_current_node'; args: SetCurrentNodeArgs }
   | { name: 'name_lesson'; args: NameLessonArgs }
   | { name: 'suggest_style'; args: SuggestStyleArgs }
@@ -128,6 +132,10 @@ export type ValidationResult = { ok: true; value: ValidatedCall } | { ok: false;
 
 /** A recap is words he can read: at least three of them, never a stray mark like "x". */
 const isRecap = (text: string): boolean => (text.match(/\p{L}{2,}/gu) ?? []).length >= 3
+
+/** A project plans only once the learner has agreed what the finished thing should be like. */
+export const CARD_FIRST_ERROR =
+  'Agree the done card with the learner first. Propose it with set_done_card, ask whether it fits, and call it again with agreed: true once they accept it or ask you to skip it. Then plan.'
 
 export const CHECK_WAITING_ERROR = 'A check is already waiting for the learner; end your turn.'
 
@@ -332,6 +340,7 @@ export function validateToolCall(
           'He is choosing the time for this sitting. End your turn now; the next turn asks you to plan.'
         )
       if (ctx.phase === 'done') return fail('The lesson is finished.')
+      if (ctx.project && !ctx.project.cardAgreed) return fail(CARD_FIRST_ERROR)
       if (a.nodes.length === 0 || a.nodes.length > MAX_PLAN_NODES)
         return fail(`A plan has 1–${MAX_PLAN_NODES} nodes.`)
       const ids = a.nodes.map((n) => n.id)
@@ -356,6 +365,17 @@ export function validateToolCall(
           `Unknown topic id(s): ${unknown.join(', ')}. Use ids from the topic list, or leave topics out.`
         )
       return { ok: true, value: { name: tool, args: a } }
+    }
+
+    case 'set_done_card': {
+      const a = parsed.data as unknown as SetDoneCardArgs
+      if (!ctx.project) return fail('set_done_card is only used in projects.')
+      if (ctx.phase === 'done') return fail('The lesson is finished.')
+      const title = a.title.trim()
+      const points = a.points.map((p) => p.trim())
+      if (!title || points.some((p) => !p))
+        return fail('Give the card a title and points he can read, none of them empty.')
+      return { ok: true, value: { name: tool, args: { ...a, title, points } } }
     }
 
     case 'set_current_node': {

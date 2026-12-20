@@ -29,6 +29,8 @@ export interface PhaseToolOptions {
   holdPlan: boolean
   /** He started the lesson in his own words and pressed go: a better voice may be suggested. */
   styleWanted: boolean
+  /** The lesson is a project: the tutor agrees and keeps its "done" card (v0.3.0). */
+  project?: boolean
 }
 
 /** The lesson tools a turn in `phase` offers, in the order of LESSON_TOOLS. */
@@ -57,6 +59,7 @@ export function lessonTools(phase: Phase, o: PhaseToolOptions): ToolName[] {
             ]
           : []
   const lookups = phase === 'done' ? [] : LOOKUPS
-  const offered = new Set<ToolName>([...own, ...lookups, ...ALWAYS])
+  const card: ToolName[] = o.project && phase !== 'done' ? ['set_done_card'] : []
+  const offered = new Set<ToolName>([...own, ...card, ...lookups, ...ALWAYS])
   return LESSON_TOOLS.filter((t) => offered.has(t))
 }

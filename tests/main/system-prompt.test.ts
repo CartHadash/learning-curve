@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildSystemPrompt } from '../../src/main/engine/build-system-prompt'
-import { LESSON_TOOLS } from '../../src/core/engine/tool-schemas'
+import { LESSON_TOOLS, PROJECT_TOOLS } from '../../src/core/engine/tool-schemas'
 import { VISUAL_KINDS, visualSkillLines } from '../../src/main/engine/visual-skills'
 
 describe('buildSystemPrompt', () => {
@@ -48,7 +48,9 @@ describe('buildSystemPrompt', () => {
   })
 
   it('mentions every tool a lesson offers', () => {
-    for (const name of LESSON_TOOLS) expect(prompt).toContain(`\`${name}\``)
+    // A project's own tools are described in its own section, sent only to projects.
+    for (const name of LESSON_TOOLS.filter((n) => !PROJECT_TOOLS.includes(n)))
+      expect(prompt).toContain(`\`${name}\``)
   })
 
   it('asks for short teaching turns, with depth in an optional more block', () => {
