@@ -46,7 +46,6 @@ import { readLook, readTheme, registerHomeHandlers } from './home/home-ipc'
 import { StudyClock } from './study/study-clock'
 import { registerDictationHandlers } from './dictation/dictation'
 import { registerSoundHandlers } from './app/sound-ipc'
-import { registerHapticHandlers } from './app/haptic'
 import { MarksRepo } from './db/marks-repo'
 import { mistakeBrief } from '../core/marks/mistake-brief'
 import { recurring } from '../core/marks/topic-stats'
@@ -421,9 +420,6 @@ app.whenReady().then(() => {
   const pdf = new PdfText(pdfHelper)
   // The button sounds' files sit in resources/sounds, beside the Swift helpers.
   registerSoundHandlers(join(dirname(dirname(pdfHelper)), 'sounds'))
-  // A tap on the trackpad as the start box's mode changes: a tiny helper, started on the first tap.
-  const haptic = registerHapticHandlers(join(dirname(pdfHelper), 'lc-haptic'))
-  app.on('before-quit', () => haptic.close())
   // Dictation (run 4): the speech helper sits beside the PDF one.
   const dictation = registerDictationHandlers({
     bin: join(dirname(pdfHelper), 'lc-dictate'),

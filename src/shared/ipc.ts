@@ -404,7 +404,6 @@ const ALLOWED: Record<Channel, true> = {
   'dictation:sound': true,
   'dictation:stop': true,
   'sound:sample': true,
-  'haptic:tap': true,
   'appearance:get': true,
   'appearance:set': true,
   'graph:seen': true,
