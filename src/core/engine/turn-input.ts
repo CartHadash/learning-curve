@@ -99,8 +99,16 @@ function verdictLine(verdict: Verdict | null, id?: string): string | null {
   return null
 }
 
-/** His answer to a check (or question), as the next learner turn. */
-export function formatAnswerTurn(check: Check, answer: Answer, verdict: Verdict | null): string {
+/**
+ * His answer to a check (or question), as the next learner turn. `codeLines` replace the plain
+ * code answer (a code project's submission, core/project/submit.ts).
+ */
+export function formatAnswerTurn(
+  check: Check,
+  answer: Answer,
+  verdict: Verdict | null,
+  codeLines?: string[]
+): string {
   const lines = [`Question: ${check.prompt}`]
   if (check.purpose === 'predict')
     lines.push(
@@ -118,7 +126,7 @@ export function formatAnswerTurn(check: Check, answer: Answer, verdict: Verdict 
       lines.push(`Answer: ${check.options[answer.choiceIndex]}`)
     if (answer.latex !== undefined) lines.push(`Answer (LaTeX): ${answer.latex}`)
     if (answer.text !== undefined && answer.text.trim()) lines.push(`Answer: ${answer.text.trim()}`)
-    lines.push(...codeAnswerLines(answer))
+    lines.push(...(codeLines ?? codeAnswerLines(answer)))
     if (answer.trace) lines.push(...traceAnswerLines(answer.trace))
   }
 

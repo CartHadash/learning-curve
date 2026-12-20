@@ -76,7 +76,7 @@ import type {
   Verdict
 } from '../../core/types'
 import type { TurnUpdate } from '../../shared/ipc'
-import { codeAnswerLines } from '../../core/code/languages'
+import { codeAnswerLines, type TestResult } from '../../core/code/languages'
 import { displayTitle } from '../../core/lesson/lesson-name'
 import { tMain } from '../language/i18n'
 import extendPrompt from './prompts/extend.md?raw'
@@ -91,6 +91,8 @@ import {
   type Scope
 } from '../../core/project/project'
 import type { Owner, ProjectRepo } from '../db/project-repo'
+import type { ProjectRunRequest, RunResult } from '../code/code-runner'
+import { projectAnswerLines, projectOutline } from '../../core/project/submit'
 import { LIBRARY_TOOLS, libraryAnswerer, type LibraryLookup } from './tools/library'
 import {
   questionsAnswerer,
@@ -170,6 +172,8 @@ export interface TurnRunnerDeps {
   stallLimitMs?: () => number
   /** Code projects' files and tests (v0.3.0); absent: project_files is refused. */
   projects?: ProjectRepo
+  /** Runs a whole code project against io tests (his submission's evidence, v0.3.0). */
+  runProject?: (req: ProjectRunRequest) => Promise<RunResult>
 }
 
 /** Ideas from the graph shown at the start of a lesson. */
@@ -272,6 +276,10 @@ export class TurnRunner {
    * Unknown after a restart, when the prompt with every section is sent (it covers any phase).
    */
   private readonly startPhase = new Map<string, Phase>()
+  /** The project outline each conversation was last sent (v0.3.0), so it goes only when changed. */
+  private readonly outlineSent = new Map<string, string>()
+  /** The outline a lesson's next turn carries, kept for its conversation once the turn is saved. */
+  private readonly pendingOutline = new Map<string, string>()
 
   constructor(private readonly deps: TurnRunnerDeps) {
     const fixed = deps.systemPrompt
@@ -372,8 +380,9 @@ export class TurnRunner {
     this.emit(sessionId, 'check', repo.getCheck(pending.id))
     const offer = this.settleOffer(sessionId, pending, answer)
 
+    const codeLines = await this.projectSubmission(sessionId, pending, answer)
     const { header, startTeaching } = this.headerFor(sessionId)
-    const text = `${header}\n\n${formatAnswerTurn(pending, answer, verdict)}${offer}`
+    const text = `${header}\n\n${formatAnswerTurn(pending, answer, verdict, codeLines ?? undefined)}${offer}`
     await this.run(sessionId, { text, header, photoPaths: answer.photoPaths, startTeaching })
   }
 
@@ -550,6 +559,65 @@ export class TurnRunner {
     if (s.sdkSessionId) this.sectionsSent.set(s.sdkSessionId, { ...sent, project: true })
     const section = s.sdkSessionId && !sent?.project ? `\n\n${PROJECT_SECTION}` : ''
     return `\n\nHe chose to make this lesson a project. The plan is set aside, since nothing has been taught yet: choose the project with him, agree the done card, then plan its pieces with set_plan.${section}`
+  }
+
+  /**
+   * His answer to a code project's check (v0.3.0 "Tests are evidence"): the file is saved as his,
+   * the check's hidden tests and his own run on it, and the tutor gets that one file with the
+   * results, plus the outline when it changed. Null for any other answer.
+   */
+  private async projectSubmission(
+    sessionId: string,
+    check: Check,
+    answer: Answer
+  ): Promise<string[] | null> {
+    const projects = this.deps.projects
+    const s = this.session(sessionId)
+    const file = check.code?.file
+    if (!projects || !file || answer.code === undefined || answer.dontKnow) return null
+    if (!s.isProject || !isProjectLanguage(s.codeLanguage)) return null
+    const owner: Owner = { kind: 'lesson', id: sessionId }
+    const before = projects.file(owner, file)
+    const unchanged = before?.given === true && before.content === answer.code
+    try {
+      if (!unchanged) projects.editFile(owner, file, answer.code)
+    } catch {
+      // Too big to keep: the tutor still reads what he wrote.
+    }
+    const files = projects.files(owner)
+    const tests = [
+      ...(check.code?.io_tests ?? []),
+      ...projects
+        .tests(owner)
+        .filter((t) => t.source === 'student')
+        .map(({ name, input, expected, match }) => ({ name, input, expected, match }))
+    ]
+    let results: TestResult[] | null = null
+    if (tests.length && this.deps.runProject) {
+      const run = await this.deps.runProject({
+        language: s.codeLanguage!,
+        files: files.map((f) =>
+          f.path === file
+            ? { path: f.path, content: answer.code! }
+            : { path: f.path, content: f.content }
+        ),
+        tests
+      })
+      results = run.tests ?? null
+    }
+    // The outline goes again only when it differs from the one this conversation last had.
+    const outline = projectOutline(files, s.codeLanguage!)
+    const key = s.sdkSessionId ?? ''
+    const known = key ? this.outlineSent.get(key) : undefined
+    this.pendingOutline.set(sessionId, outline)
+    return projectAnswerLines({
+      answer,
+      file,
+      language: s.codeLanguage!,
+      tests: results,
+      outline: known === outline ? null : outline,
+      unchanged
+    })
   }
 
   private headerFor(sessionId: string): { header: string; startTeaching: boolean } {
@@ -867,6 +935,8 @@ export class TurnRunner {
       }
     } finally {
       watch.stop()
+      // Kept for its conversation only by a turn that was saved (attempt).
+      this.pendingOutline.delete(sessionId)
       this.running.delete(sessionId)
       this.aborts.delete(sessionId)
       this.emit(sessionId, 'state', repo.getTurnState(sessionId))
@@ -1472,6 +1542,8 @@ export class TurnRunner {
         this.startPhase.set(result.sessionId, promptPhase)
         this.promptSections.set(result.sessionId, sections)
         this.sectionsSent.set(result.sessionId, sent)
+        const outline = this.pendingOutline.get(sessionId)
+        if (outline !== undefined) this.outlineSent.set(result.sessionId, outline)
       }
       if (offerCheckId) {
         repo.setProjectOffer(sessionId, 'offered', offerCheckId)

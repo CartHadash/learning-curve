@@ -110,6 +110,7 @@ import { registerPipeline } from './pipeline/register-pipeline'
 import type { FilePipeline } from './pipeline/file-pipeline'
 import { registerCode } from './code/register-code'
 import { registerProjectHandlers } from './code/project-ipc'
+import type { CodeRunner } from './code/code-runner'
 import { ProjectRepo } from './db/project-repo'
 import { registerSearchHandlers } from './search/search-ipc'
 import { registerPapers } from './papers/register-papers'
@@ -496,8 +497,14 @@ app.whenReady().then(() => {
     provider: () => ai.config().active
   })
   const projectRepo = new ProjectRepo(db)
+  // The code runner is made with the code handlers further down; turns only use it later.
+  let codeRunner: CodeRunner | null = null
   const runner = new TurnRunner({
     projects: projectRepo,
+    runProject: (r) => {
+      if (!codeRunner) throw new Error('The code runner is not ready yet.')
+      return codeRunner.runProject(r)
+    },
     sitting: () => studyClock.current(),
     pauseForSitting: timeOn,
     personas,
@@ -763,7 +770,7 @@ app.whenReady().then(() => {
     settings: settingsStore,
     tempDir: app.getPath('temp')
   })
-  const codeRunner = registerCode({ count: usageRecord.count })
+  codeRunner = registerCode({ count: usageRecord.count })
   registerProjectHandlers({
     projects: projectRepo,
     sessions: repo,
