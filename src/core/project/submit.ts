@@ -81,6 +81,8 @@ export function projectAnswerLines(o: {
   language: string
   /** The hidden tests and his own, run on what he submitted; null when there were none. */
   tests: TestResult[] | null
+  /** Why the tests could not be run at all, when they couldn't. */
+  testsFailed?: string | null
   /** The project's outline, only when it changed since the tutor last saw it. */
   outline: string | null
   /** The file is exactly as it was before (he submitted it unchanged). */
@@ -114,7 +116,11 @@ export function projectAnswerLines(o: {
       '```'
     )
   }
-  if (o.tests?.length) {
+  if (o.testsFailed)
+    lines.push(
+      `The tests could not be run on what he submitted (${o.testsFailed}). Read the code and judge it without them.`
+    )
+  else if (o.tests?.length) {
     const passed = o.tests.filter((t) => t.ok).length
     lines.push(
       `Tests run on what he submitted (the check's hidden ones and his own): ${passed} of ${o.tests.length} passed. They are evidence, not the grade: read the code with them in view.`

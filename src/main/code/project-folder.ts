@@ -80,7 +80,9 @@ export function writeProjectFolder(
   title: string
 ): string[] {
   const out = new Map(files.map((f) => [checkProjectPath(f.path), f.content]))
-  out.set(out.has('README.md') ? 'HOW-TO-RUN.md' : 'README.md', projectReadme(language, title))
+  // The Mac's disk treats README.md and readme.md as one file, so compare without case.
+  const taken = new Set([...out.keys()].map((p) => p.toLowerCase()))
+  out.set(taken.has('readme.md') ? 'HOW-TO-RUN.md' : 'README.md', projectReadme(language, title))
   if (language === 'csharp' && ![...out.keys()].some((p) => p.endsWith('.csproj')))
     out.set('project.csproj', CSPROJ)
   for (const [path, content] of out) {

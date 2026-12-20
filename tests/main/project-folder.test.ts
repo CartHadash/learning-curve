@@ -1,5 +1,5 @@
 /** Save as folder: a finished code project written where he picks, with a README (12-16). */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -89,6 +89,16 @@ describe('Save as folder', () => {
     picked = join(root, 'x')
     await handlers().saveFolder({ sessionId: id })
     expect(readFileSync(join(picked, 'README.md'), 'utf8')).toBe('# Mine\n')
+    expect(readFileSync(join(picked, 'HOW-TO-RUN.md'), 'utf8')).toContain('python3 main.py')
+  })
+
+  it('a project file named readme.md in any case keeps its name too', async () => {
+    const id = project()
+    projects.writeFile({ kind: 'lesson', id }, 'readme.md', '# Mine\n', false)
+    picked = join(root, 'y')
+    await handlers().saveFolder({ sessionId: id })
+    expect(readdirSync(picked)).not.toContain('README.md')
+    expect(readFileSync(join(picked, 'readme.md'), 'utf8')).toBe('# Mine\n')
     expect(readFileSync(join(picked, 'HOW-TO-RUN.md'), 'utf8')).toContain('python3 main.py')
   })
 

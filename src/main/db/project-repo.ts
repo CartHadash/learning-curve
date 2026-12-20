@@ -47,6 +47,29 @@ export function checkProjectPath(path: string): string {
   return path
 }
 
+/**
+ * The path among `others` that `path` can't sit beside in a real folder: one that differs only by
+ * case (the Mac's disk treats them as one file), or one that needs `path` as a folder (or back:
+ * `a` and `a/b`). Null when there is none.
+ */
+export function pathClash(path: string, others: Iterable<string>): string | null {
+  const a = path.toLowerCase()
+  for (const other of others) {
+    if (other === path) continue
+    const b = other.toLowerCase()
+    if (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)) return other
+  }
+  return null
+}
+
+function checkNoClash(path: string, others: Iterable<string>): void {
+  const other = pathClash(path, others)
+  if (other !== null)
+    throw new Error(
+      `"${path}" clashes with ${other}: two files can't differ only in capitals, and a file can't share a name with a folder.`
+    )
+}
+
 /** A file's size in bytes, or a ProjectLimitError when one file is too big. */
 function checkFileSize(path: string, content: string): number {
   const size = bytes(content)
@@ -90,6 +113,10 @@ export class ProjectRepo {
   /** Writes (or replaces) one file. `given` marks a file the tutor provides. */
   writeFile(owner: Owner, path: string, content: string, given: boolean): ProjectFile {
     checkProjectPath(path)
+    checkNoClash(
+      path,
+      this.files(owner).map((f) => f.path)
+    )
     this.checkSize(owner, path, content)
     const t = now()
     this.db
@@ -167,13 +194,16 @@ export class ProjectRepo {
   }
 
   /**
-   * Throws (a ProjectLimitError naming the file, or a path error) when writing all of these
+   * Throws (a ProjectLimitError naming the file, or a path error or clash) when writing all of these
    * would break a limit. Nothing is written.
    */
   checkWrites(owner: Owner, files: Array<{ path: string; content: string }>): void {
+    const paths = this.files(owner).map((f) => f.path)
     for (const f of files) {
       checkProjectPath(f.path)
       checkFileSize(f.path, f.content)
+      checkNoClash(f.path, paths)
+      paths.push(f.path)
     }
     const replaced = new Set(files.map((f) => f.path))
     const total =

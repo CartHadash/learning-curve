@@ -145,6 +145,30 @@ describe('submitting a project check', () => {
     expect(untouched).not.toContain('    pass')
   })
 
+  it('a test run that fails to start still sends his answer, with a line saying the tests could not run', async () => {
+    const id = await project()
+    const broken = new TurnRunner({
+      repo,
+      backend: new Backend(),
+      emit: () => undefined,
+      systemPrompt: 'SYSTEM',
+      projects,
+      runProject: async () => {
+        throw new Error('EEXIST: file already exists, mkdir')
+      }
+    })
+    const check = repo.pendingCheck(id)!
+    await broken.answer(id, check.id, {
+      code: 'def total(rows):\n    return sum(rows)\n',
+      language: 'python',
+      run: { output: '6\n', ok: true }
+    })
+    const text = texts.at(-1)!
+    expect(text).toContain('return sum(rows)')
+    expect(text).toContain('The tests could not be run')
+    expect(repo.getTurnState(id).status).toBe('idle')
+  })
+
   it('a check that is not a project file keeps the plain code answer', async () => {
     const s = repo.createSession('Loops', 'sonnet', 'high', 'lesson', [])
     repo.updateSession(s.id, {

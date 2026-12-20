@@ -28,6 +28,42 @@ beforeEach(() => {
 })
 
 describe('ProjectRepo', () => {
+  it('refuses a path that differs from another only by case, or a file where a folder is (and back)', () => {
+    repo.writeFile(lesson, 'main.py', 'print(1)\n', false)
+    repo.writeFile(lesson, 'data/sales.csv', '1\n', true)
+    expect(() => repo.writeFile(lesson, 'Main.py', 'x', false)).toThrow(/main\.py/)
+    expect(() => repo.writeFile(lesson, 'data', 'x', false)).toThrow(/data\/sales\.csv/)
+    expect(() => repo.writeFile(lesson, 'DATA', 'x', false)).toThrow()
+    expect(() => repo.writeFile(lesson, 'main.py/x.py', 'x', false)).toThrow(/main\.py/)
+    expect(() => repo.writeFile(lesson, 'Data/Sales.csv', 'x', true)).toThrow(/data\/sales\.csv/)
+    // The same path again, or a new one beside them, is fine.
+    repo.writeFile(lesson, 'main.py', 'print(2)\n', false)
+    repo.writeFile(lesson, 'data/other.csv', '2\n', true)
+    expect(repo.files(lesson).map((f) => f.path)).toEqual([
+      'data/other.csv',
+      'data/sales.csv',
+      'main.py'
+    ])
+  })
+
+  it('checkWrites refuses clashes among the new files and with the project', () => {
+    repo.writeFile(lesson, 'main.py', 'print(1)\n', false)
+    expect(() =>
+      repo.checkWrites(lesson, [
+        { path: 'a.py', content: '' },
+        { path: 'A.py', content: '' }
+      ])
+    ).toThrow()
+    expect(() =>
+      repo.checkWrites(lesson, [
+        { path: 'lib', content: '' },
+        { path: 'lib/b.py', content: '' }
+      ])
+    ).toThrow()
+    expect(() => repo.checkWrites(lesson, [{ path: 'MAIN.PY', content: '' }])).toThrow()
+    expect(() => repo.checkWrites(lesson, [{ path: 'main.py', content: '' }])).not.toThrow()
+  })
+
   it('writes files and lists them by path', () => {
     repo.writeFile(lesson, 'main.py', 'print(1)\n', false)
     repo.writeFile(lesson, 'data.csv', 'a,b\n1,2\n', true)

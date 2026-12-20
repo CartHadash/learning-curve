@@ -604,17 +604,24 @@ export class TurnRunner {
         .map(({ name, input, expected, match }) => ({ name, input, expected, match }))
     ]
     let results: TestResult[] | null = null
+    let testsFailed: string | null = null
     if (tests.length && this.deps.runProject) {
-      const run = await this.deps.runProject({
-        language: s.codeLanguage!,
-        files: files.map((f) =>
-          f.path === file
-            ? { path: f.path, content: answer.code! }
-            : { path: f.path, content: f.content }
-        ),
-        tests
-      })
-      results = run.tests ?? null
+      // A run that can't start (a file the disk can't hold beside another, say) still sends his
+      // answer: the tutor is told the tests could not run.
+      try {
+        const run = await this.deps.runProject({
+          language: s.codeLanguage!,
+          files: files.map((f) =>
+            f.path === file
+              ? { path: f.path, content: answer.code! }
+              : { path: f.path, content: f.content }
+          ),
+          tests
+        })
+        results = run.tests ?? null
+      } catch (e) {
+        testsFailed = e instanceof Error ? e.message : String(e)
+      }
     }
     // The outline goes again only when it differs from the one this conversation last had.
     const outline = projectOutline(files, s.codeLanguage!)
@@ -626,6 +633,7 @@ export class TurnRunner {
       file,
       language: s.codeLanguage!,
       tests: results,
+      testsFailed,
       outline: known === outline ? null : outline,
       unchanged
     })
