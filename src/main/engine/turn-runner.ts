@@ -1740,11 +1740,14 @@ export class TurnRunner {
       repo.rollbackTo(sessionId, checkpoint)
       practice?.rollback(sessionId, checkpoint.seq, problemBefore)
       // The provider's copy may now hold the half turn we just undid, so it is no longer resumed
-      // once anything of the turn came back. A turn that failed before that (a dropped network,
-      // a stall while thinking) left the copy intact: Retry resumes it with only the last input.
-      // A conversation the provider no longer has is never resumed again.
-      const gone = e instanceof BackendError && e.code === 'resume-failed'
-      repo.updateSession(sessionId, { sdkSessionId: heard || gone ? null : resumeId })
+      // once anything of the turn came back. A turn that failed before that, for a passing
+      // reason (a dropped network, a busy service, a limit, his Stop), left the copy intact:
+      // Retry resumes it with only the last input. A lasting failure (the context too long, a
+      // model not found) would fail the same way when resumed, and a stall means the provider
+      // was already working on his input, which a resume would send twice: both replay instead.
+      const code = signal.aborted ? 'stopped' : failureText(e).code
+      const passing = ['network', 'busy', 'quota', 'stopped'].includes(code) && !watch.stalled
+      repo.updateSession(sessionId, { sdkSessionId: heard || !passing ? null : resumeId })
       this.emit(sessionId, 'state', { rolledBack: true })
       throw e
     }

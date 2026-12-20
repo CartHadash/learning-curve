@@ -80,13 +80,19 @@ describe('Retry', () => {
     }
   }
 
+  const failsWith =
+    (code: 'busy' | 'quota'): Step =>
+    async () => {
+      throw new BackendError(code, code)
+    }
   for (const [name, fail] of [
     ['a network error', network],
-    ['a stall', stalls]
+    ['a busy service', failsWith('busy')],
+    ['a usage limit', failsWith('quota')]
   ] as const)
     it(`after ${name}, retry resumes with the same resume id and sends only the last input`, async () => {
       backend.script.push(fail, ok)
-      await failing(fail === stalls)
+      await failing(false)
       expect(repo.getTurnState(id).status).toBe('error')
       expect(repo.getSession(id)!.sdkSessionId).toBe('sdk-1')
       await runner.retry(id)
@@ -97,6 +103,37 @@ describe('Retry', () => {
       expect(again.text).not.toContain(EARLIER)
       expect(repo.getTurnState(id).status).toBe('idle')
     })
+
+  it('after a lasting failure (context too long, model not found), retry replays instead of failing the same way', async () => {
+    backend.script.push(async () => {
+      throw new BackendError('other', 'prompt is too long')
+    }, ok)
+    await failing(false)
+    expect(repo.getSession(id)!.sdkSessionId).toBeNull()
+    await runner.retry(id)
+    expect(backend.calls[1].resumeId).toBeNull()
+    expect(backend.calls[1].text).toContain(EARLIER)
+  })
+
+  it('after a stall while thinking, retry replays (the stalled conversation already holds his input)', async () => {
+    backend.script.push(stalls, ok)
+    await failing(true)
+    expect(repo.getTurnState(id).status).toBe('error')
+    expect(repo.getSession(id)!.sdkSessionId).toBeNull()
+    await runner.retry(id)
+    expect(backend.calls[1].resumeId).toBeNull()
+    expect(backend.calls[1].text).toContain(EARLIER)
+    expect(repo.getTurnState(id).status).toBe('idle')
+  })
+
+  it('after he presses Stop before anything came back, the conversation is still resumed', async () => {
+    backend.script.push(stalls, ok)
+    const sent = runner.message(id, 'Why two tides a day?').catch(() => undefined)
+    await new Promise((r) => setTimeout(r, 0))
+    runner.stop(id)
+    await sent
+    expect(repo.getSession(id)!.sdkSessionId).toBe('sdk-1')
+  })
 
   it('after a reply had started coming back, retry replays instead', async () => {
     backend.script.push(async (req) => {
