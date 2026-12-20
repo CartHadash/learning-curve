@@ -890,7 +890,8 @@ export class TurnRunner {
 
   private emit(sessionId: string, kind: TurnUpdate['kind'], data: unknown): void {
     const held = this.held.get(sessionId)
-    if (!held) return this.deps.emit({ sessionId, kind, data })
+    // Only the reply's own updates wait; his queued messages and the turn's state go out at once.
+    if (!held || !HELD_KINDS.has(kind)) return this.deps.emit({ sessionId, kind, data })
     // Only the latest text of a held message matters: each update carries all of it.
     if (kind === 'text-delta') {
       const i = held.findIndex((u) => u.kind === 'text-delta')
@@ -1863,6 +1864,17 @@ function practiceCopyBlock(outline: string, language: string): string {
 }
 
 /** A reply that handed over the answer on a local model: undone, and the turn runs again. */
+/** What a held turn (a project on a local model) shows of its reply, kept until it is checked. */
+const HELD_KINDS = new Set<TurnUpdate['kind']>([
+  'text-delta',
+  'message',
+  'check',
+  'page',
+  'demo',
+  'plan',
+  'phase'
+])
+
 class GaveAwayError extends Error {
   constructor() {
     super('The reply gave the answer away.')

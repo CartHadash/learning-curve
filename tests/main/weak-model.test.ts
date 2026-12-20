@@ -195,4 +195,23 @@ describe('the weak-model rule', () => {
     expect(backend.calls).toHaveLength(2)
     expect(lastTeacher(id)).toContain('print(r)')
   })
+
+  it('what he types meanwhile shows as queued at once, even when the held reply is discarded', async () => {
+    const id = await waiting()
+    let queuedDuring = false
+    backend.script.push(
+      async (req) => {
+        await runner.message(id, 'Also, what is rows?')
+        queuedDuring = updates.some(
+          (u) => u.kind === 'queued' && (u.data as string[]).includes('Also, what is rows?')
+        )
+        req.onText(`Here you go:\n\n\`\`\`python\n${SOLUTION}\`\`\``)
+        return { sessionId: 'sdk' }
+      },
+      reply('What does sum() do with a list?'),
+      reply('rows is the list of sales.')
+    )
+    await runner.message(id, 'I am stuck')
+    expect(queuedDuring).toBe(true)
+  })
 })
