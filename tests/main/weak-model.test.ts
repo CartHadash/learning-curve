@@ -214,4 +214,34 @@ describe('the weak-model rule', () => {
     await runner.message(id, 'I am stuck')
     expect(queuedDuring).toBe(true)
   })
+
+  it('Stop while the reply is being checked stops the check runs, and the reply is not shown', async () => {
+    const id = await waiting()
+    let runs = 0
+    let started!: () => void
+    const checking = new Promise<void>((r) => (started = r))
+    const stopping = new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'SYSTEM',
+      projects,
+      isLocal: () => true,
+      // A slow build: it ends only when stopped.
+      runProject: (r) =>
+        new Promise((_, reject) => {
+          runs++
+          started()
+          r.signal?.addEventListener('abort', () => reject(new Error('stopped')))
+        })
+    })
+    const block = (n: number): string => `\`\`\`python\nprint(${n})\n\`\`\``
+    backend.script.push(reply(`One:\n\n${block(1)}\n\nTwo:\n\n${block(2)}\n\n${block(3)}`))
+    const sent = stopping.message(id, 'Example?').catch(() => undefined)
+    await checking
+    stopping.stop(id)
+    await sent
+    expect(runs).toBe(1)
+    expect(repo.listMessages(id).some((m) => m.markdown.includes('print(1)'))).toBe(false)
+  })
 })

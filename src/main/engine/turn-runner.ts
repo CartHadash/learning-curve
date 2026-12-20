@@ -638,7 +638,12 @@ export class TurnRunner {
    * check, and "I'm stuck" is when an answer is most likely handed over). Close misses are left
    * to the reminder. The tutor writes no solution of its own for this.
    */
-  private async givenAway(sessionId: string, reply: string, owner: Owner): Promise<string[]> {
+  private async givenAway(
+    sessionId: string,
+    reply: string,
+    owner: Owner,
+    signal: AbortSignal
+  ): Promise<string[]> {
     const last = this.deps.repo
       .listChecks(sessionId)
       .filter((c) => c.code?.file && c.code.io_tests?.length)
@@ -655,11 +660,13 @@ export class TurnRunner {
       .map((f) => ({ path: f.path, content: f.content }))
     const found: string[] = []
     for (const block of codeBlocks(reply).slice(0, 3)) {
+      if (signal.aborted) break
       const run = await this.deps
         .runProject({
           language: s.codeLanguage!,
           files: [...others, { path: file, content: block }],
-          tests: spec.io_tests
+          tests: spec.io_tests,
+          signal
         })
         .catch(() => null)
       if (run?.tests?.length && run.tests.every((t) => t.ok)) found.push(block)
@@ -1669,7 +1676,9 @@ export class TurnRunner {
         repo.updateMessage((teacher as Message).id, teacherText.trim())
       // The reply check: a code block that passes the waiting check's hidden tests is the answer.
       if (weak && teacher) {
-        const given = await this.givenAway(sessionId, teacherText, owner)
+        const given = await this.givenAway(sessionId, teacherText, owner, signal)
+        // Stopped mid-check: the reply was never checked, so it is undone like any stopped turn.
+        if (signal.aborted) throw new BackendError('stopped', 'Stopped while checking the reply.')
         if (given.length && guard === 'check') throw new GaveAwayError()
         if (given.length) {
           teacherText = foldBlocks(teacherText, given, tMain('main.engine.turn.gave_away'))
