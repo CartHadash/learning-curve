@@ -266,8 +266,15 @@ export class PapersRepo {
           kept.add(id)
         } else add.run(pastPaperId, q.number, ...fields)
       }
+      // Papers made from a question that is gone forget it, since its id can be reused.
+      const forget = this.db.prepare(
+        'UPDATE paper_questions SET past_question_id = NULL WHERE past_question_id = ?'
+      )
       for (const id of existing.values())
-        if (!kept.has(id)) this.db.prepare('DELETE FROM past_questions WHERE id = ?').run(id)
+        if (!kept.has(id)) {
+          forget.run(id)
+          this.db.prepare('DELETE FROM past_questions WHERE id = ?').run(id)
+        }
       this.db.exec('COMMIT')
     } catch (e) {
       this.db.exec('ROLLBACK')

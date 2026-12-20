@@ -119,6 +119,10 @@ export class LibraryRepo {
         continue
       }
       this.clearPages(r.id as number)
+      // Ids are reused: a run marked done would stop the next file with this id being read.
+      this.db
+        .prepare("DELETE FROM graph_runs WHERE kind = 'file' AND source_id = ?")
+        .run(String(r.id))
       this.db.prepare('DELETE FROM library_files WHERE id = ?').run(r.id as number)
     }
   }

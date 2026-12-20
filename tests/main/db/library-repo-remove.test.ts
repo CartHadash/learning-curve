@@ -191,3 +191,36 @@ describe('PapersRepo.removePastPaper', () => {
     expect(papers.paperQuestions(made.id).map((q) => q.pastQuestionId)).toEqual([null])
   })
 })
+
+describe('LibraryRepo.removeFiles', () => {
+  it('forgets each removed file’s idea run, so a new file with a reused id is read again', () => {
+    const graph = new GraphRepo(db)
+    const id = fullFile('/files/notes.pdf')
+    graph.finishRun('file', String(id), { added: 2, reused: 0 })
+    lib.removeFiles(['/files/notes.pdf'])
+    expect(lib.getFile(id)).toBeNull()
+    expect(graph.getRun('file', String(id))).toBeNull()
+  })
+})
+
+describe('PapersRepo.addPastQuestions', () => {
+  it('a question gone on a re-import leaves papers made from it pointing at nothing', () => {
+    fullFile('/files/paper.pdf')
+    const pastId = papers.listPastPapers()[0].id
+    const opts = { minutes: 60, calculator: false, model: 'sonnet', effort: 'medium' }
+    const made = papers.paperFromPast(pastId, opts)
+    const q2 = {
+      number: '2',
+      pages: [1, 1] as [number, number],
+      topic: 'Stars',
+      commandTerms: [],
+      marks: 1,
+      text: 'Q2',
+      parts: [],
+      schemeSource: null,
+      needsCheck: false
+    }
+    papers.addPastQuestions(pastId, [q2])
+    expect(papers.paperQuestions(made.id).map((q) => q.pastQuestionId)).toEqual([null])
+  })
+})
