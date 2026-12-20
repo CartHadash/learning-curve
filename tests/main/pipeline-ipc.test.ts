@@ -14,7 +14,14 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -105,6 +112,22 @@ describe('pipeline IPC', () => {
     expect(
       rows.every((r) => !Number.isNaN(Date.parse((r as never as { addedAt: string }).addedAt)))
     ).toBe(true)
+  })
+
+  it('removes a file from the library, but leaves one that is still being read', async () => {
+    const done = library.upsertFile('', { path: made('a.pdf'), size: 1, mtimeMs: 1 })
+    jobs.upsert(done, { stage: 'done' })
+    const busy = library.upsertFile('', { path: made('b.pdf'), size: 1, mtimeMs: 1 })
+    jobs.upsert(busy, { stage: 'split' })
+    await expect(call('pipeline:remove', { fileId: busy })).rejects.toThrow('still being read')
+    expect(library.getFile(busy)).not.toBeNull()
+    await call('pipeline:remove', { fileId: done })
+    expect(library.getFile(done)).toBeNull()
+    expect(jobs.get(done)).toBeNull()
+    // The original is still on his Mac.
+    expect(existsSync(made('a.pdf'))).toBe(true)
+    await expect(call('pipeline:remove', {})).rejects.toThrow()
+    await expect(call('pipeline:remove', { fileId: 'x' })).rejects.toThrow()
   })
 
   it('set checks the kind, subject and scheme', async () => {

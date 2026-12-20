@@ -281,6 +281,11 @@
     "status_working": "Being prepared",
     "status_waiting": "Waiting for you",
     "status_failed": "Could not be read",
-    "status_missing": "Original file not found"
+    "status_missing": "Original file not found",
+    "col_remove": "Remove",
+    "remove": "Remove {{name}} from the library",
+    "remove_title": "Remove from the library",
+    "remove_sure": "Remove {{name}} from the library? The file on your Mac stays.",
+    "remove_do": "Remove"
   }
 }

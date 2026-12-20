@@ -56,6 +56,8 @@ export interface PapersChannels {
   /** Allows the labelling step a job waits on. */
   'pipeline:approve': { req: { fileId: number }; res: void }
   'pipeline:retry': { req: { fileId: number }; res: void }
+  /** Takes an imported file out of the library (its text, questions and sections); the file on his Mac stays. */
+  'pipeline:remove': { req: { fileId: number }; res: void }
   /**
    * Imports his question history from a CSV he picks (null when he cancels): rows matched to bank
    * questions add their uses once; rows that fit nothing are listed by row number.

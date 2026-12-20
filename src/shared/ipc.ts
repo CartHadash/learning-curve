@@ -331,6 +331,7 @@ const ALLOWED: Record<Channel, true> = {
   'pipeline:set': true,
   'pipeline:approve': true,
   'pipeline:retry': true,
+  'pipeline:remove': true,
   'pipeline:import-history': true,
   'pipeline:vision': true,
   'pipeline:set-vision': true,

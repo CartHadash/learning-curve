@@ -4,7 +4,8 @@
  * changed or copied.
  */
 import { basename } from 'node:path'
-import type { Db } from './connection'
+import { transaction, type Db } from './connection'
+import { FileJobsRepo } from './file-jobs-repo'
 import type { FoundFile, KnownFile } from '../../core/library/query'
 import { ftsQuery } from '../../core/library/query'
 import type { PageText } from '../../core/library/pages'
@@ -119,6 +120,59 @@ export class LibraryRepo {
       }
       this.clearPages(r.id as number)
       this.db.prepare('DELETE FROM library_files WHERE id = ?').run(r.id as number)
+    }
+  }
+
+  /**
+   * Takes one imported file out of the library (v0.3.0): its job, its past paper and questions,
+   * its sections, the ideas only it taught and its row. The file on disk is never touched.
+   * A file a lesson uses stays as a row outside his folders, with its text, so that lesson still
+   * reads it (same rule as `removeFiles`); everything that made it an imported file is gone.
+   */
+  removeDocument(fileId: number): void {
+    transaction(this.db, () => {
+      new FileJobsRepo(this.db).remove(fileId)
+      // Another file's markscheme link to this one goes; the paper or job itself stays.
+      this.db
+        .prepare('UPDATE file_jobs SET scheme_file_id = NULL WHERE scheme_file_id = ?')
+        .run(fileId)
+      this.db
+        .prepare('UPDATE past_papers SET markscheme_file_id = NULL WHERE markscheme_file_id = ?')
+        .run(fileId)
+      // The paper's questions go with it (ON DELETE CASCADE).
+      this.db.prepare('DELETE FROM past_papers WHERE file_id = ?').run(fileId)
+      this.db.prepare('DELETE FROM file_sections WHERE file_id = ?').run(fileId)
+      this.removeFileIdeas(fileId)
+      if (this.db.prepare('SELECT 1 FROM session_sources WHERE file_id = ? LIMIT 1').get(fileId)) {
+        this.db.prepare("UPDATE library_files SET folder = '' WHERE id = ?").run(fileId)
+        return
+      }
+      this.clearPages(fileId)
+      this.db.prepare('DELETE FROM library_files WHERE id = ?').run(fileId)
+    })
+  }
+
+  /** Forgets the file as the source of ideas; an idea with no other source goes with it. */
+  private removeFileIdeas(fileId: number): void {
+    const key = String(fileId)
+    const ideas = (
+      this.db
+        .prepare(
+          "SELECT proposition_id AS id FROM provenance WHERE kind = 'file' AND source_id = ?"
+        )
+        .all(key) as Row[]
+    ).map((r) => r.id as number)
+    this.db.prepare("DELETE FROM provenance WHERE kind = 'file' AND source_id = ?").run(key)
+    for (const id of ideas) {
+      if (this.db.prepare('SELECT 1 FROM provenance WHERE proposition_id = ? LIMIT 1').get(id))
+        continue
+      // Chains the idea is part of go with it; it is not remembered, so the file can come back.
+      this.db
+        .prepare(
+          'DELETE FROM chains WHERE conclusion_id = ? OR id IN (SELECT chain_id FROM chain_premises WHERE proposition_id = ?)'
+        )
+        .run(id, id)
+      this.db.prepare('DELETE FROM propositions WHERE id = ?').run(id)
     }
   }
 

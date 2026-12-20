@@ -143,6 +143,14 @@ export function registerPipelineHandlers(deps: {
 
   handle('pipeline:approve', (p) => pipeline.approve(fileIdOf(p)))
   handle('pipeline:retry', (p) => pipeline.retry(fileIdOf(p)))
+  // Takes a file out of the library, never off his Mac. One still being read is left alone.
+  handle('pipeline:remove', (p) => {
+    const fileId = fileIdOf(p)
+    const job = jobs.get(fileId)
+    if (job && !['done', 'failed', 'waiting'].includes(job.stage))
+      throw new Error('This file is still being read. Try again in a moment.')
+    library.removeDocument(fileId)
+  })
 
   // The main process opens the picker itself, so the window can never name a file to read.
   handle('pipeline:import-history', async () => {

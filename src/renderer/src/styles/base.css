@@ -2030,3 +2030,20 @@ html .icon-button:active:not(:disabled) {
     transition: none;
   }
 }
+
+/* The remove button at the end of an imported file's row, and the question that opens under it. */
+.library-remove {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.library-remove-ask td {
+  border-top: none;
+  padding-top: 0;
+  text-align: right;
+}
+
+.library-remove-ask span {
+  margin-right: 8px;
+}
