@@ -1135,6 +1135,12 @@ export class TurnRunner {
     let refreshSetup = false
     /** Whether the turn gave him anything: words, or a tool call that was accepted. */
     let replied = false
+    /**
+     * Whether anything of this turn came back (text, a check's words, a tool call). Until it
+     * does, the provider's copy of the conversation holds at most his unanswered input, so a
+     * failed turn can be retried by resuming it rather than replaying the whole lesson.
+     */
+    let heard = false
 
     const ensureTeacher = (): Message => {
       if (!teacher) {
@@ -1620,6 +1626,7 @@ export class TurnRunner {
         onActivity: () => watch.touch(),
         onText: (delta) => {
           watch.touch()
+          heard = true
           // Once a check is on screen the turn is over for him: anything Claude adds after it
           // ("the check is waiting…") is narration about the app, so it never reaches the screen.
           if (posedCheckId || posedProblem) return
@@ -1631,12 +1638,14 @@ export class TurnRunner {
         },
         onWords: (words) => {
           watch.touch()
+          heard = true
           // The words of a check still being written, shown as they come, like text.
           if (posedCheckId || posedProblem) return
           showTeacher(withWords(words))
         },
         onToolCall: async (name, args) => {
           // The app's own time answering (a library lookup, say) never counts as the AI's silence.
+          heard = true
           watch.begin()
           try {
             return await handleCall(name, args)
@@ -1730,8 +1739,12 @@ export class TurnRunner {
       this.held.delete(sessionId)
       repo.rollbackTo(sessionId, checkpoint)
       practice?.rollback(sessionId, checkpoint.seq, problemBefore)
-      // Claude's own copy may now hold the half turn we just undid, so stop resuming it.
-      repo.updateSession(sessionId, { sdkSessionId: null })
+      // The provider's copy may now hold the half turn we just undid, so it is no longer resumed
+      // once anything of the turn came back. A turn that failed before that (a dropped network,
+      // a stall while thinking) left the copy intact: Retry resumes it with only the last input.
+      // A conversation the provider no longer has is never resumed again.
+      const gone = e instanceof BackendError && e.code === 'resume-failed'
+      repo.updateSession(sessionId, { sdkSessionId: heard || gone ? null : resumeId })
       this.emit(sessionId, 'state', { rolledBack: true })
       throw e
     }
