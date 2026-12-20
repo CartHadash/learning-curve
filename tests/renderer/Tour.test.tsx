@@ -96,7 +96,7 @@ describe('the tour overlay', () => {
     setup()
     const rows = within(dialog()).getAllByRole('row')
     expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual([
-      'Teach / Practice / Project',
+      'Lesson / Practice / Project',
       'Model',
       'Effort',
       'Voice / Shape'

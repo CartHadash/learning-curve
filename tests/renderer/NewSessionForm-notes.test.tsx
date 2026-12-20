@@ -44,7 +44,7 @@ afterEach(() => {
 const box = (): HTMLTextAreaElement => screen.getByRole('textbox') as HTMLTextAreaElement
 /** The mode word's own description, such as "Practice, 2 of 3". */
 const modeText = (): string | null => screen.getByRole('spinbutton').getAttribute('aria-valuetext')
-const MODES = ['Teach', 'Practice', 'Project']
+const MODES = ['Lesson', 'Practice', 'Project']
 /** Moves the mode word to the one named, with the arrow keys. */
 function chooseMode(name: string): void {
   const word = screen.getByRole('spinbutton')
@@ -112,7 +112,7 @@ describe('NewSessionForm: a picked note', () => {
     })
     render(<Form />)
     await pick('teach')
-    expect(modeText()).toBe('Teach, 1 of 3')
+    expect(modeText()).toBe('Lesson, 1 of 3')
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(modeText()).toBe('Practice, 2 of 3')
     expect(box().value).toBe('distance to a plane')
@@ -285,7 +285,7 @@ describe('NewSessionForm: a picked note', () => {
     expect(modeText()).toBe('Practice, 2 of 3')
     // Practice works from his ideas, not files: the strip steps aside.
     expect(screen.queryByText('notes.pdf')).toBeNull()
-    chooseMode('Teach')
+    chooseMode('Lesson')
     expect(screen.getByText('notes.pdf')).toBeTruthy()
     chooseMode('Practice')
     await act(async () => {

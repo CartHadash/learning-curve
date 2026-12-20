@@ -89,8 +89,8 @@ describe('NewSessionForm', () => {
   it('shows the mode as one word that a screen reader can read and step', () => {
     render(<NewSessionForm onCreate={vi.fn()} />)
     const wheel = screen.getByRole('spinbutton', { name: 'Mode' })
-    expect(wheel.getAttribute('aria-valuetext')).toBe('Teach, 1 of 3')
-    expect(wheel.textContent).toBe('Teach')
+    expect(wheel.getAttribute('aria-valuetext')).toBe('Lesson, 1 of 3')
+    expect(wheel.textContent).toBe('Lesson')
   })
 
   it('is only the question, the box and its quiet lines: no Today card, resume card or graph', async () => {

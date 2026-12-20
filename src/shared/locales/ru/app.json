@@ -18,7 +18,7 @@
     },
     "tab_with_new": "{{label}}, новых: {{n}}",
     "filters": {
-      "teach": "Обучение",
+      "teach": "Урок",
       "practice": "Практика",
       "project": "Проект",
       "all": "Все"
@@ -87,7 +87,7 @@
     "mode_label": "Режим",
     "mode_value": "{{name}}, {{n}} из {{total}}",
     "modes": {
-      "teach": "Обучение",
+      "teach": "Урок",
       "practice": "Практика",
       "project": "Проект"
     },
