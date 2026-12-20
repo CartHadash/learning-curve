@@ -38,6 +38,8 @@ export interface LessonChannels {
       targets?: number[]
       /** Started from his own words: the start box or a floating idea. */
       ownStart?: boolean
+      /** Project mode (v0.3.0): a lesson he finishes by making something. Ignored for practice. */
+      project?: boolean
     }
     res: Session
   }

@@ -82,7 +82,8 @@ function view(problems: ProblemView[], phase: 'teaching' | 'done' = 'teaching'):
     sources: [],
     pageRefs: [],
     graphRun: null,
-    problems
+    problems,
+    project: null
   }
 }
 

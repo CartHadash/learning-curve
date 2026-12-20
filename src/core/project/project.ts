@@ -1,3 +1,5 @@
+import type { Session } from '../types'
+
 /**
  * Projects (v0.3.0): a lesson the learner finishes by making something. A project is a lesson
  * session with its project flag on, not a session kind of its own.
@@ -43,4 +45,15 @@ export interface ProjectView {
   doneCard: DoneCard | null
   scope: Scope | null
   offer: ProjectOffer
+}
+
+/** What the window shows of a lesson's project; null for practice and setup, which have none. */
+export function projectView(s: Session): ProjectView | null {
+  if (s.kind !== 'lesson') return null
+  return {
+    isProject: s.isProject === true,
+    doneCard: s.doneCard ?? null,
+    scope: s.scope ?? null,
+    offer: s.projectOffer ?? 'none'
+  }
 }

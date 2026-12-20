@@ -32,7 +32,12 @@ import type {
   LessonSheet
 } from '../../core/types'
 import { tMain } from '../language/i18n'
-import { isProjectOffer, type DoneCard, type Scope } from '../../core/project/project'
+import {
+  isProjectOffer,
+  type DoneCard,
+  type ProjectOffer,
+  type Scope
+} from '../../core/project/project'
 import { makeI18n, type Language } from '../../shared/i18n'
 import type { ModelId } from '../../core/lesson/lesson-options'
 
@@ -124,7 +129,7 @@ export class SessionsRepo {
     effort = 'high',
     kind: Session['kind'] = 'lesson',
     targets: number[] = [],
-    opts: { review?: boolean; persona?: string; ownStart?: boolean } = {}
+    opts: { review?: boolean; persona?: string; ownStart?: boolean; isProject?: boolean } = {}
   ): Session {
     const id = randomUUID()
     const t = now()
@@ -149,7 +154,35 @@ export class SessionsRepo {
         t,
         t
       )
+    // Only a lesson can be a project: practice works on a copy instead.
+    if (opts.isProject && kind === 'lesson') this.setIsProject(id, true)
     return this.getSession(id)!
+  }
+
+  /** Makes a lesson a project, or not. Only the learner's choice calls this, never the tutor. */
+  setIsProject(id: string, isProject: boolean): void {
+    this.db
+      .prepare("UPDATE sessions SET is_project = ? WHERE id = ? AND kind = 'lesson'")
+      .run(isProject ? 1 : 0, id)
+  }
+
+  /** Saves the latest version of the project's "done" card. */
+  setDoneCard(id: string, card: DoneCard | null): void {
+    this.db
+      .prepare('UPDATE sessions SET done_card = ? WHERE id = ?')
+      .run(card ? JSON.stringify(card) : null, id)
+  }
+
+  /** Saves a code project's scope (needed, later, skip). */
+  setScope(id: string, scope: Scope | null): void {
+    this.db
+      .prepare('UPDATE sessions SET scope = ? WHERE id = ?')
+      .run(scope ? JSON.stringify(scope) : null, id)
+  }
+
+  /** Where the programming suggestion stands: made at most once per lesson. */
+  setProjectOffer(id: string, offer: ProjectOffer): void {
+    this.db.prepare('UPDATE sessions SET project_offer = ? WHERE id = ?').run(offer, id)
   }
 
   /**

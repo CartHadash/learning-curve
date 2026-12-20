@@ -38,6 +38,7 @@ import { isPickedSource } from '../app/picked-path'
 import { practiceIdeasGoal } from '../../core/lesson/goals'
 import type { FeatureName } from '../../core/usage/events'
 import { registerGraphHandlers } from '../graph/graph-ipc'
+import { projectView } from '../../core/project/project'
 
 /** Registers a typed handler for one channel. Errors reach the window as rejected promises. */
 function handle<C extends Channel>(
@@ -235,6 +236,8 @@ export function registerIpcHandlers(
       targets,
       {
         ownStart: !practice && p.ownStart === true,
+        // Project mode in the start box: a lesson he finishes by making something (v0.3.0).
+        isProject: !practice && p.project === true,
         // A lesson style never starts practice, nor a practice style a lesson.
         persona:
           persona && isPracticeStyle(persona) === practice ? persona : defaultPersona?.(practice)
@@ -300,7 +303,8 @@ export function registerIpcHandlers(
       sources: repo.listSources(p.id),
       pageRefs: repo.listPageRefs(p.id),
       graphRun: graph?.repo.getRun('session', p.id) ?? null,
-      problems: practiceRepo ? practiceRepo.listProblems(p.id).map(toView) : []
+      problems: practiceRepo ? practiceRepo.listProblems(p.id).map(toView) : [],
+      project: projectView(session)
     }
   })
 

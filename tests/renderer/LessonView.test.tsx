@@ -79,6 +79,7 @@ const view = (over: Partial<SessionView>): SessionView => ({
   pageRefs: [],
   graphRun: null,
   problems: [],
+  project: null,
   ...over
 })
 

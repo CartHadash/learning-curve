@@ -58,6 +58,8 @@ import type { SetupChannels } from './ipc/setup'
 import type { AiChannels } from './ipc/ai'
 import type { AppChannels, UpdateState } from './ipc/app'
 export type { UpdateState } from './ipc/app'
+import type { ProjectView } from '../core/project/project'
+export type { ProjectView } from '../core/project/project'
 
 /** Everything the lesson screen needs to draw one session. */
 export interface SessionView {
@@ -75,6 +77,8 @@ export interface SessionView {
   graphRun: GraphRun | null
   /** A practice session's problems (model solutions only on ended ones). */
   problems: ProblemView[]
+  /** The lesson's project, if it is one (v0.3.0); null for practice. */
+  project: ProjectView | null
 }
 
 /** What the Library screen shows. */
@@ -539,6 +543,8 @@ export interface TurnUpdate {
     | 'setup-done'
     /** A file pipeline job moved (data: FileJob). */
     | 'file-job'
+    /** A lesson's project changed: its flag, card, scope or offer (data: ProjectView). */
+    | 'project'
   data: unknown
 }
 

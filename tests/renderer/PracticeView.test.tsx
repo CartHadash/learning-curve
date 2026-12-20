@@ -91,7 +91,8 @@ function view(
     sources: [],
     pageRefs: [],
     graphRun: null,
-    problems
+    problems,
+    project: null
   }
 }
 

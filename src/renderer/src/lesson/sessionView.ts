@@ -16,6 +16,7 @@ export function completeView(v: unknown): SessionView {
     sources: r.sources ?? [],
     pageRefs: r.pageRefs ?? [],
     graphRun: r.graphRun ?? null,
-    problems: r.problems ?? []
+    problems: r.problems ?? [],
+    project: r.project ?? null
   }
 }
