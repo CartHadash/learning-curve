@@ -23,7 +23,7 @@
     "check:visuals": "node scripts/visuals/check.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:native": "mkdir -p resources/bin && swiftc -O native/pdftext/main.swift -o resources/bin/lc-pdftext && swiftc -O -target arm64-apple-macos26.0 native/dictate/main.swift -o resources/bin/lc-dictate && swiftc -O -target arm64-apple-macos26.0 native/label/main.swift -o resources/bin/lc-label",
+    "build:native": "mkdir -p resources/bin && swiftc -O native/pdftext/main.swift -o resources/bin/lc-pdftext && swiftc -O -target arm64-apple-macos26.0 native/dictate/main.swift -o resources/bin/lc-dictate && swiftc -O -target arm64-apple-macos26.0 native/label/main.swift -o resources/bin/lc-label && swiftc -O native/haptic/main.swift -o resources/bin/lc-haptic",
     "predev": "npm run build:native && npm run fetch:node",
     "fetch:node": "node scripts/fetch-node.mjs",
     "pretest": "npm run build:native",
