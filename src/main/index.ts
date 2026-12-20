@@ -109,6 +109,8 @@ import { registerSetup } from './setup/register-setup'
 import { registerPipeline } from './pipeline/register-pipeline'
 import type { FilePipeline } from './pipeline/file-pipeline'
 import { registerCode } from './code/register-code'
+import { registerProjectHandlers } from './code/project-ipc'
+import { ProjectRepo } from './db/project-repo'
 import { registerSearchHandlers } from './search/search-ipc'
 import { registerPapers } from './papers/register-papers'
 import { registerModelAccess } from './ai/register-model-access'
@@ -493,7 +495,9 @@ app.whenReady().then(() => {
     sessions: repo,
     provider: () => ai.config().active
   })
+  const projectRepo = new ProjectRepo(db)
   const runner = new TurnRunner({
+    projects: projectRepo,
     sitting: () => studyClock.current(),
     pauseForSitting: timeOn,
     personas,
@@ -759,7 +763,16 @@ app.whenReady().then(() => {
     settings: settingsStore,
     tempDir: app.getPath('temp')
   })
-  registerCode({ count: usageRecord.count })
+  const codeRunner = registerCode({ count: usageRecord.count })
+  registerProjectHandlers({
+    projects: projectRepo,
+    sessions: repo,
+    runner: codeRunner,
+    // The hidden io tests of what he is answering: the lesson's waiting check or the open problem.
+    hiddenTests: (id) =>
+      repo.pendingCheck(id)?.code?.io_tests ?? practiceRepo.openProblem(id)?.code?.io_tests ?? [],
+    count: usageRecord.count
+  })
   registerSearchHandlers(() => db!)
   registerPapers({
     papers: papersRepo,

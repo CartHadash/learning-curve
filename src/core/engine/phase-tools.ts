@@ -31,6 +31,8 @@ export interface PhaseToolOptions {
   styleWanted: boolean
   /** The lesson is a project: the tutor agrees and keeps its "done" card (v0.3.0). */
   project?: boolean
+  /** A code project (its plan names a runnable language): the tutor gives files. */
+  codeProject?: boolean
 }
 
 /** The lesson tools a turn in `phase` offers, in the order of LESSON_TOOLS. */
@@ -60,6 +62,8 @@ export function lessonTools(phase: Phase, o: PhaseToolOptions): ToolName[] {
           : []
   const lookups = phase === 'done' ? [] : LOOKUPS
   const card: ToolName[] = o.project && phase !== 'done' ? ['set_done_card'] : []
+  if (o.project && o.codeProject && (phase === 'planning' || phase === 'teaching'))
+    card.push('project_files')
   const offered = new Set<ToolName>([...own, ...card, ...lookups, ...ALWAYS])
   return LESSON_TOOLS.filter((t) => offered.has(t))
 }

@@ -21,6 +21,8 @@ export interface Step {
    * and TypeScript sit in the project folder on his Desktop while the app is being developed).
    */
   readable?: string[]
+  /** Typed into the program, as if at the keyboard (a project's io tests). None: no keyboard. */
+  stdin?: string
 }
 
 export interface RunPlan {
@@ -129,6 +131,29 @@ const nodeStep = (
 /** What TypeScript may assume exists when the code runs in Node.js. */
 const TS_GLOBALS = 'declare const process: any\n'
 
+/** .NET's environment: its caches in the app's own folder, and nothing left running after. */
+function dotnetEnvFor(
+  env: Record<string, string>,
+  dotnet: string,
+  home: string
+): Record<string, string> {
+  return {
+    ...env,
+    DOTNET_ROOT: join(dotnet, '..'),
+    DOTNET_CLI_HOME: home,
+    NUGET_PACKAGES: join(home, 'nuget'),
+    DOTNET_NOLOGO: '1',
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1',
+    DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false',
+    DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1',
+    // No build servers left running after the run.
+    DOTNET_CLI_USE_MSBUILD_SERVER: '0',
+    MSBUILDDISABLENODEREUSE: '1',
+    UseSharedCompilation: 'false'
+  }
+}
+
 /** A run plan, or the kit a language still needs before it can run. */
 export function planRun(
   language: string,
@@ -232,21 +257,7 @@ export function planRun(
     case 'csharp': {
       if (!tools.dotnet) return { missing: 'dotnet' }
       const home = tools.dotnetHome ?? dir
-      const dotnetEnv = {
-        ...env,
-        DOTNET_ROOT: join(tools.dotnet, '..'),
-        DOTNET_CLI_HOME: home,
-        NUGET_PACKAGES: join(home, 'nuget'),
-        DOTNET_NOLOGO: '1',
-        DOTNET_CLI_TELEMETRY_OPTOUT: '1',
-        DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1',
-        DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false',
-        DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1',
-        // No build servers left running after the run.
-        DOTNET_CLI_USE_MSBUILD_SERVER: '0',
-        MSBUILDDISABLENODEREUSE: '1',
-        UseSharedCompilation: 'false'
-      }
+      const dotnetEnv = dotnetEnvFor(env, tools.dotnet, home)
       // .NET 10 builds and runs a single file (a "file-based app"): built first, then run.
       return {
         files: { 'main.cs': code },
@@ -277,6 +288,273 @@ export function planRun(
             writable: tools.dotnetRunfile ? [home, tools.dotnetRunfile] : [home]
           }
         ]
+      }
+    }
+    default:
+      return null
+  }
+}
+
+/**
+ * A code project's run (12-16 design, "Run and tests"): the files the runner adds beside his,
+ * the build steps, run once, and the program itself, run once for Run and once for each io test.
+ * Everything starts in the project folder, so data files are read by relative path.
+ */
+export interface ProjectPlan {
+  files: Record<string, string>
+  build: Step[]
+  run: Step
+}
+
+/** The file each language's project starts from (12-16 design, "The project panel"). */
+export const ENTRY_POINTS: Record<string, string> = {
+  python: 'main.py',
+  c: 'main.c',
+  cpp: 'main.cpp',
+  rust: 'main.rs',
+  java: 'Main.java',
+  csharp: 'Program.cs',
+  javascript: 'main.js',
+  typescript: 'main.ts'
+}
+
+/** The built program's name: unlikely to be one of his own files. */
+const PROGRAM = 'lc_program'
+
+/**
+ * Starts his main.py as Python would, with the project folder first on the import path (`-I`
+ * leaves it off), and shows an error from his own lines without the launcher's.
+ */
+export const PY_LAUNCH = [
+  'import sys, traceback',
+  "sys.path.insert(0, '')",
+  "sys.argv = ['main.py']",
+  "g = {'__name__': '__main__', '__file__': 'main.py'}",
+  'try:',
+  "    exec(compile(open('main.py', encoding='utf-8').read(), 'main.py', 'exec'), g)",
+  'except SystemExit:',
+  '    raise',
+  'except BaseException as e:',
+  '    traceback.print_exception(type(e), e, e.__traceback__.tb_next)',
+  '    sys.exit(1)'
+].join('\n')
+
+/**
+ * TypeScript for a project: every .ts file type-checked strictly, then written out as CommonJS in
+ * .lc-out, so `import { x } from './util'` finds util.js there. Errors stop the run.
+ */
+export const PROJECT_TS_CHECK = String.raw`
+const ts = require(process.argv[2])
+const fs = require('fs')
+const path = require('path')
+const files = []
+const walk = (d) => {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue
+    const p = path.join(d, e.name)
+    if (e.isDirectory()) walk(p)
+    else if (e.name.endsWith('.ts')) files.push(p)
+  }
+}
+walk('.')
+const options = {
+  strict: true,
+  target: ts.ScriptTarget.ES2022,
+  module: ts.ModuleKind.CommonJS,
+  moduleResolution: ts.ModuleResolutionKind.Node10,
+  moduleDetection: ts.ModuleDetectionKind.Force,
+  esModuleInterop: true,
+  lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'],
+  types: [],
+  skipLibCheck: true,
+  noEmitOnError: true,
+  rootDir: '.',
+  outDir: '.lc-out',
+  newLine: ts.NewLineKind.LineFeed
+}
+const program = ts.createProgram([...files, '.lc-globals.d.ts'], options)
+const diagnostics = ts.getPreEmitDiagnostics(program)
+if (diagnostics.length) {
+  process.stdout.write(
+    ts.formatDiagnostics(diagnostics, {
+      getCanonicalFileName: (f) => f,
+      getCurrentDirectory: () => process.cwd(),
+      getNewLine: () => '\n'
+    })
+  )
+  process.exit(1)
+}
+program.emit()
+fs.writeFileSync(path.join('.lc-out', 'package.json'), '{"type":"commonjs"}\n')
+`
+
+/** A minimal .NET project that builds every .cs file in the folder into one program. */
+export const CSPROJ = `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputPath>.lc-bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>
+`
+
+/** A plan to run a whole project, or the kit its language needs, or the entry file it lacks. */
+export function planProject(
+  language: string,
+  paths: string[],
+  dir: string,
+  tools: Tools & { python?: string }
+):
+  | ProjectPlan
+  | { missing: 'xcode' | 'rust' | 'java' | 'dotnet' | 'typescript' | 'node' }
+  | { noEntry: string }
+  | null {
+  const entry = ENTRY_POINTS[language]
+  if (!entry) return null
+  if (!paths.includes(entry)) return { noEntry: entry }
+  const env = baseEnv(dir)
+  const runMs = tools.runMs ?? LIMITS.run
+  const program: Step = { command: join(dir, PROGRAM), args: [], env, timeoutMs: runMs }
+  const ofKind = (re: RegExp): string[] => paths.filter((p) => re.test(p)).sort()
+  switch (language) {
+    case 'python':
+      if (!tools.python) return null
+      return {
+        files: {},
+        build: [],
+        run: {
+          command: tools.python,
+          args: ['-I', '-u', '-X', 'utf8', '-c', PY_LAUNCH],
+          env: { ...env, MPLBACKEND: 'Agg' },
+          timeoutMs: runMs
+        }
+      }
+    case 'javascript':
+      if (!tools.node) return { missing: 'node' }
+      return { files: {}, build: [], run: nodeStep(tools.node, 'main.js', [], env, runMs) }
+    case 'typescript':
+      if (!tools.typescript) return { missing: 'typescript' }
+      if (!tools.node) return { missing: 'node' }
+      return {
+        files: { '.lc-check.cjs': PROJECT_TS_CHECK, '.lc-globals.d.ts': TS_GLOBALS },
+        build: [
+          nodeStep(tools.node, '.lc-check.cjs', [tools.typescript], env, LIMITS.compile, {
+            compile: true,
+            typescript: tools.typescript
+          })
+        ],
+        run: nodeStep(tools.node, join('.lc-out', 'main.js'), [], env, runMs)
+      }
+    case 'c':
+    case 'cpp': {
+      if (!tools.xcode) return { missing: 'xcode' }
+      const c = language === 'c'
+      return {
+        files: {},
+        build: [
+          {
+            command: c ? '/usr/bin/clang' : '/usr/bin/clang++',
+            args: [
+              c ? '-std=c17' : '-std=c++20',
+              '-Wall',
+              '-Wextra',
+              '-O0',
+              '-I.',
+              ...ofKind(c ? /\.c$/ : /\.(cpp|cc|cxx)$/),
+              '-o',
+              PROGRAM,
+              ...(c ? ['-lm'] : [])
+            ],
+            env,
+            timeoutMs: LIMITS.compile,
+            compile: true
+          }
+        ],
+        run: program
+      }
+    }
+    case 'rust':
+      if (!tools.xcode) return { missing: 'xcode' }
+      if (!tools.rustc) return { missing: 'rust' }
+      // rustc follows `mod` lines from main.rs to the other files itself.
+      return {
+        files: {},
+        build: [
+          {
+            command: tools.rustc,
+            args: ['--edition', '2021', '-C', 'debuginfo=0', 'main.rs', '-o', PROGRAM],
+            env,
+            timeoutMs: LIMITS.compile,
+            compile: true
+          }
+        ],
+        run: program
+      }
+    case 'java': {
+      if (!tools.java) return { missing: 'java' }
+      const jvm = ['-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1', '-XX:-UsePerfData']
+      return {
+        files: {},
+        build: [
+          {
+            command: join(dirname(tools.java), 'javac'),
+            args: [
+              ...jvm.map((f) => `-J${f}`),
+              '-encoding',
+              'UTF-8',
+              '-d',
+              '.lc-classes',
+              ...ofKind(/\.java$/)
+            ],
+            env,
+            timeoutMs: LIMITS.java,
+            compile: true
+          }
+        ],
+        run: {
+          command: tools.java,
+          args: [
+            '-Dfile.encoding=UTF-8',
+            '-Dstdout.encoding=UTF-8',
+            '-Dstderr.encoding=UTF-8',
+            ...jvm,
+            '-cp',
+            '.lc-classes',
+            'Main'
+          ],
+          env,
+          timeoutMs: Math.max(runMs, LIMITS.run)
+        }
+      }
+    }
+    case 'csharp': {
+      if (!tools.dotnet) return { missing: 'dotnet' }
+      const home = tools.dotnetHome ?? dir
+      const dotnetEnv = dotnetEnvFor(env, tools.dotnet, home)
+      const writable = tools.dotnetRunfile ? [home, tools.dotnetRunfile] : [home]
+      return {
+        files: { 'lc-project.csproj': CSPROJ },
+        build: [
+          {
+            command: tools.dotnet,
+            args: ['build', 'lc-project.csproj', '-nologo', '-v', 'q', '-clp:NoSummary'],
+            env: dotnetEnv,
+            timeoutMs: tools.dotnetFirst ? LIMITS.dotnetFirstBuild : LIMITS.dotnetBuild,
+            compile: true,
+            writable
+          }
+        ],
+        run: {
+          command: tools.dotnet,
+          args: [join('.lc-bin', 'lc-project.dll')],
+          env: dotnetEnv,
+          timeoutMs: runMs,
+          writable
+        }
       }
     }
     default:

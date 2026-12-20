@@ -132,7 +132,8 @@
       "current": "now",
       "open": "open",
       "later": "later"
-    }
+    },
+    "project": "Project files"
   },
   "plan_progress": {
     "words": {
@@ -351,5 +352,21 @@
     "marked": "Marked as wrong. Press to take the mark off",
     "note_label": "What was wrong",
     "note_placeholder": "What was wrong? Optional; Enter saves it"
+  },
+  "project": {
+    "title": "Project",
+    "close": "Close the project panel",
+    "empty": "No files yet. The tutor adds the first ones when the building starts.",
+    "given": "given",
+    "changed": "Changed since the last run",
+    "building": "Building and running…",
+    "stop": "Stop",
+    "your_tests": "Your tests",
+    "add_test": "Add a test",
+    "test_name": "What it checks",
+    "test_input": "Input (typed in)",
+    "test_expected": "What it should print",
+    "add": "Add test",
+    "cancel": "Cancel"
   }
 }

@@ -30,7 +30,8 @@ import {
   type KitId,
   type TestResult
 } from '../../core/code/languages'
-import { planRun, type Step, type Tools } from './commands'
+import { planProject, planRun, type Step, type Tools } from './commands'
+import { outputDifference, type IoTest } from '../../core/project/io-test'
 import { execProgram, type Exec } from './toolchains'
 import type { TraceTable } from '../../core/code/trace'
 import { tMain } from '../language/i18n'
@@ -123,6 +124,15 @@ export interface RunRequest {
   tests?: CodeTest[]
   /** Python: record the real trace table of these variables (study tools design §10). */
   trace?: string[]
+}
+
+/** A whole code project to run: its files, and the io tests to run it against (none: Run). */
+export interface ProjectRunRequest {
+  language: string
+  files: Array<{ path: string; content: string }>
+  tests?: IoTest[]
+  /** Stops the run (his Stop button). */
+  signal?: AbortSignal
 }
 
 export interface RunResult extends CodeRun {
@@ -357,15 +367,20 @@ interface ChildLike extends EventEmitter {
 function spawnProgram(
   command: string,
   args: string[],
-  opts: { cwd: string; env: Record<string, string> }
+  opts: { cwd: string; env: Record<string, string>; stdin?: string }
 ): ChildLike {
   const child = spawn(command, args, {
     cwd: opts.cwd,
     env: opts.env,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: [opts.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     // Its own process group, so stopping it also stops anything it started.
     detached: true
   })
+  if (opts.stdin !== undefined && child.stdin) {
+    // A program that stops reading early closes its end: that is no error of the run's.
+    child.stdin.on('error', () => undefined)
+    child.stdin.end(opts.stdin)
+  }
   const killGroup = (): void => {
     try {
       if (child.pid) process.kill(-child.pid, 'SIGKILL')
@@ -492,6 +507,140 @@ export class CodeRunner {
     }
   }
 
+  /**
+   * Runs a whole code project (12-16 design): his files in a folder of their own, built once,
+   * then the program run once (Run) or once for each io test, with the test's input typed in.
+   * Same sandbox, limits and clean-up as a single file.
+   */
+  async runProject(req: ProjectRunRequest): Promise<RunResult> {
+    const dir = mkdtempSync(join(this.opts.tmp ?? tmpdir(), 'lc-run-'))
+    try {
+      for (const f of req.files) {
+        mkdirSync(dirname(join(dir, f.path)), { recursive: true })
+        writeFileSync(join(dir, f.path), f.content)
+      }
+      const tools = {
+        ...(req.language === 'python' ? { xcode: false } : await this.tools(req.language)),
+        python: this.opts.python()
+      }
+      const plan = planProject(
+        req.language,
+        req.files.map((f) => f.path),
+        dir,
+        tools
+      )
+      const notRun = (output: string, extra: Partial<RunResult> = {}): RunResult => ({
+        output,
+        ok: false,
+        timedOut: false,
+        ms: 0,
+        ...extra,
+        ...(req.tests?.length
+          ? {
+              tests: req.tests.map((t) => ({
+                name: t.name,
+                ok: false,
+                message: tMain('main.data.code.not_run')
+              }))
+            }
+          : {})
+      })
+      if (plan === null)
+        return notRun(tMain('main.data.code.cant_run_language', { language: req.language }))
+      if ('noEntry' in plan) return notRun(tMain('main.data.code.no_entry', { file: plan.noEntry }))
+      if ('missing' in plan)
+        return notRun(
+          tMain(`main.data.code.missing.${plan.missing}`, {
+            language: languageOf(req.language).label
+          }),
+          { missing: true }
+        )
+      for (const [name, text] of Object.entries(plan.files)) writeFileSync(join(dir, name), text)
+      const clean = (out: string): string => withoutRunDir(out, [dir, realpathSync(dir)])
+      let output = ''
+      let ms = 0
+      for (const step of plan.build) {
+        const r = await this.exec(dir, step, this.maxBytes - Buffer.byteLength(output), req.signal)
+        output += r.output
+        ms += r.ms
+        if (!r.ok) {
+          const failed = notRun(clean(output), { timedOut: r.timedOut })
+          return {
+            ...failed,
+            ms,
+            ...(failed.tests
+              ? {
+                  tests: failed.tests.map((t) => ({
+                    ...t,
+                    message: tMain('main.data.code.not_built')
+                  }))
+                }
+              : {})
+          }
+        }
+      }
+      if (req.language === 'csharp' && tools.dotnetHome)
+        writeFileSync(join(tools.dotnetHome, FIRST_BUILD_DONE), '')
+      if (!req.tests?.length) {
+        const r = await this.exec(
+          dir,
+          plan.run,
+          this.maxBytes - Buffer.byteLength(output),
+          req.signal
+        )
+        return { ...r, output: clean(output + r.output), ms: ms + r.ms }
+      }
+      const tests: TestResult[] = []
+      for (const t of req.tests) {
+        if (req.signal?.aborted) {
+          tests.push({ name: t.name, ok: false, message: tMain('main.data.code.not_finished') })
+          continue
+        }
+        const r = await this.exec(dir, { ...plan.run, stdin: t.input }, this.maxBytes, req.signal)
+        ms += r.ms
+        tests.push(this.ioResult(t, r, clean))
+      }
+      return { output: clean(output), ok: tests.every((t) => t.ok), timedOut: false, ms, tests }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  /** One io test's result: passed, or why not (the first difference, or how the run ended). */
+  private ioResult(t: IoTest, r: RunResult, clean: (s: string) => string): TestResult {
+    if (r.timedOut)
+      return { name: t.name, ok: false, message: tMain('main.data.code.io_timed_out') }
+    const diff = outputDifference(t, r.output)
+    if (r.ok && !diff) return { name: t.name, ok: true }
+    if (!r.ok) {
+      const last = clean(r.output).trim().split('\n').at(-1) ?? ''
+      return {
+        name: t.name,
+        ok: false,
+        message: tMain('main.data.code.io_error', { error: last.slice(0, 200) })
+      }
+    }
+    return {
+      name: t.name,
+      ok: false,
+      message:
+        diff!.kind === 'missing'
+          ? tMain('main.data.code.io_missing', { expected: diff!.expected })
+          : diff!.got === ''
+            ? tMain('main.data.code.io_line_absent', {
+                line: diff!.line,
+                expected: diff!.expected
+              })
+            : diff!.expected === ''
+              ? tMain('main.data.code.io_line_extra', { line: diff!.line, got: diff!.got })
+              : tMain('main.data.code.io_line', {
+                  line: diff!.line,
+                  expected: diff!.expected,
+                  got: diff!.got
+                })
+    }
+  }
+
   /** Stops every run still going, and anything it started (the app is quitting). */
   stopAll(): void {
     for (const stop of [...this.live]) stop()
@@ -597,13 +746,24 @@ export class CodeRunner {
     return this.apple
   }
 
-  private async exec(dir: string, given: Step, maxBytes = this.maxBytes): Promise<RunResult> {
+  private async exec(
+    dir: string,
+    given: Step,
+    maxBytes = this.maxBytes,
+    signal?: AbortSignal
+  ): Promise<RunResult> {
     const step = withAppleTools(given, await this.appleTools())
-    return this.start(dir, step, given.command, maxBytes)
+    return this.start(dir, step, given.command, maxBytes, signal)
   }
 
   /** `named` is the command the step was planned with (before any stand-in was swapped). */
-  private start(dir: string, step: Step, named: string, maxBytes: number): Promise<RunResult> {
+  private start(
+    dir: string,
+    step: Step,
+    named: string,
+    maxBytes: number,
+    signal?: AbortSignal
+  ): Promise<RunResult> {
     const started = Date.now()
     const limit = Math.max(0, maxBytes)
     return new Promise((resolve) => {
@@ -612,7 +772,8 @@ export class CodeRunner {
         cwd: dir,
         // Temporary files go in the run's folder (the only place it may write), and Apple's tool
         // finder (xcrun) keeps no cache of its own.
-        env: { ...step.env, TMPDIR: `${real(dir)}/`, XCRUN_NOCACHE: '1' }
+        env: { ...step.env, TMPDIR: `${real(dir)}/`, XCRUN_NOCACHE: '1' },
+        ...(step.stdin !== undefined ? { stdin: step.stdin } : {})
       }
       const sandboxExec = sandbox.exec ?? SANDBOX_EXEC
       // Never run outside the sandbox: without its launcher, nothing runs at all.
@@ -670,6 +831,8 @@ export class CodeRunner {
         stop()
       }
       this.live.add(stopFromOutside)
+      if (signal?.aborted) stopFromOutside()
+      else signal?.addEventListener('abort', stopFromOutside, { once: true })
       const take = (b: Buffer): void => {
         if (cut) return
         if (size + b.length > limit) {
@@ -697,6 +860,7 @@ export class CodeRunner {
         clearTimeout(timer)
         clearTimeout(grace)
         this.live.delete(stopFromOutside)
+        signal?.removeEventListener('abort', stopFromOutside)
         child.stdout?.destroy()
         child.stderr?.destroy()
         let output = Buffer.concat(chunks).toString('utf8')

@@ -1,4 +1,7 @@
 import type { Db } from './connection'
+import type { ProjectFile, ProjectTest, TestMatch } from '../../core/project/project'
+
+export type { ProjectFile, ProjectTest, TestMatch } from '../../core/project/project'
 import { transaction } from './connection'
 
 /** Whose project files these are: a lesson's own project, or a practice working on a copy. */
@@ -6,26 +9,6 @@ export interface Owner {
   kind: 'lesson' | 'practice'
   /** The session id of that lesson or practice. */
   id: string
-}
-
-export interface ProjectFile {
-  path: string
-  content: string
-  /** Written by the tutor and not yet edited by the learner. */
-  given: boolean
-  updatedAt: string
-}
-
-export type TestMatch = 'exact' | 'contains'
-
-/** An input/output test: run the project with this input, compare the output. */
-export interface ProjectTest {
-  id: number
-  name: string
-  input: string
-  expected: string
-  match: TestMatch
-  source: 'tutor' | 'student'
 }
 
 export type NewProjectTest = Omit<ProjectTest, 'id'>
@@ -62,6 +45,16 @@ export function checkProjectPath(path: string): string {
   )
     throw new Error(`"${path}" is not a file path inside the project.`)
   return path
+}
+
+/** A file's size in bytes, or a ProjectLimitError when one file is too big. */
+function checkFileSize(path: string, content: string): number {
+  const size = bytes(content)
+  if (size > FILE_LIMIT)
+    throw new ProjectLimitError(
+      `${path} is ${Math.ceil(size / 1024)} KB; a project file can hold at most ${FILE_LIMIT / 1024} KB.`
+    )
+  return size
 }
 
 type Row = Record<string, unknown>
@@ -165,12 +158,37 @@ export class ProjectRepo {
     })
   }
 
-  private checkSize(owner: Owner, path: string, content: string): void {
-    const size = bytes(content)
-    if (size > FILE_LIMIT)
+  /** One file, or null when the project has no such file. */
+  file(owner: Owner, path: string): ProjectFile | null {
+    const r = this.db
+      .prepare('SELECT * FROM project_files WHERE owner_kind = ? AND owner_id = ? AND path = ?')
+      .get(owner.kind, owner.id, path) as Row | undefined
+    return r ? toFile(r) : null
+  }
+
+  /**
+   * Throws (a ProjectLimitError naming the file, or a path error) when writing all of these
+   * would break a limit. Nothing is written.
+   */
+  checkWrites(owner: Owner, files: Array<{ path: string; content: string }>): void {
+    for (const f of files) {
+      checkProjectPath(f.path)
+      checkFileSize(f.path, f.content)
+    }
+    const replaced = new Set(files.map((f) => f.path))
+    const total =
+      this.files(owner)
+        .filter((f) => !replaced.has(f.path))
+        .reduce((sum, f) => sum + bytes(f.content), 0) +
+      files.reduce((sum, f) => sum + bytes(f.content), 0)
+    if (total > PROJECT_LIMIT)
       throw new ProjectLimitError(
-        `${path} is ${Math.ceil(size / 1024)} KB; a project file can hold at most ${FILE_LIMIT / 1024} KB.`
+        `These files would make the project bigger than ${PROJECT_LIMIT / 1024} KB in all.`
       )
+  }
+
+  private checkSize(owner: Owner, path: string, content: string): void {
+    const size = checkFileSize(path, content)
     const others = this.files(owner)
       .filter((f) => f.path !== path)
       .reduce((sum, f) => sum + bytes(f.content), 0)

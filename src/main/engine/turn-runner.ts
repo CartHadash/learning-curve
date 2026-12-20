@@ -87,8 +87,10 @@ import {
   isProjectLanguage,
   projectSections,
   projectView,
-  type DoneCard
+  type DoneCard,
+  type Scope
 } from '../../core/project/project'
+import type { Owner, ProjectRepo } from '../db/project-repo'
 import { LIBRARY_TOOLS, libraryAnswerer, type LibraryLookup } from './tools/library'
 import {
   questionsAnswerer,
@@ -166,6 +168,8 @@ export interface TurnRunnerDeps {
    * (stall-watch.ts), read at the start of each turn. Absent: STALL_LIMIT_MS.
    */
   stallLimitMs?: () => number
+  /** Code projects' files and tests (v0.3.0); absent: project_files is refused. */
+  projects?: ProjectRepo
 }
 
 /** Ideas from the graph shown at the start of a lesson. */
@@ -952,6 +956,10 @@ export class TurnRunner {
       []
     /** The project's "done" card as this turn left it, saved once the turn is (set_done_card). */
     let doneCard = null as DoneCard | null
+    /** A code project's scope from set_plan, saved once the turn is. */
+    let scope = null as Scope | null
+    /** Given files from project_files, written once the turn is (path → contents). */
+    const givenFiles = new Map<string, string>()
     const cardNow = (): DoneCard | null => doneCard ?? this.session(sessionId).doneCard ?? null
     // The first move of a turn in which he picked the step himself (see `jump`).
     let jumped = false
@@ -1112,6 +1120,7 @@ export class TurnRunner {
             this.emit(sessionId, 'demo', demo)
           }
           if (call.args.topics?.length) this.deps.subjects?.suggestTags(sessionId, call.args.topics)
+          if (call.args.scope && s.isProject) scope = call.args.scope
           this.emit(sessionId, 'plan', this.session(sessionId))
           const language = call.args.codeLanguage ?? s.codeLanguage
           // A code project gets the programming section with its plan, once per conversation.
@@ -1158,6 +1167,9 @@ export class TurnRunner {
             ? 'Card saved as agreed and shown to him.'
             : 'Card shown to him. Ask in a sentence whether it fits; he can change it in the chat.'
         }
+        case 'project_files':
+          // Answered before apply (giveFiles), since it can be refused.
+          return ''
         case 'note_slip': {
           // A side note for the app makers: saving it must never stop the lesson.
           try {
@@ -1269,6 +1281,37 @@ export class TurnRunner {
       }
     }
 
+    const owner: Owner = { kind: 'lesson', id: sessionId }
+    /**
+     * The tutor's given files (project_files): refused whole when one of them is his own (he has
+     * edited it) or a limit would break; otherwise kept until the turn is saved.
+     */
+    const giveFiles = (files: Array<{ path: string; content: string }>): ToolResult => {
+      const projects = this.deps.projects
+      if (!projects) return { text: 'Project files are not available here.', isError: true }
+      const his = files.filter((f) => projects.file(owner, f.path)?.given === false)
+      if (his.length)
+        return {
+          text: `${his.map((f) => f.path).join(', ')} ${his.length === 1 ? 'is' : 'are'} his own now (he has edited ${his.length === 1 ? 'it' : 'them'}), so you can't replace ${his.length === 1 ? 'it' : 'them'}. Ask for the change in your review, or give a new file.`,
+          isError: true
+        }
+      const all = new Map(givenFiles)
+      for (const f of files) all.set(f.path, f.content)
+      try {
+        projects.checkWrites(
+          owner,
+          [...all].map(([path, content]) => ({ path, content }))
+        )
+      } catch (e) {
+        // A file too big, or a path outside the project: the message names it.
+        return { text: e instanceof Error ? e.message : String(e), isError: true }
+      }
+      for (const f of files) givenFiles.set(f.path, f.content)
+      return {
+        text: `Saved as given: ${files.map((f) => f.path).join(', ')}. He sees them in the project panel.`
+      }
+    }
+
     /** Checks one tool call and carries it out; a refused one goes back to the model to fix. */
     const handleCall = async (name: string, args: unknown): Promise<ToolResult> => {
       const s = this.session(sessionId)
@@ -1290,7 +1333,13 @@ export class TurnRunner {
           regraded: c.regraded || regrades.some((r) => r.checkId === c.id)
         })),
         ...(s.isProject && s.kind === 'lesson'
-          ? { project: { cardAgreed: cardAgreed(cardNow()) } }
+          ? {
+              project: {
+                cardAgreed: cardAgreed(cardNow()),
+                code: isProjectLanguage(s.codeLanguage),
+                ...(s.codeLanguage ? { language: s.codeLanguage } : {})
+              }
+            }
           : {}),
         practice: practice?.context(sessionId, { hintAsked: input.hintAsked, hintsThisTurn }),
         setup: setup?.context()
@@ -1327,6 +1376,7 @@ export class TurnRunner {
         offerCheckId = posedCheckId
         return { text, ...over }
       }
+      if (v.value.name === 'project_files') return giveFiles(v.value.args.files)
       if (v.value.name === 'search_graph')
         return answerGraph(v.value.args.query, v.value.args.limit)
       if (v.value.name === 'find_questions') return answerQuestions(v.value.args)
@@ -1365,7 +1415,11 @@ export class TurnRunner {
             : lessonTools(phase, {
                 holdPlan: pause && snapshot.phase === 'probing',
                 styleWanted: !!input.planNow && !!snapshot.ownStart,
-                project: snapshot.isProject === true
+                project: snapshot.isProject === true,
+                // A code project, or one whose language isn't settled before its plan.
+                codeProject:
+                  isProjectLanguage(snapshot.codeLanguage) ||
+                  (!snapshot.codeLanguage && snapshot.plan === null)
               }),
         text,
         images,
@@ -1442,9 +1496,13 @@ export class TurnRunner {
         repo.updateSession(sessionId, { styleTip }, { touch: false })
         this.emit(sessionId, 'plan', this.session(sessionId))
       }
-      if (doneCard) {
-        repo.setDoneCard(sessionId, doneCard)
-        this.emit(sessionId, 'project', projectView(this.session(sessionId)))
+      if (scope) repo.setScope(sessionId, scope)
+      if (doneCard) repo.setDoneCard(sessionId, doneCard)
+      if (scope || doneCard) this.emit(sessionId, 'project', projectView(this.session(sessionId)))
+      if (givenFiles.size) {
+        for (const [path, content] of givenFiles)
+          this.deps.projects?.writeFile(owner, path, content, true)
+        this.emit(sessionId, 'project-files', null)
       }
       repo.setTurnState({ sessionId, status: 'idle', pendingCheckId: posedCheckId })
       // Only now, with the turn safely saved, is it worth spending usage on its demo.

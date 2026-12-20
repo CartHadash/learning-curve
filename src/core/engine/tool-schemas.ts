@@ -4,6 +4,7 @@
  * Validation beyond the shape (phase rules, unique options, cycles…) lives in validate-tools.ts.
  */
 import { languageNames } from '../code/languages'
+import { MAX_IO_TESTS } from '../project/io-test'
 import { PATTERN_IDS } from '../marks/mistakes'
 import { TOPICS } from '../home/topics'
 import { PROGRAMME_KINDS } from '../profile/profile'
@@ -74,6 +75,29 @@ const codeShape = z
       .optional()
       .describe(
         'Python only: hidden tests his Run tests button runs; each assert says what was expected.'
+      ),
+    file: z
+      .string()
+      .max(200)
+      .optional()
+      .describe(
+        'Code projects: the project file this check opens in his editor (a path like "report.py"); his answer is that file.'
+      ),
+    io_tests: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(80).describe('What it checks, in a few words.'),
+          input: z.string().max(2000).describe('Typed into the program (stdin); "" for none.'),
+          expected: z.string().max(4000).describe('What it should print.'),
+          match: z
+            .enum(['exact', 'contains'])
+            .describe('exact: the whole output; contains: this text appears in it.')
+        })
+      )
+      .max(MAX_IO_TESTS)
+      .optional()
+      .describe(
+        'Code projects, any language: hidden tests that run the whole project with this input and compare its output.'
       )
   })
   .optional()
@@ -169,6 +193,11 @@ const planNodeShape = z.object({
     )
 })
 
+const scopeItem = z.object({
+  name: z.string().min(1).max(80),
+  why: z.string().max(160).optional().describe('needed only: why this project needs it.')
+})
+
 export const setPlanShape = {
   nodes: z.array(planNodeShape).describe('The coarse map to the goal, 1–20 nodes.'),
   topics: z
@@ -181,7 +210,38 @@ export const setPlanShape = {
     .optional()
     .describe(
       `When the lesson teaches a programming language: its id (${languageNames()}); every code box opens in it.`
+    ),
+  scope: z
+    .object({
+      needed: z.array(scopeItem).max(12),
+      later: z.array(scopeItem).max(12),
+      skip: z.array(scopeItem).max(12)
+    })
+    .optional()
+    .describe(
+      'Code projects: the language sorted for this project. needed (each with why this project needs it), later, skip.'
     )
+}
+
+/** Project files the tutor gives: setup, sample data, the parts the learner doesn't write. */
+export const projectFilesShape = {
+  files: z
+    .array(
+      z.object({
+        path: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe('A relative path inside the project, like "main.py" or "data/sales.csv".'),
+        content: z
+          .string()
+          .max(64 * 1024)
+          .describe('The whole file.')
+      })
+    )
+    .min(1)
+    .max(12)
+    .describe('Given files to write or replace. Never his own files.')
 }
 
 /** The most points a project's "done" card may list, and the fewest. */
@@ -511,6 +571,7 @@ export const TOOL_SHAPES = {
   probe_done: probeDoneShape,
   set_plan: setPlanShape,
   set_done_card: setDoneCardShape,
+  project_files: projectFilesShape,
   set_current_node: setCurrentNodeShape,
   name_lesson: nameLessonShape,
   suggest_style: suggestStyleShape,
@@ -554,6 +615,8 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
     'Record the plan: the smallest set of ideas from what he holds to the goal, as a dependency map. After probe_done; again only if the route must change.',
   set_done_card:
     'Projects only. Show the learner what the finished project should be like, as a card; again whenever it changes. Before set_plan it must be agreed.',
+  project_files:
+    'Code projects only. Write the given files of the project (setup, sample data, the parts he does not write). It never replaces a file he has edited.',
   set_current_node: 'Mark the plan node you now teach, whenever you move to a new one.',
   name_lesson:
     'Name the lesson for his list (at most 40 characters), once, when the header says it has no name. Needs no reply.',
@@ -611,6 +674,7 @@ export type AskCheckArgs = z.infer<z.ZodObject<typeof askCheckShape>>
 export type ProbeDoneArgs = z.infer<z.ZodObject<typeof probeDoneShape>>
 export type SetPlanArgs = z.infer<z.ZodObject<typeof setPlanShape>>
 export type SetDoneCardArgs = z.infer<z.ZodObject<typeof setDoneCardShape>>
+export type ProjectFilesArgs = z.infer<z.ZodObject<typeof projectFilesShape>>
 export type SetCurrentNodeArgs = z.infer<z.ZodObject<typeof setCurrentNodeShape>>
 export type NameLessonArgs = z.infer<z.ZodObject<typeof nameLessonShape>>
 export type SuggestStyleArgs = z.infer<z.ZodObject<typeof suggestStyleShape>>
@@ -667,6 +731,7 @@ export const LESSON_TOOLS: ToolName[] = [
   'probe_done',
   'set_plan',
   'set_done_card',
+  'project_files',
   'set_current_node',
   'name_lesson',
   'suggest_style',
@@ -680,7 +745,7 @@ export const LESSON_TOOLS: ToolName[] = [
 ]
 
 /** The lesson tools only a project offers; its own instructions describe them (v0.3.0). */
-export const PROJECT_TOOLS: ToolName[] = ['set_done_card']
+export const PROJECT_TOOLS: ToolName[] = ['set_done_card', 'project_files']
 
 /** The tools a practice session offers. */
 export const PRACTICE_TOOLS: ToolName[] = [

@@ -198,3 +198,10 @@
 .code-kit-install {
   margin-top: 8px;
 }
+
+/* A code project's check: the file it opens, named where the language menu would be (v0.3.0). */
+.code-file {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: calc(13px * var(--ls, 1));
+}

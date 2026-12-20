@@ -4,6 +4,7 @@
  * choose any language in the future.
  */
 import type { Answer } from '../types'
+import type { IoTest } from '../project/io-test'
 
 /**
  * Where a language's tools come from (code languages design 2026-12-15):
@@ -209,6 +210,10 @@ export interface CodeSpec {
   tests?: CodeTest[]
   /** Trace checks: the variables he follows in the trace table, in column order (§10). */
   trace?: string[]
+  /** Code projects: the project file this check opens; his answer is that file (v0.3.0). */
+  file?: string
+  /** Code projects: hidden io tests run against the whole project (named as the tool names them). */
+  io_tests?: IoTest[]
 }
 
 export interface CodeTest {

@@ -63,6 +63,9 @@ export function LessonTopBar(props: {
   onShowStep?: (id: string) => void
   /** A project's agreed "done" card, pinned at the top of the plan (v0.3.0). */
   doneCard?: ReactNode
+  /** A code project: opens and closes its panel (12-16 design). Absent: no panel button. */
+  onProject?: () => void
+  projectOpen?: boolean
 }): JSX.Element {
   const { t } = useTranslation()
   const plan = props.plan ?? []
@@ -149,6 +152,18 @@ export function LessonTopBar(props: {
               {contextOpen && <PlanUse />}
             </Popover>
           </>
+        )}
+        {props.onProject && (
+          <button
+            type="button"
+            className="lesson-top-btn"
+            aria-label={t('lesson.top_bar.project')}
+            title={t('lesson.top_bar.project')}
+            aria-expanded={!!props.projectOpen}
+            onClick={props.onProject}
+          >
+            <Glyph name="project" size={18} on={props.projectOpen} />
+          </button>
         )}
         <SittingClock />
       </div>

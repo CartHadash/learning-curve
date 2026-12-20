@@ -37,6 +37,7 @@ import {
   type RegradeArgs,
   type SetPlanArgs,
   type SetDoneCardArgs,
+  type ProjectFilesArgs,
   type NoteProfileArgs,
   type SaveTopicsArgs,
   type SetupDoneArgs,
@@ -76,8 +77,11 @@ export interface ToolContext {
    * which the tutor may re-mark once each (regrade).
    */
   regradable?: ReadonlyArray<{ id: string; verdict: 'correct' | 'incorrect'; regraded: boolean }>
-  /** Present in a project lesson: whether its "done" card has been agreed (v0.3.0). */
-  project?: { cardAgreed: boolean }
+  /**
+   * Present in a project lesson: whether its "done" card has been agreed (v0.3.0), and for a
+   * code project its language (code: true).
+   */
+  project?: { cardAgreed: boolean; code?: boolean; language?: string }
   /** Present in practice sessions: the open problem, the problems owed a retest, and whether
    * he has ended the session himself. */
   /** Present in the first-run setup conversation: how many subjects are saved, and the ids of
@@ -96,6 +100,8 @@ export interface ToolContext {
     review?: boolean
     /** The session has already finished. */
     done: boolean
+    /** Practice on a copy of a finished code project (v0.3.0): its language. */
+    project?: { cardAgreed: boolean; code?: boolean; language?: string }
   }
 }
 
@@ -105,6 +111,7 @@ export type ValidatedCall =
   | { name: 'probe_done'; args: ProbeDoneArgs }
   | { name: 'set_plan'; args: SetPlanArgs }
   | { name: 'set_done_card'; args: SetDoneCardArgs }
+  | { name: 'project_files'; args: ProjectFilesArgs }
   | { name: 'set_current_node'; args: SetCurrentNodeArgs }
   | { name: 'name_lesson'; args: NameLessonArgs }
   | { name: 'suggest_style'; args: SuggestStyleArgs }
@@ -306,7 +313,7 @@ export function validateToolCall(
       } else if (a.expectedLatex !== undefined || a.sigFigs !== undefined) {
         return fail('Only math checks take expectedLatex and sigFigs.')
       }
-      const codeProblem = codeSpecProblem(a.kind, a.code)
+      const codeProblem = codeSpecProblem(a.kind, a.code, ctx.project)
       if (codeProblem) return fail(codeProblem)
       if (a.purpose === 'predict' && ctx.phase !== 'teaching')
         return fail(
@@ -364,6 +371,20 @@ export function validateToolCall(
         return fail(
           `Unknown topic id(s): ${unknown.join(', ')}. Use ids from the topic list, or leave topics out.`
         )
+      return { ok: true, value: { name: tool, args: a } }
+    }
+
+    case 'project_files': {
+      const a = parsed.data as unknown as ProjectFilesArgs
+      if (!ctx.project?.code)
+        return fail(
+          'project_files is only used in code projects, once set_plan names the language.'
+        )
+      if (ctx.phase === 'done') return fail('The lesson is finished.')
+      const bad = a.files.find((f) => !isProjectPath(f.path))
+      if (bad) return fail(`"${bad.path}" is not a file path inside the project, like "data.csv".`)
+      const paths = a.files.map((f) => f.path)
+      if (new Set(paths).size !== paths.length) return fail('Each file is given once.')
       return { ok: true, value: { name: tool, args: a } }
     }
 
@@ -514,7 +535,7 @@ function validatePractice(
       }
       if (a.kind === 'math' && a.expectedLatex !== undefined && !latexLooksValid(a.expectedLatex))
         return fail('expectedLatex is not valid LaTeX.')
-      const codeProblem = codeSpecProblem(a.kind, a.code)
+      const codeProblem = codeSpecProblem(a.kind, a.code, p.project)
       if (codeProblem) return fail(codeProblem)
       if (a.retestOf !== undefined && !p.owed.some((o) => o.seq === a.retestOf))
         return fail('retestOf must be the number of a problem listed under Still to retest.')
@@ -558,7 +579,11 @@ function validatePractice(
 /** What is wrong with a check's or problem's code spec, if anything. */
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-function codeSpecProblem(kind: string, code: CodeSpec | undefined): string | null {
+function codeSpecProblem(
+  kind: string,
+  code: CodeSpec | undefined,
+  project?: ToolContext['project']
+): string | null {
   if (kind === 'trace') {
     if (!code || code.language !== 'python' || !code.starter?.trim())
       return 'A trace check needs code.language "python" and the code to trace in code.starter.'
@@ -579,5 +604,22 @@ function codeSpecProblem(kind: string, code: CodeSpec | undefined): string | nul
   if (code.setup !== undefined && code.language !== 'sql')
     return 'Only SQL checks take setup (the practice database).'
   if (code.tests?.length && code.language !== 'python') return 'Only Python checks take tests.'
+  if ((code.file !== undefined || code.io_tests?.length) && !project?.code)
+    return 'code.file and code.io_tests are only for code projects.'
+  if (code.file !== undefined) {
+    if (!isProjectPath(code.file))
+      return `"${code.file}" is not a file path inside the project, like "report.py".`
+    if (project && code.language !== project.language)
+      return `This project is in ${project.language}: a check's file is in that language too.`
+  }
   return null
 }
+
+/** A relative path inside the project folder: no leading /, no .. or empty parts, no backslash. */
+export const isProjectPath = (p: string): boolean =>
+  p.length > 0 &&
+  p.length <= 200 &&
+  !p.startsWith('/') &&
+  !p.includes('\\') &&
+  !p.includes('\0') &&
+  p.split('/').every((x) => x !== '' && x !== '.' && x !== '..')

@@ -88,6 +88,15 @@ export const GLYPHS = {
     </>
   ),
 
+  /** Project: two sheets of a project's files, and you at work in the front one. */
+  project: (
+    <>
+      <path d="M3.4 10.9V4.1c0-.9.7-1.6 1.6-1.6h5.2" />
+      <rect x="5.9" y="5" width="7.6" height="8.6" rx="1.6" />
+      {dot(9.7, 9.3, 1.3)}
+    </>
+  ),
+
   /* ---- Settings sections ---- */
   /** AI model: the tutor's speech bubble, and you in the talk. */
   ai: (

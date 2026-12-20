@@ -252,6 +252,11 @@ const ALLOWED: Record<Channel, true> = {
   'code:install': true,
   'code:remove': true,
   'code:prepare': true,
+  'project:files': true,
+  'project:save-file': true,
+  'project:add-test': true,
+  'project:run': true,
+  'project:stop': true,
   'settings:set-lesson-size': true,
   'settings:language': true,
   'settings:set-language': true,
@@ -549,6 +554,8 @@ export interface TurnUpdate {
     | 'file-job'
     /** A lesson's project changed: its flag, card, scope or offer (data: ProjectView). */
     | 'project'
+    /** A project's files or tests changed (the tutor gave files): read them again. */
+    | 'project-files'
   data: unknown
 }
 

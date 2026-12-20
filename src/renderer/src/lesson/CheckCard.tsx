@@ -1,7 +1,7 @@
 import { CodeAnswer, TestList, type LastRun } from './CodeAnswer'
 import { TraceCode, TraceInput, TraceResult } from './TraceTable'
-import { asksForCode } from '../../../core/code/languages'
-import { useEffect, useId, useRef, useState, type JSX } from 'react'
+import { asksForCode, type CodeRun } from '../../../core/code/languages'
+import { useCallback, useEffect, useId, useRef, useState, type JSX } from 'react'
 import type { Answer, Check, Verdict } from '../../../core/types'
 import { MarkdownMath } from './MarkdownMath'
 import { AnswerInput, ConfidenceSlider } from './AnswerInput'
@@ -58,9 +58,12 @@ export function CheckCard({
   socratic = false,
   tapToAnswer = false,
   presetConfidence,
-  codeLanguage
+  codeLanguage,
+  projectId
 }: {
   check: Check
+  /** A code project's lesson (its session id): a check with a file opens that project file. */
+  projectId?: string
   /** The language the lesson teaches: code boxes open in it unless the check names its own. */
   codeLanguage?: string | null
   /** May resolve false when the answer was refused before it was saved: the card opens again. */
@@ -98,6 +101,7 @@ export function CheckCard({
       tapToAnswer={tapToAnswer}
       presetConfidence={presetConfidence}
       codeLanguage={codeLanguage}
+      projectId={projectId}
     />
   )
 }
@@ -111,10 +115,12 @@ function OpenCheck({
   socratic,
   tapToAnswer,
   presetConfidence,
-  codeLanguage
+  codeLanguage,
+  projectId
 }: {
   /** The language the lesson teaches: code boxes open in it unless the check names its own. */
   codeLanguage?: string | null
+  projectId?: string
   socratic: boolean
   tapToAnswer: boolean
   check: Check
@@ -131,6 +137,41 @@ function OpenCheck({
   // Code checks: the language he writes in, and what his last Run printed.
   const [language, setLanguage] = useState(check.code?.language ?? codeLanguage ?? 'python')
   const [lastRun, setLastRun] = useState<LastRun | null>(null)
+  // A code project's check opens its file as it stands in the project (v0.3.0).
+  const file = check.kind === 'code' && projectId ? check.code?.file : undefined
+  useEffect(() => {
+    if (!file || !projectId) return
+    let live = true
+    void Promise.resolve(window.lc.invoke('project:files', { sessionId: projectId }))
+      .then((p) => {
+        const saved = p?.files.find((f) => f.path === file)
+        // Only into an editor he hasn't typed in yet.
+        if (live && saved)
+          setText((now) => (now === (check.code?.starter ?? '') ? saved.content : now))
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [file, projectId, check.code?.starter])
+  const runProject = useCallback(
+    async (code: string, withTests: boolean): Promise<CodeRun> => {
+      const r = await window.lc.invoke('project:run', {
+        sessionId: projectId!,
+        language,
+        tests: withTests,
+        open: { path: file!, content: code }
+      })
+      return {
+        output: r.output,
+        ok: r.ok,
+        timedOut: r.timedOut,
+        ...(r.tests ? { tests: r.tests } : {}),
+        ...(r.missing ? { missing: true } : {})
+      }
+    },
+    [projectId, language, file]
+  )
   // Explain checks can carry code too: the editor opens by itself when the question asks for
   // code (Claude sometimes wants code and a sentence in one check), or when he adds it.
   // The editor opens only when the check asks for code: tools appear because the tutor asked.
@@ -399,6 +440,7 @@ function OpenCheck({
           run={lastRun}
           onRun={setLastRun}
           disabled={locked}
+          {...(file ? { runWith: runProject, file } : {})}
         />
       )}
 

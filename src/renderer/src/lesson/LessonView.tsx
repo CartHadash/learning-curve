@@ -33,6 +33,8 @@ import { PageCards } from './PageCards'
 import { SourceStrip } from './SourceStrip'
 import { PlanReady, ProbeSummaryCard } from './PhaseBlocks'
 import { DoneCard } from './DoneCard'
+import { ProjectPanel } from './ProjectPanel'
+import { isProjectLanguage } from '../../../core/project/project'
 import { SittingPause } from '../study/SittingPause'
 import { LessonTopBar } from './LessonTopBar'
 import { useLessonSize } from './useLessonSize'
@@ -122,6 +124,9 @@ export function LessonView({
   // The language this lesson teaches (its plan's, else its goal's words): every code box opens
   // in it, and its tools start installing now if they are missing and can be (2026-12-15).
   const codeLanguage = view ? lessonLanguage(view.session) : null
+  // A code project (its plan names a runnable language) has a panel, closed until he opens it.
+  const codeProject = !!view?.project?.isProject && isProjectLanguage(view.session.codeLanguage)
+  const [panelOpen, setPanelOpen] = useState(false)
   useEffect(() => {
     if (!codeLanguage) return
     void Promise.resolve(window.lc.invoke('code:prepare', { language: codeLanguage })).catch(
@@ -368,6 +373,7 @@ export function LessonView({
             disabled={running}
             socratic={session.persona === 'socratic'}
             codeLanguage={codeLanguage}
+            projectId={codeProject ? sessionId : undefined}
             onSubmit={(a) => answer(c.id, a)}
           />
         ))}
@@ -446,6 +452,9 @@ export function LessonView({
             doneCard={
               view.project?.doneCard ? <DoneCard card={view.project.doneCard} pinned /> : undefined
             }
+            {...(codeProject
+              ? { onProject: () => setPanelOpen((o) => !o), projectOpen: panelOpen }
+              : {})}
             memory={contextPercent(session.contextTokens, session.contextWindow)}
             onSummary={() => setSheetOpen(true)}
             tags={<TagChips sessionId={session.id} />}
@@ -470,6 +479,13 @@ export function LessonView({
             }
           />
           {sheetOpen && <SummarySheet sessionId={session.id} onClose={() => setSheetOpen(false)} />}
+          {codeProject && panelOpen && codeLanguage && (
+            <ProjectPanel
+              sessionId={sessionId}
+              language={codeLanguage}
+              onClose={() => setPanelOpen(false)}
+            />
+          )}
         </header>
 
         <div className="lesson-column">

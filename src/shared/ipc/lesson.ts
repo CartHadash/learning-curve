@@ -9,6 +9,8 @@ import type { EffortId, LessonOptions, ModelId } from '../../core/lesson/lesson-
 import type { Answer, Session, LessonSource } from '../../core/types'
 
 import type { SessionView } from '../ipc'
+import type { ProjectFile, ProjectTest } from '../../core/project/project'
+import type { IoTest } from '../../core/project/io-test'
 
 export interface LessonChannels {
   /** The mistake log (Settings › Your data › Tutor mistakes), newest first. */
@@ -70,6 +72,43 @@ export interface LessonChannels {
       trace?: TraceTable
     }
   }
+  /** A code project's files and tests (v0.3.0), for the project panel. */
+  'project:files': {
+    req: { sessionId: string }
+    res: { files: ProjectFile[]; tests: ProjectTest[] }
+  }
+  /** His edit to a project file: it becomes his (loses "given"). An unchanged file stays as it was. */
+  'project:save-file': {
+    req: { sessionId: string; path: string; content: string }
+    res: ProjectFile
+  }
+  /** A test he adds in the panel ("ways to fail"). */
+  'project:add-test': {
+    req: { sessionId: string; test: Omit<IoTest, 'match'> & { match?: IoTest['match'] } }
+    res: ProjectTest
+  }
+  /**
+   * Runs the whole project (Run), or its tests (the project's own and the waiting check's hidden
+   * ones). `open` is a file as it stands in the editor, run in place of the saved one.
+   */
+  'project:run': {
+    req: {
+      sessionId: string
+      language: string
+      tests?: boolean
+      open?: { path: string; content: string }
+    }
+    res: {
+      output: string
+      ok: boolean
+      timedOut: boolean
+      missing?: boolean
+      ms: number
+      tests?: TestResult[]
+    }
+  }
+  /** Stops the project's run (Building… / Stop). */
+  'project:stop': { req: { sessionId: string }; res: void }
   /** Each language kit's state, for Settings' Programming languages list (looked for afresh). */
   'code:kits': { req: void; res: KitStatus[] }
   /** One kit's state, for a code box. */

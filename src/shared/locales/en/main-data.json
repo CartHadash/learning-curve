@@ -117,6 +117,14 @@
     "stopped_after_other": "… (stopped after {{count}} seconds)",
     "stopped": "… (stopped)",
     "setup_failed": "The practice database couldn't be set up: {{error}}",
+    "no_entry": "The project has no {{file}}, which is where it starts. Add it, then run it again.",
+    "not_built": "Not run: the project didn't build.",
+    "io_timed_out": "Stopped: it took too long, perhaps waiting for more input.",
+    "io_error": "It stopped with an error: {{error}}",
+    "io_missing": "The output didn't contain {{expected}}.",
+    "io_line": "Line {{line}}: expected {{expected}}, got {{got}}.",
+    "io_line_absent": "Line {{line}}: expected {{expected}}, but the output ended.",
+    "io_line_extra": "Line {{line}}: nothing more was expected, got {{got}}.",
     "missing": {
       "xcode": "{{language}} needs Apple's command line tools, which this Mac doesn't have yet. Press Install Apple's tools to add them, then run it again.",
       "rust": "The {{language}} tools aren't installed, and downloading them didn't work. Check the internet connection, then run it again.",
@@ -128,5 +136,10 @@
   },
   "processes": {
     "leftovers": "Claude was still working from last time ({{jobs}}). It has been stopped."
+  },
+  "project": {
+    "not_a_project": "This lesson isn't a code project.",
+    "test_needs_name": "Give the test a name.",
+    "too_many_tests": "This project already has as many tests as it can hold."
   }
 }

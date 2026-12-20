@@ -1,5 +1,6 @@
 import type { Session } from '../types'
 import { isRunnable } from '../code/languages'
+import type { IoMatch } from './io-test'
 
 /**
  * Projects (v0.3.0): a lesson the learner finishes by making something. A project is a lesson
@@ -19,6 +20,26 @@ export interface DoneCard {
   changed?: boolean
   /** The lesson message the latest version was set on, so the card shows there. */
   seq?: number
+}
+
+export interface ProjectFile {
+  path: string
+  content: string
+  /** Written by the tutor and not yet edited by the learner. */
+  given: boolean
+  updatedAt: string
+}
+
+export type TestMatch = IoMatch
+
+/** An input/output test: run the project with this input, compare the output. */
+export interface ProjectTest {
+  id: number
+  name: string
+  input: string
+  expected: string
+  match: TestMatch
+  source: 'tutor' | 'student'
 }
 
 /** One item of a code project's scope: what it is and why this project needs it. */

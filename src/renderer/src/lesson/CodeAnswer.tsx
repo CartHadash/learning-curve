@@ -32,7 +32,9 @@ export function CodeAnswer({
   tests,
   run,
   onRun,
-  disabled
+  disabled,
+  runWith,
+  file
 }: {
   code: string
   onCode: (c: string) => void
@@ -45,6 +47,13 @@ export function CodeAnswer({
   run: LastRun | null
   onRun: (r: LastRun) => void
   disabled: boolean
+  /**
+   * Runs it another way: a code project runs the whole project with this file in it, and its
+   * tests are the project's (v0.3.0). Run tests is then always offered.
+   */
+  runWith?: (code: string, withTests: boolean) => Promise<CodeRun>
+  /** The project file this editor holds, named in place of the language menu. */
+  file?: string
 }): JSX.Element {
   const { t } = useTranslation()
   const [running, setRunning] = useState(false)
@@ -61,12 +70,14 @@ export function CodeAnswer({
     setError(null)
     const ran = code
     try {
-      const r = await window.lc.invoke('code:run', {
-        language,
-        code: ran,
-        setup: language === 'sql' ? setup : undefined,
-        ...(withTests && tests?.length ? { tests } : {})
-      })
+      const r = runWith
+        ? await runWith(ran, withTests)
+        : await window.lc.invoke('code:run', {
+            language,
+            code: ran,
+            setup: language === 'sql' ? setup : undefined,
+            ...(withTests && tests?.length ? { tests } : {})
+          })
       onRun({
         code: ran,
         result: {
@@ -93,21 +104,25 @@ export function CodeAnswer({
   return (
     <div className="code-answer">
       <div className="code-bar">
-        <label className="code-language">
-          <span className="visually-hidden">{t('lesson.code.language')}</span>
-          <select
-            aria-label={t('lesson.code.language')}
-            value={language}
-            disabled={disabled}
-            onChange={(e) => onLanguage(e.target.value)}
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {file ? (
+          <span className="code-file">{file}</span>
+        ) : (
+          <label className="code-language">
+            <span className="visually-hidden">{t('lesson.code.language')}</span>
+            <select
+              aria-label={t('lesson.code.language')}
+              value={language}
+              disabled={disabled}
+              onChange={(e) => onLanguage(e.target.value)}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {runnable && (
           <>
             <span className="code-hint muted">{t('lesson.code.run_hint')}</span>
@@ -121,7 +136,7 @@ export function CodeAnswer({
             </button>
           </>
         )}
-        {tests && tests.length > 0 && language === 'python' && (
+        {((tests && tests.length > 0 && language === 'python') || (runWith && runnable)) && (
           <button
             type="button"
             className="btn code-run"

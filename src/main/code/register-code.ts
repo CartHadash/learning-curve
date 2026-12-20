@@ -38,7 +38,7 @@ function typescriptPath(): string | undefined {
   }
 }
 
-export function registerCode(deps: { count: UsageRecorder['count'] }): void {
+export function registerCode(deps: { count: UsageRecorder['count'] }): CodeRunner {
   const userData = app.getPath('userData')
   const python = (): string => findPython(userData, homedir(), existsSync)
   const kits = new Toolchains({
@@ -74,4 +74,5 @@ export function registerCode(deps: { count: UsageRecorder['count'] }): void {
   registerCodeHandlers({ runner: codeRunner, kits, count: deps.count })
   // Code still running when he quits stops with the app, never left using the CPU.
   app.on('before-quit', () => codeRunner.stopAll())
+  return codeRunner
 }
