@@ -367,6 +367,10 @@
     "test_input": "Input (typed in)",
     "test_expected": "What it should print",
     "add": "Add test",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "save_folder": "Save as folder",
+    "not_empty": "{{folder}} already has files in it. Save the project there anyway? Files with the same names are replaced.",
+    "save_anyway": "Save anyway",
+    "saved_to": "Saved to {{folder}}, with a README on how to run it."
   }
 }

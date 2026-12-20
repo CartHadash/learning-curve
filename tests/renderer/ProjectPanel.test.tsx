@@ -26,6 +26,10 @@ beforeEach(() => {
         return new Promise((ok) => {
           finishRun = ok
         })
+      if (channel === 'project:save-folder')
+        return (req as { again?: boolean }).again
+          ? { status: 'saved', folder: '/Users/x/report' }
+          : { status: 'not-empty', folder: '/Users/x/report' }
       if (channel === 'project:add-test')
         return { id: 1, source: 'student', match: 'exact', ...(req as { test: object }).test }
       return undefined
@@ -75,6 +79,19 @@ describe('ProjectPanel', () => {
     fireEvent.change(screen.getByLabelText('What it checks'), { target: { value: 'no rows' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add test' }))
     expect(await screen.findByText('no rows')).toBeTruthy()
+  })
+
+  it('Save as folder asks before using a folder that holds something', async () => {
+    render(<ProjectPanel sessionId="s1" language="python" onClose={() => undefined} />)
+    await screen.findByText('data.csv')
+    fireEvent.click(screen.getByRole('button', { name: 'Save as folder' }))
+    expect(await screen.findByRole('alertdialog')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }))
+    expect(await screen.findByText(/Saved to \/Users\/x\/report/)).toBeTruthy()
+    expect(calls.filter(([c]) => c === 'project:save-folder').map(([, r]) => r)).toEqual([
+      { sessionId: 's1', again: false },
+      { sessionId: 's1', again: true }
+    ])
   })
 
   it('the close button closes it', async () => {

@@ -109,6 +109,14 @@ export interface LessonChannels {
   }
   /** Stops the project's run (Building… / Stop). */
   'project:stop': { req: { sessionId: string }; res: void }
+  /**
+   * Save as folder: main opens the folder picker and writes the files with a README. A folder
+   * that already holds something comes back 'not-empty'; `again` is his yes to that same folder.
+   */
+  'project:save-folder': {
+    req: { sessionId: string; again?: boolean }
+    res: { status: 'saved' | 'not-empty' | 'cancelled'; folder?: string }
+  }
   /** Each language kit's state, for Settings' Programming languages list (looked for afresh). */
   'code:kits': { req: void; res: KitStatus[] }
   /** One kit's state, for a code box. */

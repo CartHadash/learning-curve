@@ -10,6 +10,8 @@ import { checkProjectPath, FILE_LIMIT, type Owner, type ProjectRepo } from '../d
 import type { SessionsRepo } from '../db/sessions-repo'
 import type { CodeRunner } from './code-runner'
 import { tMain } from '../language/i18n'
+import { displayTitle } from '../../core/lesson/lesson-name'
+import { folderIsEmpty, writeProjectFolder } from './project-folder'
 import type { FeatureName } from '../../core/usage/events'
 
 export interface ProjectDeps {
@@ -19,6 +21,8 @@ export interface ProjectDeps {
   /** The hidden io tests of what he is answering now: a lesson's check, or a practice problem. */
   hiddenTests?: (sessionId: string) => IoTest[]
   count?: (feature: FeatureName) => void
+  /** The folder picker for Save as folder (main opens it, so the window never names a path). */
+  pickFolder?: () => Promise<string | null>
 }
 
 /** Whose files a session works on: a project lesson's own, or a practice's copy. */
@@ -53,11 +57,14 @@ export interface ProjectHandlers {
   addTest(p: Req<'project:add-test'>): Res<'project:add-test'>
   run(p: Req<'project:run'>): Promise<Res<'project:run'>>
   stop(p: Req<'project:stop'>): void
+  saveFolder(p: Req<'project:save-folder'>): Promise<Res<'project:save-folder'>>
 }
 
 /** The handlers, without Electron (tested directly); `register` puts them on ipcMain. */
 export function projectHandlers(deps: ProjectDeps): ProjectHandlers {
   const running = new Map<string, AbortController>()
+  /** The folder he picked that already holds something, waiting for his yes (per lesson). */
+  const asked = new Map<string, string>()
   return {
     files(p: Req<'project:files'>): Res<'project:files'> {
       const owner = ownerOf(deps.sessions, p?.sessionId)
@@ -130,6 +137,28 @@ export function projectHandlers(deps: ProjectDeps): ProjectHandlers {
 
     stop(p: Req<'project:stop'>): void {
       if (typeof p?.sessionId === 'string') running.get(p.sessionId)?.abort()
+    },
+
+    async saveFolder(p: Req<'project:save-folder'>): Promise<Res<'project:save-folder'>> {
+      const owner = ownerOf(deps.sessions, p?.sessionId)
+      const s = deps.sessions.getSession(p.sessionId)!
+      const language = s.codeLanguage
+      if (!isProjectLanguage(language)) throw new Error(tMain('main.data.project.not_a_project'))
+      // His yes to a folder that holds something: only the one he picked just before.
+      let folder = p.again ? (asked.get(p.sessionId) ?? null) : null
+      if (!p.again) {
+        folder = (await deps.pickFolder?.()) ?? null
+        if (!folder) return { status: 'cancelled' }
+        if (!folderIsEmpty(folder)) {
+          asked.set(p.sessionId, folder)
+          return { status: 'not-empty', folder }
+        }
+      }
+      if (!folder) return { status: 'cancelled' }
+      asked.delete(p.sessionId)
+      const files = deps.projects.files(owner).map((f) => ({ path: f.path, content: f.content }))
+      writeProjectFolder(folder, files, language!, displayTitle(s))
+      return { status: 'saved', folder }
     }
   }
 }
@@ -145,4 +174,5 @@ export function registerProjectHandlers(deps: ProjectDeps): void {
   handle('project:add-test', (p) => h.addTest(p))
   handle('project:run', (p) => h.run(p))
   handle('project:stop', (p) => h.stop(p))
+  handle('project:save-folder', (p) => h.saveFolder(p))
 }

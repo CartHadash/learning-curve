@@ -5,7 +5,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { initDatabase } from './db'
 import { dbFailureText } from './app/db-failure'
-import { setMainI18n } from './language/i18n'
+import { setMainI18n, tMain } from './language/i18n'
 import { makeI18n } from '../shared/i18n'
 import type { Db } from './db/connection'
 import { SessionsRepo } from './db/sessions-repo'
@@ -774,7 +774,15 @@ app.whenReady().then(() => {
     // The hidden io tests of what he is answering: the lesson's waiting check or the open problem.
     hiddenTests: (id) =>
       repo.pendingCheck(id)?.code?.io_tests ?? practiceRepo.openProblem(id)?.code?.io_tests ?? [],
-    count: usageRecord.count
+    count: usageRecord.count,
+    pickFolder: async () => {
+      const r = await dialog.showOpenDialog({
+        title: tMain('main.data.project.save_title'),
+        buttonLabel: tMain('main.data.project.save_button'),
+        properties: ['openDirectory', 'createDirectory']
+      })
+      return r.canceled ? null : (r.filePaths[0] ?? null)
+    }
   })
   registerSearchHandlers(() => db!)
   registerPapers({

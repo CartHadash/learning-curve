@@ -140,6 +140,14 @@
   "project": {
     "not_a_project": "This lesson isn't a code project.",
     "test_needs_name": "Give the test a name.",
-    "too_many_tests": "This project already has as many tests as it can hold."
+    "too_many_tests": "This project already has as many tests as it can hold.",
+    "save_title": "Save the project as a folder",
+    "save_button": "Save here",
+    "readme": {
+      "made": "Made in Learning Curve as a {{language}} project.",
+      "how": "How to run it",
+      "needs": "You need {{tool}}.",
+      "in_folder": "Open Terminal in this folder (so the program finds its data files by name), then run:"
+    }
   }
 }

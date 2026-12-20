@@ -3112,3 +3112,27 @@ html .reply-flag.icon-button {
     animation: popover-fade var(--dur-pop-in) var(--ease-out);
   }
 }
+
+.project-save {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.project-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-option);
+  background: var(--sheet-quiet);
+  font-size: calc(13.5px * var(--ls, 1));
+}
+
+.project-ask p,
+.project-save > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -257,6 +257,7 @@ const ALLOWED: Record<Channel, true> = {
   'project:add-test': true,
   'project:run': true,
   'project:stop': true,
+  'project:save-folder': true,
   'settings:set-lesson-size': true,
   'settings:language': true,
   'settings:set-language': true,

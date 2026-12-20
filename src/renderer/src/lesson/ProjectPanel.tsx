@@ -42,6 +42,9 @@ export function ProjectPanel({
   const [ranWith, setRanWith] = useState<Map<string, string> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  /** Save as folder: a folder that holds something waits for his yes; then where it went. */
+  const [notEmpty, setNotEmpty] = useState<string | null>(null)
+  const [savedTo, setSavedTo] = useState<string | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<{ path: string; content: string } | null>(null)
 
@@ -119,6 +122,20 @@ export function ProjectPanel({
       setError(errorText(e))
     } finally {
       setRunning(false)
+    }
+  }
+
+  async function saveFolder(again = false): Promise<void> {
+    setError(null)
+    setSavedTo(null)
+    setNotEmpty(null)
+    await flush()
+    try {
+      const r = await window.lc.invoke('project:save-folder', { sessionId, again })
+      if (r.status === 'not-empty') setNotEmpty(r.folder ?? '')
+      else if (r.status === 'saved') setSavedTo(r.folder ?? '')
+    } catch (e) {
+      setError(errorText(e))
     }
   }
 
@@ -239,6 +256,43 @@ export function ProjectPanel({
           {last.tests && <TestList tests={last.tests} />}
         </div>
       )}
+
+      <div className="project-save">
+        <button
+          type="button"
+          className="btn"
+          disabled={files.length === 0}
+          onClick={() => void saveFolder()}
+        >
+          {t('lesson.project.save_folder')}
+        </button>
+        {notEmpty !== null && (
+          <div
+            role="alertdialog"
+            aria-label={t('lesson.project.save_folder')}
+            className="project-ask"
+          >
+            <p>{t('lesson.project.not_empty', { folder: notEmpty })}</p>
+            <div className="project-actions">
+              <button type="button" className="btn" onClick={() => setNotEmpty(null)}>
+                {t('lesson.project.cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void saveFolder(true)}
+              >
+                {t('lesson.project.save_anyway')}
+              </button>
+            </div>
+          </div>
+        )}
+        {savedTo && (
+          <p className="muted" role="status">
+            {t('lesson.project.saved_to', { folder: savedTo })}
+          </p>
+        )}
+      </div>
 
       <section className="project-tests">
         <h3 className="field-label">{t('lesson.project.your_tests')}</h3>
