@@ -117,6 +117,7 @@ export function PracticeView({ sessionId }: { sessionId: string }): JSX.Element 
                   key={p.id}
                   problem={p}
                   codeLanguage={lessonLanguage(session)}
+                  {...(p.code?.file ? { projectId: session.id } : {})}
                   disabled={running}
                   onAnswer={(a) => practice.answer(p.id, a)}
                   onHint={practice.hint}

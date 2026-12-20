@@ -38,7 +38,9 @@ import { isPickedSource } from '../app/picked-path'
 import { practiceIdeasGoal } from '../../core/lesson/goals'
 import type { FeatureName } from '../../core/usage/events'
 import { registerGraphHandlers } from '../graph/graph-ipc'
-import { projectView } from '../../core/project/project'
+import { practiceProject, projectView } from '../../core/project/project'
+import { guessLanguage } from '../../core/code/languages'
+import type { ProjectRepo } from '../db/project-repo'
 
 /** Registers a typed handler for one channel. Errors reach the window as rejected promises. */
 function handle<C extends Channel>(
@@ -77,7 +79,9 @@ export function registerIpcHandlers(
   /** The Trial's own Claude login folder (null: his usual login). */
   claudeConfigDir: string | null = null,
   /** Whether a file is one of his inbox's own, which may be attached from the app's data folder. */
-  inboxFile: (path: string) => boolean = () => false
+  inboxFile: (path: string) => boolean = () => false,
+  /** Code projects' files: practice on a topic with a finished project works on a copy. */
+  projects?: ProjectRepo
 ): void {
   handle('uploads:save', (p) => {
     if (!isObject(p) || typeof p.name !== 'string' || !(p.bytes instanceof Uint8Array))
@@ -255,6 +259,22 @@ export function registerIpcHandlers(
     // Practice starts with the tags of the lessons its ideas came from, for him to confirm.
     if (practice && targets.length && graph && subjects)
       subjects.inheritTags(session.id, lessonsOf(graph.repo, targets))
+    // Practice on a topic he finished a code project in works on a copy of it (12-16 design).
+    if (practice && projects) {
+      const from = practiceProject(
+        {
+          goal,
+          fromLessons: new Set(targets.length && graph ? lessonsOf(graph.repo, targets) : [])
+        },
+        repo.listSessions(),
+        guessLanguage
+      )
+      if (from) {
+        projects.copy({ kind: 'lesson', id: from.id }, { kind: 'practice', id: session.id })
+        repo.updateSession(session.id, { codeLanguage: from.codeLanguage })
+        return repo.getSession(session.id) ?? session
+      }
+    }
     return session
   })
 

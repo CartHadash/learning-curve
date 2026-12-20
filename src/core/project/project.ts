@@ -99,3 +99,30 @@ export function projectSections(s: Session): { project: boolean; programming: bo
   const project = s.kind === 'lesson' && s.isProject === true
   return { project, programming: project && isProjectLanguage(s.codeLanguage) }
 }
+
+/**
+ * The finished code project a new practice works on a copy of (12-16 design, "Practice"): the
+ * newest finished project lesson that the practice's ideas came from, or else one in the
+ * language its goal names. Null: today's practice problems.
+ */
+export function practiceProject(
+  practice: { goal: string; fromLessons: ReadonlySet<string> },
+  sessions: Session[],
+  guess: (goal: string) => string | null
+): Session | null {
+  const done = sessions
+    .filter(
+      (s) =>
+        s.kind === 'lesson' &&
+        s.isProject === true &&
+        s.phase === 'done' &&
+        isProjectLanguage(s.codeLanguage)
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const language = guess(practice.goal)
+  return (
+    done.find((s) => practice.fromLessons.has(s.id)) ??
+    (language ? done.find((s) => s.codeLanguage === language) : undefined) ??
+    null
+  )
+}

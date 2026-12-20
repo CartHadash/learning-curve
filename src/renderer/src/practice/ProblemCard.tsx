@@ -1,5 +1,6 @@
 import { CodeAnswer, type LastRun } from '../lesson/CodeAnswer'
 import { asksForCode } from '../../../core/code/languages'
+import { useProjectFile } from '../lesson/useProjectFile'
 import { useId, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Answer } from '../../../core/types'
@@ -38,11 +39,14 @@ export function ProblemCard({
   onHint,
   onSkip,
   hints = true,
-  codeLanguage
+  codeLanguage,
+  projectId
 }: {
   problem: ProblemView
   /** The language the session works in: code boxes open in it unless the problem names its own. */
   codeLanguage?: string | null
+  /** A practice on a copy of his finished project: its problems work on the copy's files. */
+  projectId?: string
   disabled: boolean
   /** May resolve false when sending failed: the card unlocks so he can send it again. */
   onAnswer: (a: Answer) => unknown
@@ -61,6 +65,14 @@ export function ProblemCard({
   // Explain problems can carry code too (as in check cards).
   // The editor opens only when the problem asks for code: tools appear because the tutor asked.
   const codeOpen = p.kind === 'explain' && asksForCode(p.prompt)
+  const file = p.kind === 'code' && projectId ? p.code?.file : undefined
+  const runProject = useProjectFile({
+    projectId,
+    file,
+    starter: p.code?.starter,
+    language,
+    setText
+  })
   const [extraCode, setExtraCode] = useState('')
   const [confidence, setConfidence] = useState<number | null>(null)
   const [thinking, setThinking] = useState('')
@@ -154,6 +166,7 @@ export function ProblemCard({
               run={lastRun}
               onRun={setLastRun}
               disabled={locked}
+              {...(file && runProject ? { runWith: runProject, file } : {})}
             />
           )}
           {codeOpen && (

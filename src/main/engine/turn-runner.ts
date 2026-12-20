@@ -76,7 +76,7 @@ import type {
   Verdict
 } from '../../core/types'
 import type { TurnUpdate } from '../../shared/ipc'
-import { codeAnswerLines, type TestResult } from '../../core/code/languages'
+import { codeAnswerLines, type CodeSpec, type TestResult } from '../../core/code/languages'
 import { displayTitle } from '../../core/lesson/lesson-name'
 import { tMain } from '../language/i18n'
 import extendPrompt from './prompts/extend.md?raw'
@@ -338,7 +338,11 @@ export class TurnRunner {
     if (s.kind === 'practice') {
       const practice = this.practiceFor(s)
       const mistakes = this.deps.mistakes?.() ?? ''
-      const text = `${practice.header(s)}\n\n${mistakes ? `${mistakes}\n\n` : ''}What he wants to practise, in his own words:\n${s.goal}\n\nBegin with a warm-up recall problem.`
+      const owner = this.projectOwner(s)
+      const copy = owner
+        ? `\n\n${practiceCopyBlock(projectOutline(this.deps.projects!.files(owner), s.codeLanguage!), s.codeLanguage!)}`
+        : ''
+      const text = `${practice.header(s)}\n\n${mistakes ? `${mistakes}\n\n` : ''}What he wants to practise, in his own words:\n${s.goal}${copy}\n\nBegin with a warm-up recall problem.`
       await this.run(sessionId, { text })
       return
     }
@@ -380,7 +384,7 @@ export class TurnRunner {
     this.emit(sessionId, 'check', repo.getCheck(pending.id))
     const offer = this.settleOffer(sessionId, pending, answer)
 
-    const codeLines = await this.projectSubmission(sessionId, pending, answer)
+    const codeLines = await this.projectSubmission(sessionId, pending.code, answer)
     const { header, startTeaching } = this.headerFor(sessionId)
     const text = `${header}\n\n${formatAnswerTurn(pending, answer, verdict, codeLines ?? undefined)}${offer}`
     await this.run(sessionId, { text, header, photoPaths: answer.photoPaths, startTeaching })
@@ -568,15 +572,15 @@ export class TurnRunner {
    */
   private async projectSubmission(
     sessionId: string,
-    check: Check,
+    spec: CodeSpec | undefined,
     answer: Answer
   ): Promise<string[] | null> {
     const projects = this.deps.projects
     const s = this.session(sessionId)
-    const file = check.code?.file
+    const file = spec?.file
     if (!projects || !file || answer.code === undefined || answer.dontKnow) return null
-    if (!s.isProject || !isProjectLanguage(s.codeLanguage)) return null
-    const owner: Owner = { kind: 'lesson', id: sessionId }
+    const owner = this.projectOwner(s)
+    if (!owner) return null
     const before = projects.file(owner, file)
     const unchanged = before?.given === true && before.content === answer.code
     try {
@@ -586,7 +590,7 @@ export class TurnRunner {
     }
     const files = projects.files(owner)
     const tests = [
-      ...(check.code?.io_tests ?? []),
+      ...(spec?.io_tests ?? []),
       ...projects
         .tests(owner)
         .filter((t) => t.source === 'student')
@@ -618,6 +622,18 @@ export class TurnRunner {
       outline: known === outline ? null : outline,
       unchanged
     })
+  }
+
+  /**
+   * Whose project files a session works on: a code project lesson's own, or a practice's copy of
+   * a finished project (12-16 design, "Practice"). Null when it has none.
+   */
+  private projectOwner(s: Session): Owner | null {
+    if (!this.deps.projects || !isProjectLanguage(s.codeLanguage)) return null
+    if (s.kind === 'lesson') return s.isProject ? { kind: 'lesson', id: s.id } : null
+    if (s.kind !== 'practice') return null
+    const owner: Owner = { kind: 'practice', id: s.id }
+    return this.deps.projects.files(owner).length ? owner : null
   }
 
   private headerFor(sessionId: string): { header: string; startTeaching: boolean } {
@@ -715,8 +731,12 @@ export class TurnRunner {
     const graded = gradeProblem(p, answer)
     this.deps.practice!.repo.answer(p.id, answer)
     practice.emitProblem(p.id)
+    // A problem on his project copy: the file he changed and its tests, as in a project lesson.
+    const codeLines = await this.projectSubmission(sessionId, p.code, answer)
     const { header } = this.headerFor(sessionId)
-    await this.run(sessionId, { text: `${header}\n\n${formatProblemAnswer(p, answer, graded)}` })
+    await this.run(sessionId, {
+      text: `${header}\n\n${formatProblemAnswer(p, answer, graded, codeLines)}`
+    })
     await this.nudgeForVerdict(sessionId, p.id)
   }
 
@@ -1352,6 +1372,8 @@ export class TurnRunner {
     }
 
     const owner: Owner = { kind: 'lesson', id: sessionId }
+    /** A practice's copy of a finished code project, if it works on one. */
+    const practiceCopy = practice ? this.projectOwner(snapshot) : null
     /**
      * The tutor's given files (project_files): refused whole when one of them is his own (he has
      * edited it) or a limit would break; otherwise kept until the turn is saved.
@@ -1411,7 +1433,16 @@ export class TurnRunner {
               }
             }
           : {}),
-        practice: practice?.context(sessionId, { hintAsked: input.hintAsked, hintsThisTurn }),
+        practice: practice
+          ? {
+              ...practice.context(sessionId, { hintAsked: input.hintAsked, hintsThisTurn }),
+              ...(practiceCopy
+                ? {
+                    project: { cardAgreed: true, code: true, language: s.codeLanguage ?? undefined }
+                  }
+                : {})
+            }
+          : undefined,
         setup: setup?.context()
       })
       if (!v.ok) {
@@ -1435,6 +1466,15 @@ export class TurnRunner {
         v.value.name !== 'find_sections'
       ) {
         if (v.value.name === 'give_hint') hintsThisTurn++
+        // A planted bug: the problem's starter replaces that file in his copy (never the original).
+        const planted = v.value.name === 'pose_problem' ? v.value.args.code : undefined
+        if (practiceCopy && planted?.file && planted.starter !== undefined)
+          try {
+            this.deps.projects!.writeFile(practiceCopy, planted.file, planted.starter, true)
+            this.emit(sessionId, 'project-files', null)
+          } catch (e) {
+            return { text: e instanceof Error ? e.message : String(e), isError: true }
+          }
         const r = practice.handle(sessionId, ensureTeacher().seq, v.value)
         if (r.posed) posedProblem = true
         return { text: r.text, ...over }
@@ -1675,7 +1715,12 @@ function gradeProblem(p: Problem, a: Answer): Verdict | null {
 }
 
 /** His answer to a practice problem, as the next turn's text. */
-function formatProblemAnswer(p: Problem, a: Answer, graded: Verdict | null): string {
+function formatProblemAnswer(
+  p: Problem,
+  a: Answer,
+  graded: Verdict | null,
+  codeLines: string[] | null = null
+): string {
   const what = a.dontKnow
     ? "I don't know"
     : a.choiceIndex !== undefined
@@ -1683,7 +1728,7 @@ function formatProblemAnswer(p: Problem, a: Answer, graded: Verdict | null): str
       : a.code !== undefined
         ? '(code, below)'
         : (a.latex ?? a.text ?? (a.photoPaths?.length ? '(photos of his working, attached)' : ''))
-  const lines = [`His answer to problem ${p.seq}: ${what}`, ...codeAnswerLines(a)]
+  const lines = [`His answer to problem ${p.seq}: ${what}`, ...(codeLines ?? codeAnswerLines(a))]
   if (a.confidence !== undefined) lines.push(`Confidence: ${a.confidence}%`)
   if (a.thinking?.trim()) lines.push(`His thinking: ${a.thinking.trim()}`)
   if (p.hints.length) lines.push(`Hints he had: levels ${p.hints.map((h) => h.level).join(', ')}`)
@@ -1692,4 +1737,16 @@ function formatProblemAnswer(p: Problem, a: Answer, graded: Verdict | null): str
   else lines.push('Graded: not automatically; judge it yourself')
   lines.push('Now call problem_verdict.')
   return lines.join('\n')
+}
+
+/**
+ * What a practice on a copy of his finished project is told at its start (12-16 design,
+ * "Practice"): the copy's outline, and the two kinds of problem it is for.
+ */
+function practiceCopyBlock(outline: string, language: string): string {
+  return [
+    `He practises on a copy of his own finished ${language} project; the original is never changed. Its files:`,
+    outline,
+    'Pose each problem as a code problem on one of these files: code.file names it, and code.io_tests say when it is done. Either plant 2 to 4 bugs: put the whole file, with the bugs in it, in code.starter, which replaces that file in his copy. Or ask for a small feature with no starter, so he works on the file as it is.'
+  ].join('\n')
 }

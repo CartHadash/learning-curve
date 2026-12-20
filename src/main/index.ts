@@ -691,7 +691,8 @@ app.whenReady().then(() => {
     usageRecord.count,
     identity.claudeConfigDir,
     // His inbox's photos and PDFs live in the app's data folder; they can still be lesson files.
-    (path) => inboxRepo.hasFile(path)
+    (path) => inboxRepo.hasFile(path),
+    projectRepo
   )
   registerPersonaHandlers({ personas, dir: personasDir })
   registerVisualSkillHandlers({ dir: visualSkillsDir })
