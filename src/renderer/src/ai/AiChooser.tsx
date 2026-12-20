@@ -15,6 +15,11 @@ import { SubscriptionCard } from './SubscriptionCard'
 import './ai.css'
 
 const SUBSCRIPTIONS = ['claude-sub', 'chatgpt-sub'] as const
+/**
+ * Gemini sits beside the two subscriptions so it is easy to find (his call, 2026-12-20), though it
+ * runs on a key: Google's terms don't let other apps use a Gemini or school subscription.
+ */
+const BESIDE_SUBS: ProviderId = 'gemini'
 
 /** What the provider in use costs him, in one line. */
 function costLine(id: ProviderId, t: TFunction): string {
@@ -124,7 +129,9 @@ export function AiChooser(props: {
   const addable = useMemo<ListItem[]>(
     () =>
       view
-        ? ADD_ORDER.filter((p) => !view.added.includes(p) && !exclude?.includes(p)).map((p) => ({
+        ? ADD_ORDER.filter(
+            (p) => p !== BESIDE_SUBS && !view.added.includes(p) && !exclude?.includes(p)
+          ).map((p) => ({
             id: p,
             label: providerName(p, t),
             detail: CATALOGUE[p].keyEnv ?? undefined
@@ -133,6 +140,10 @@ export function AiChooser(props: {
     [view, exclude, t]
   )
   const closeAdd = useCallback(() => setAdding(false), [])
+  const setHeader = useCallback((p: ProviderId, el: HTMLButtonElement | null) => {
+    if (el) headers.current.set(p, el)
+    else headers.current.delete(p)
+  }, [])
 
   if (!view)
     return error ? (
@@ -159,7 +170,21 @@ export function AiChooser(props: {
   }
 
   const subs = SUBSCRIPTIONS.filter((p) => !exclude?.includes(p))
-  const own = view.added.filter((p) => !exclude?.includes(p))
+  const gemini = !exclude?.includes(BESIDE_SUBS)
+  const own = view.added.filter((p) => p !== BESIDE_SUBS && !exclude?.includes(p))
+  const providerCard = (p: ProviderId): JSX.Element => (
+    <ProviderCard
+      key={p}
+      id={p}
+      view={view}
+      open={open === p}
+      onToggle={() => setOpen((o) => (o === p ? null : p))}
+      onView={show}
+      group={group}
+      onRemoved={() => setFocusOn('add')}
+      headerRef={(el) => setHeader(p, el)}
+    />
+  )
   const missing = view.providers[view.chosen].missing[0]
   // He chose an AI that isn't ready, and the one standing in can't teach either.
   const nothing = view.chosen !== view.active && !activeCanTeach(view, standIn ? claude : null)
@@ -197,7 +222,7 @@ export function AiChooser(props: {
         </p>
       )}
 
-      {subs.length > 0 && (
+      {(subs.length > 0 || gemini) && (
         <section className="ai-group" aria-labelledby={subsTitle}>
           <h2 id={subsTitle} className="ai-group-title">
             {t('settings.ai.subscriptions')}
@@ -213,6 +238,32 @@ export function AiChooser(props: {
                 claudeStatus={claudeStatus}
               />
             ))}
+            {gemini &&
+              (view.added.includes(BESIDE_SUBS) ? (
+                providerCard(BESIDE_SUBS)
+              ) : (
+                <article className="ai-card ai-sub" aria-labelledby={`${id}-gemini`}>
+                  <div className="ai-card-head">
+                    <div className="ai-card-title">
+                      <span id={`${id}-gemini`} className="ai-card-name">
+                        {providerName(BESIDE_SUBS, t)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="ai-card-body ai-sub-body">
+                    <p className="ai-card-note">{t('settings.ai.gemini_offer.note')}</p>
+                    <div className="ai-actions">
+                      <button
+                        type="button"
+                        className="btn btn-quiet"
+                        onClick={() => add(BESIDE_SUBS)}
+                      >
+                        {t('settings.ai.gemini_offer.set_up')}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
           </div>
         </section>
       )}
@@ -222,24 +273,7 @@ export function AiChooser(props: {
           {t('settings.ai.your_providers')}
         </h2>
         {own.length > 0 ? (
-          <div className="ai-cards">
-            {own.map((p) => (
-              <ProviderCard
-                key={p}
-                id={p}
-                view={view}
-                open={open === p}
-                onToggle={() => setOpen((o) => (o === p ? null : p))}
-                onView={show}
-                group={group}
-                onRemoved={() => setFocusOn('add')}
-                headerRef={(el) => {
-                  if (el) headers.current.set(p, el)
-                  else headers.current.delete(p)
-                }}
-              />
-            ))}
-          </div>
+          <div className="ai-cards">{own.map(providerCard)}</div>
         ) : (
           <p className="ai-none">{t('settings.ai.none_added')}</p>
         )}

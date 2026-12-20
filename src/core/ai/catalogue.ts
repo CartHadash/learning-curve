@@ -115,14 +115,14 @@ export const CATALOGUE: Record<ProviderId, CatalogueEntry> = {
     defaults: tm('gpt-5-mini', 'gpt-5', 'gpt-5'),
     keyUrl: 'https://platform.openai.com/api-keys'
   }),
-  // https://aistudio.google.com/docs/openai, checked 2026-12-05
+  // https://aistudio.google.com/docs/openai and /docs/choosing-a-model, checked 2026-12-20
   gemini: hosted({
     id: 'gemini',
     name: 'Google Gemini',
     keyEnv: 'GEMINI_API_KEY',
     address: 'https://generativelanguage.googleapis.com/v1beta/openai',
     sendEffort: true,
-    defaults: tm('gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-neon'),
+    defaults: tm('gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-neon'),
     keyUrl: 'https://aistudio.google.com/apikey'
   }),
   // https://openrouter.ai/docs/quickstart, checked 2026-12-05

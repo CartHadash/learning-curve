@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { modelLabel } from '../../../core/ai/model-labels'
 import type { ProviderId, ProviderView, TierField } from '../../../core/ai/providers'
 import { Popover } from '../components/menu/Popover'
 import { SearchList, type ListItem, type SearchListHandle } from '../components/menu/SearchList'
@@ -49,7 +50,14 @@ export function ModelPicker(props: {
   const items = useMemo<ListItem[]>(
     () => [
       ...(current ? [{ id: USE_DEFAULT, label: t('settings.ai.use_default') }] : []),
-      ...unique.map((m, i) => ({ id: `m${i}`, label: m }))
+      ...unique.map((m, i) => {
+        const note = modelLabel(m)
+        return {
+          id: `m${i}`,
+          label: m,
+          ...(note ? { detail: t(`settings.ai.model_labels.${note}`) } : {})
+        }
+      })
     ],
     [current, unique, t]
   )
@@ -170,7 +178,11 @@ function placeholderFor(
   t: TFunction
 ): string {
   const model = defaults[tier].trim()
-  if (model) return t('settings.ai.default_model', { model })
+  const note = modelLabel(model)
+  if (model)
+    return note
+      ? `${t('settings.ai.default_model', { model })} (${t(`settings.ai.model_labels.${note}`)})`
+      : t('settings.ai.default_model', { model })
   // ChatGPT's blank tiers, with no Standard stored for them to follow, use his plan's own model.
   if (id === 'chatgpt-sub') return t('settings.ai.default_plan')
   return tier === 'standard' ? t('settings.ai.choose_model') : t('settings.ai.default_same')

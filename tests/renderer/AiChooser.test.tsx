@@ -716,7 +716,7 @@ describe('AiChooser: your providers', () => {
         <AiChooser />
       </I18nextProvider>
     )
-    expect(await screen.findByText('Подписки')).toBeTruthy()
+    expect(await screen.findByText('Основные варианты')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Добавить провайдера' })).toBeTruthy()
     expect(screen.getByRole('article', { name: 'Claude по Вашей подписке Claude' })).toBeTruthy()
   })
@@ -1057,5 +1057,48 @@ describe('AiChooser: model pickers', () => {
     expect(tier(card, 'Стандартная').textContent).toContain('Выберите модель')
     expect(tier(card, 'Быстрая').textContent).toContain('Как стандартная')
     expect(within(card).getByRole('button', { name: 'Обновить' })).toBeTruthy()
+  })
+})
+
+describe('AiChooser: Gemini beside the subscriptions', () => {
+  const MAIN = 'Main choices'
+  it('shows a Gemini card after Claude and ChatGPT, with its note', async () => {
+    render(<AiChooser />)
+    const main = await screen.findByRole('region', { name: MAIN })
+    const names = within(main)
+      .getAllByRole('article')
+      .map((a) => a.querySelector('.ai-card-name')?.textContent)
+    expect(names.at(-1)).toBe('Google Gemini')
+    expect(
+      within(main).getByText(/free key from Google AI Studio, not a Gemini or school subscription/)
+    ).toBeTruthy()
+  })
+
+  it('Set up Gemini adds it and opens its key card in the same place', async () => {
+    render(<AiChooser />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up Gemini' }))
+    expect(invoke).toHaveBeenCalledWith('ai:add', { provider: 'gemini' })
+    const head = await screen.findByRole('button', { name: 'Google Gemini' })
+    expect(head.getAttribute('aria-expanded')).toBe('true')
+    const main = screen.getByRole('region', { name: MAIN })
+    expect(within(main).getByRole('button', { name: 'Google Gemini' })).toBe(head)
+    expect(screen.queryByRole('button', { name: 'Set up Gemini' })).toBeNull()
+  })
+
+  it('an added Gemini sits beside the subscriptions, not under Your providers', async () => {
+    view = { ...view, added: ['openai', 'gemini'] }
+    render(<AiChooser />)
+    await screen.findByRole('article', { name: 'OpenAI' })
+    const own = screen.getByRole('region', { name: 'Your providers' })
+    expect(within(own).queryByRole('button', { name: 'Google Gemini' })).toBeNull()
+    const main = screen.getByRole('region', { name: MAIN })
+    expect(within(main).getByRole('button', { name: 'Google Gemini' })).toBeTruthy()
+  })
+
+  it('Add a provider no longer lists Gemini', async () => {
+    render(<AiChooser />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a provider' }))
+    const list = await screen.findByRole('listbox', { name: 'Add a provider' })
+    expect(within(list).queryByText('Google Gemini')).toBeNull()
   })
 })
