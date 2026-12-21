@@ -67,7 +67,8 @@ export function UpdateBanner(): JSX.Element | null {
       text = t(`app.update.failed_${state.reason}`, { version: state.version })
       actions = (
         <span className="banner-actions">
-          {state.reason === 'network' && quiet(t('app.update.retry'), install)}
+          {(state.reason === 'network' || state.reason === 'disk') &&
+            quiet(t('app.update.retry'), install)}
           {quiet(t('app.shell.dismiss'), dismiss)}
         </span>
       )

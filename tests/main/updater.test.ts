@@ -153,6 +153,31 @@ describe('Updater', () => {
     expect(d.quit).not.toHaveBeenCalled()
   })
 
+  it('a full disk says so, offers Retry, and leaves no download behind', async () => {
+    const { updater, d } = setUp({
+      run: vi.fn(async (file: string) => {
+        if (file.endsWith('ditto'))
+          throw new Error('Command failed: /usr/bin/ditto\nditto: No space left on device')
+        return ''
+      })
+    })
+    await updater.check()
+    await updater.install()
+    expect(updater.current).toEqual({ step: 'failed', version: '0.2.2', reason: 'disk' })
+    expect(d.openPath).not.toHaveBeenCalled()
+    expect(readdirSync(d.dir).filter((n) => n.startsWith('download-'))).toEqual([])
+  })
+
+  it('a refused download is removed, so Retry never piles up copies', async () => {
+    const stranger = generateKeyPairSync('ed25519').privateKey
+    const { updater, d } = setUp({ fetch: github({ sig: sigFor(DMG, stranger) }) })
+    await updater.check()
+    await updater.install()
+    await updater.install()
+    expect(updater.current).toMatchObject({ step: 'failed', reason: 'unsigned' })
+    expect(readdirSync(d.dir).filter((n) => n.startsWith('download-'))).toEqual([])
+  })
+
   it('never follows a redirect away from GitHub', async () => {
     const { updater, d } = setUp({ fetch: github({ redirectTo: 'https://example.com/' }) })
     await updater.check()
@@ -188,6 +213,8 @@ describe('Updater', () => {
     // Each download gets a fresh folder of its own inside the updates folder.
     expect(opened.startsWith(join(d.dir, 'download-'))).toBe(true)
     expect(opened.endsWith(`/${NAME}`)).toBe(true)
+    // Kept: he still needs it to drag the app across.
+    expect(existsSync(opened)).toBe(true)
     expect(d.quit).not.toHaveBeenCalled()
   })
 

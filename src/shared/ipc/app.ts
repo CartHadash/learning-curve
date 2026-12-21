@@ -12,7 +12,7 @@ export type UpdateState =
   | { step: 'installing'; version: string }
   /** network: the download failed; unsigned: not his signature, so refused; manual: the dmg
    * was opened for him to drag the app across; installed: the last start updated the app. */
-  | { step: 'failed'; version: string; reason: 'network' | 'unsigned' | 'manual' }
+  | { step: 'failed'; version: string; reason: 'network' | 'unsigned' | 'manual' | 'disk' }
   | { step: 'installed'; version: string }
 
 export interface AppChannels {

@@ -65,9 +65,19 @@ export interface UpdaterDeps {
 }
 
 class UpdateError extends Error {
-  constructor(readonly reason: 'network' | 'unsigned' | 'manual') {
+  constructor(readonly reason: 'network' | 'unsigned' | 'manual' | 'disk') {
     super(reason)
   }
+}
+
+/** The Mac ran out of room: a write said so, or a command (ditto, hdiutil) printed it. */
+function diskFull(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code
+  return (
+    code === 'ENOSPC' ||
+    code === 'EDQUOT' ||
+    (e instanceof Error && /no space left on device/i.test(e.message))
+  )
 }
 
 export class Updater {
@@ -139,10 +149,12 @@ export class Updater {
     const update = this.offer
     if (!update || this.busy) return
     this.busy = true
+    let folder: string | null = null
     try {
       await mkdir(this.d.dir, { recursive: true })
       // A fresh folder each time, so nothing already at the path (a link, an old file) is used.
-      const dmg = join(await mkdtemp(join(this.d.dir, 'download-')), update.dmg.name)
+      folder = await mkdtemp(join(this.d.dir, 'download-'))
+      const dmg = join(folder, update.dmg.name)
       this.set({ step: 'downloading', version: update.version, percent: 0 })
       const sha256 = await this.download(update.dmg, dmg, (percent) =>
         this.set({ step: 'downloading', version: update.version, percent })
@@ -179,7 +191,10 @@ export class Updater {
       ])
       this.d.quit()
     } catch (e) {
-      const reason = e instanceof UpdateError ? e.reason : 'network'
+      const reason = e instanceof UpdateError ? e.reason : diskFull(e) ? 'disk' : 'network'
+      // The dmg is kept only when it was opened for a drag by hand; otherwise it would sit there
+      // taking room (a full disk most of all), and each Retry would add another.
+      if (folder && reason !== 'manual') await rm(folder, { recursive: true, force: true })
       this.set({ step: 'failed', version: update.version, reason })
     } finally {
       this.busy = false
@@ -264,7 +279,7 @@ export class Updater {
         { signal: idle.signal }
       )
     } catch (e) {
-      throw e instanceof UpdateError ? e : new UpdateError('network')
+      throw e instanceof UpdateError ? e : new UpdateError(diskFull(e) ? 'disk' : 'network')
     } finally {
       clearTimeout(timer)
     }
@@ -313,6 +328,8 @@ export class Updater {
     } catch (e) {
       await rm(staged, { recursive: true, force: true })
       if (e instanceof UpdateError) throw e
+      // No room for the new copy: a drag by hand would fail the same way.
+      if (diskFull(e)) throw new UpdateError('disk')
       await this.d.openPath(dmg)
       throw new UpdateError('manual')
     } finally {

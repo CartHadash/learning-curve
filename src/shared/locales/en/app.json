@@ -365,6 +365,7 @@
     "installed": "Learning Curve is now on version {{version}}.",
     "retry": "Try again",
     "failed_network": "The update couldn’t be downloaded. Check your connection and try again.",
+    "failed_disk": "There isn’t enough free space on this Mac for the update. Free up about 2 GB, then try again.",
     "failed_unsigned": "This update isn’t signed by Learning Curve’s developer, so it wasn’t installed.",
     "failed_manual": "The update is open in Finder: drag Learning Curve into Applications and replace the old one."
   }
