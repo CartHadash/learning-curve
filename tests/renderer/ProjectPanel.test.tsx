@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ProjectPanel } from '../../src/renderer/src/lesson/ProjectPanel'
 import { CheckCard } from '../../src/renderer/src/lesson/CheckCard'
 import { LessonTopBar } from '../../src/renderer/src/lesson/LessonTopBar'
@@ -92,6 +92,50 @@ describe('ProjectPanel', () => {
       { sessionId: 's1', again: false },
       { sessionId: 's1', again: true }
     ])
+  })
+
+  it('a file the tutor rewrote (a practice starter) shows and runs the new text, not his saved edit', async () => {
+    let current = files
+    const update: { fn: ((u: { sessionId: string; kind: string }) => void) | null } = { fn: null }
+    const lc = (window as unknown as { lc: { invoke: ReturnType<typeof vi.fn>; on: unknown } }).lc
+    const invoke = lc.invoke.getMockImplementation()! as (c: string, r: unknown) => Promise<unknown>
+    lc.invoke.mockImplementation(async (channel: string, req: unknown) => {
+      if (channel === 'project:files') {
+        calls.push([channel, req])
+        return { files: current, tests: [] }
+      }
+      if (channel === 'project:save-file') {
+        calls.push([channel, req])
+        const r = req as { path: string; content: string }
+        return { path: r.path, content: r.content, given: false, updatedAt: '' }
+      }
+      return invoke(channel, req)
+    })
+    lc.on = vi.fn((_: string, fn: typeof update.fn) => {
+      update.fn = fn
+      return () => undefined
+    })
+    render(<ProjectPanel sessionId="s1" language="python" onClose={() => undefined} />)
+    fireEvent.click(await screen.findByText('main.py'))
+    const editor = await screen.findByRole('textbox', { name: 'Your code' }, { timeout: 8000 })
+    Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
+    Range.prototype.getBoundingClientRect ??= () => new DOMRect()
+    const { EditorView } = await import('@codemirror/view')
+    act(() =>
+      EditorView.findFromDOM(editor)!.dispatch({ changes: { from: 0, insert: '# fixed\n' } })
+    )
+    await waitFor(() => expect(calls.some(([c]) => c === 'project:save-file')).toBe(true))
+
+    current = files.map((f) =>
+      f.path === 'main.py' ? { ...f, content: 'print("planted")', given: true } : f
+    )
+    act(() => update.fn!({ sessionId: 's1', kind: 'project-files' }))
+    await waitFor(() => expect(editor.textContent).toContain('planted'))
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+    await waitFor(() => expect(calls.some(([c]) => c === 'project:run')).toBe(true))
+    expect(calls.find(([c]) => c === 'project:run')![1]).toMatchObject({
+      open: { path: 'main.py', content: 'print("planted")' }
+    })
   })
 
   it('the close button closes it', async () => {

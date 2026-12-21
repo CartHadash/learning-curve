@@ -47,6 +47,8 @@ export function ProjectPanel({
   const [savedTo, setSavedTo] = useState<string | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<{ path: string; content: string } | null>(null)
+  /** His edits, per file, as they stand in the editor (saved a moment later). */
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
 
   const load = useCallback(() => {
     void Promise.resolve(window.lc.invoke('project:files', { sessionId }))
@@ -54,6 +56,10 @@ export function ProjectPanel({
         if (!p) return
         setFiles(p.files)
         setTests(p.tests)
+        // Saved edits are already in the files just read, which may have changed since (a
+        // practice problem's starter, say): only what he typed and isn't saved yet stays on top.
+        const unsaved = pending.current
+        setDrafts(unsaved ? { [unsaved.path]: unsaved.content } : {})
         setOpenPath((cur) => cur ?? p.files[0]?.path ?? null)
       })
       .catch((e) => setError(errorText(e)))
@@ -68,8 +74,6 @@ export function ProjectPanel({
   }, [load, sessionId])
 
   const open = files.find((f) => f.path === openPath) ?? null
-  /** His edits, per file, as they stand in the editor (saved a moment later). */
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const draft = openPath ? (drafts[openPath] ?? open?.content ?? '') : ''
 
   /** Saves his edit now (before a run, or when another file is opened). */
