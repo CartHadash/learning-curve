@@ -95,6 +95,21 @@ withPython('runProject: Python', () => {
     expect(r.tests![1].message).toMatch(/Line 1: expected "8", got "7"/)
   })
 
+  it('io tests compare the normal output only: a warning or a debug print to stderr does not fail them', async () => {
+    const r = await runner.runProject({
+      language: 'python',
+      files: [
+        {
+          path: 'main.py',
+          content:
+            'import sys\nprint("checking...", file=sys.stderr)\nprint(int(input()) * 2)\nprint("done", file=sys.stderr)\n'
+        }
+      ],
+      tests: [{ name: 'doubles', input: '21\n', expected: '42', match: 'exact' }]
+    })
+    expect(r.tests).toEqual([{ name: 'doubles', ok: true }])
+  })
+
   it('contains match', async () => {
     const r = await runner.runProject({
       language: 'python',

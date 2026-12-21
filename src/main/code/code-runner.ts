@@ -136,6 +136,11 @@ export interface ProjectRunRequest {
 }
 
 export interface RunResult extends CodeRun {
+  /**
+   * The program's normal output alone, without its error output. Input/output tests compare
+   * this, so a warning or his own debug print to stderr never fails a correct program.
+   */
+  stdout?: string
   timedOut: boolean
   ms: number
   trace?: TraceTable
@@ -610,7 +615,7 @@ export class CodeRunner {
   private ioResult(t: IoTest, r: RunResult, clean: (s: string) => string): TestResult {
     if (r.timedOut)
       return { name: t.name, ok: false, message: tMain('main.data.code.io_timed_out') }
-    const diff = outputDifference(t, r.output)
+    const diff = outputDifference(t, r.stdout ?? r.output)
     if (r.ok && !diff) return { name: t.name, ok: true }
     if (!r.ok) {
       const last = clean(r.output).trim().split('\n').at(-1) ?? ''
@@ -833,19 +838,20 @@ export class CodeRunner {
       this.live.add(stopFromOutside)
       if (signal?.aborted) stopFromOutside()
       else signal?.addEventListener('abort', stopFromOutside, { once: true })
-      const take = (b: Buffer): void => {
+      /** The normal output on its own, for tests; `chunks` keeps both streams for him to read. */
+      const outChunks: Buffer[] = []
+      const take = (b: Buffer, normal: boolean): void => {
         if (cut) return
         if (size + b.length > limit) {
-          chunks.push(b.subarray(0, limit - size))
+          b = b.subarray(0, limit - size)
           cut = true
           stop()
-          return
-        }
+        } else size += b.length
         chunks.push(b)
-        size += b.length
+        if (normal) outChunks.push(b)
       }
-      child.stdout?.on('data', take)
-      child.stderr?.on('data', take)
+      child.stdout?.on('data', (b: Buffer) => take(b, true))
+      child.stderr?.on('data', (b: Buffer) => take(b, false))
       const timer = setTimeout(() => {
         timedOut = true
         stop()
@@ -878,6 +884,7 @@ export class CodeRunner {
         else if (stopped) output += `\n${tMain('main.data.code.stopped')}\n`
         resolve({
           output,
+          stdout: Buffer.concat(outChunks).toString('utf8'),
           ok: code === 0 && !timedOut && !stopped && !cut && !error,
           timedOut,
           ms: Date.now() - started
