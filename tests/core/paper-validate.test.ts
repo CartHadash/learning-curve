@@ -147,4 +147,14 @@ describe('validatePaperCall', () => {
     expect(targetMarks(120, 'Math AA HL')).toBe(110)
     expect(targetMarks(60, 'Physics SL')).toBe(42)
   })
+
+  it("gives Economics and Statistics their own rate, not Computer Science's, and knows Russian names", () => {
+    expect(targetMarks(60, 'Economics HL')).toBe(36)
+    expect(targetMarks(60, 'Statistics')).toBe(48)
+    expect(targetMarks(60, 'CS HL')).toBe(42)
+    expect(targetMarks(60, 'Computer Science SL')).toBe(42)
+    expect(targetMarks(120, 'Математика АА HL')).toBe(110)
+    expect(targetMarks(60, 'Физика SL')).toBe(42)
+    expect(targetMarks(60, 'Экономика')).toBe(36)
+  })
 })

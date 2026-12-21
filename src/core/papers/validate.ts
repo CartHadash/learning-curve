@@ -29,12 +29,16 @@ export type PaperCall =
     }
   | { name: 'paper_done'; args: PaperDoneArgs }
 
-/** Marks per minute in IB papers (AA HL Paper 1: 110 marks in 120 minutes). */
+/**
+ * Marks per minute in IB papers (AA HL Paper 1: 110 marks in 120 minutes), with the Russian
+ * subject names too. "CS" must stand as its own word: as a bare ending it would also catch
+ * Economics and Statistics.
+ */
 const RATES: Array<[RegExp, number]> = [
-  [/math/i, 110 / 120],
-  [/physics|chemistry|biology/i, 0.7],
-  [/computer|cs\b/i, 0.7],
-  [/business|economics/i, 0.6]
+  [/math|математ/i, 110 / 120],
+  [/physics|chemistry|biology|физик|хими|биолог/i, 0.7],
+  [/business|economics|бизнес|экономик/i, 0.6],
+  [/computer|\bcs\b|информатик/i, 0.7]
 ]
 
 export function targetMarks(minutes: number, subject: string): number {
