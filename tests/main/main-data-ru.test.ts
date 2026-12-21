@@ -92,7 +92,7 @@ describe('the data group in Russian: library', () => {
         pages: async () => [],
         ocr: async () => []
       },
-      scan: async () => [{ path: '/lib/a.pdf', size: 1, mtimeMs: 1 }],
+      scan: async () => ({ files: [{ path: '/lib/a.pdf', size: 1, mtimeMs: 1 }], unreadable: [] }),
       power: { paused: () => null },
       emit: () => undefined,
       rest: async () => undefined

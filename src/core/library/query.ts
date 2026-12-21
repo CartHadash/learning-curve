@@ -11,12 +11,24 @@ export interface KnownFile extends FoundFile {
 }
 
 /**
+ * What one scan of a folder found, and the folders it could not read: an unplugged drive, an
+ * iCloud folder that is offline, a folder macOS refused. Not being able to look is not the same as
+ * the files being gone, so files under an unreadable folder are kept.
+ */
+export interface FolderScan {
+  files: FoundFile[]
+  unreadable: string[]
+}
+
+/**
  * New files, changed files (size or modified time differ) and files still waiting are indexed; an
- * unchanged file that failed is not retried until it changes. Files no longer found are removed.
+ * unchanged file that failed is not retried until it changes. Files no longer found are removed,
+ * except those under a folder that could not be read this time.
  */
 export function diffLibrary(
   known: KnownFile[],
-  found: FoundFile[]
+  found: FoundFile[],
+  unreadable: string[] = []
 ): { toIndex: FoundFile[]; toRemove: string[] } {
   const byPath = new Map(known.map((k) => [k.path, k]))
   const toIndex = found.filter((f) => {
@@ -26,7 +38,12 @@ export function diffLibrary(
     return k.status === 'pending'
   })
   const present = new Set(found.map((f) => f.path))
-  return { toIndex, toRemove: known.filter((k) => !present.has(k.path)).map((k) => k.path) }
+  const unseen = (path: string): boolean =>
+    unreadable.some((dir) => path === dir || path.startsWith(dir.endsWith('/') ? dir : dir + '/'))
+  return {
+    toIndex,
+    toRemove: known.filter((k) => !present.has(k.path) && !unseen(k.path)).map((k) => k.path)
+  }
 }
 
 /** British and American spellings of the same word: his textbooks are often American. */

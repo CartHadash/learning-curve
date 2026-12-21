@@ -24,7 +24,7 @@ function indexer(paused: 'battery' | null = null): LibraryIndexer {
       },
       ocr: async () => []
     },
-    scan: async () => [{ path: '/lib/Book.pdf', size: 1, mtimeMs: 1 }],
+    scan: async () => ({ files: [{ path: '/lib/Book.pdf', size: 1, mtimeMs: 1 }], unreadable: [] }),
     power: { paused: () => paused },
     emit: () => undefined,
     rest: async () => undefined

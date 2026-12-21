@@ -27,12 +27,19 @@ describe('scanFolder', () => {
     writeFileSync(join(dir, 'Unit 1', 'notes.docx'), 'x')
     writeFileSync(join(dir, '.hidden', 'secret.pdf'), 'x')
     writeFileSync(join(dir, '.DS_Store'), 'x')
-    const found = await scanFolder(dir)
+    const found = (await scanFolder(dir)).files
     expect(found.map((f) => f.path.slice(dir.length)).sort()).toEqual([
       '/Unit 1/notes.pdf',
       '/guide.PDF'
     ])
     expect(found.find((f) => f.path.endsWith('notes.pdf'))?.size).toBe(2)
+  })
+})
+
+describe('scanFolder: unreadable folders', () => {
+  it('lists a folder that is not there as unreadable instead of as empty', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'lc-scan-')), 'unplugged')
+    expect(await scanFolder(dir)).toEqual({ files: [], unreadable: [dir] })
   })
 })
 
@@ -49,7 +56,7 @@ describe('scanFolder: code', () => {
     writeFileSync(join(dir, 'env', 'pyvenv.cfg'), 'home = /usr/bin')
     writeFileSync(join(dir, 'env', 'tool.py'), 'x')
     writeFileSync(join(dir, 'lib/site-packages', 'numpy.py'), 'x')
-    const found = await scanFolder(dir)
+    const found = (await scanFolder(dir)).files
     expect(found.map((f) => f.path.slice(dir.length)).sort()).toEqual([
       '/IA/main.py',
       '/IA/week3.ipynb'
@@ -67,7 +74,7 @@ describe('scanFolder: limits', () => {
     writeFileSync(join(dir, 'anaconda3/lib/python3.11', 'os.py'), 'x')
     writeFileSync(join(dir, 'z_papers', 'p1.pdf'), 'x')
     writeFileSync(join(dir, 'z_papers', 'p2.pdf'), 'x')
-    const found = await scanFolder(dir, { pdf: 5, code: 2 })
+    const found = (await scanFolder(dir, { pdf: 5, code: 2 })).files
     const names = found.map((f) => f.path.slice(dir.length)).sort()
     expect(names.filter((n) => n.endsWith('.pdf'))).toEqual([
       '/z_papers/p1.pdf',
@@ -137,7 +144,7 @@ function deps(over: Partial<IndexerDeps> = {}): IndexerDeps & { reads: string[] 
         }))
       }
     },
-    scan: async () => [found('/lib/a.pdf'), found('/lib/broken.pdf')],
+    scan: async () => ({ files: [found('/lib/a.pdf'), found('/lib/broken.pdf')], unreadable: [] }),
     power: { paused: () => null },
     emit: () => undefined,
     chunkPages: 2,
@@ -164,9 +171,25 @@ describe('LibraryIndexer', () => {
   it('removes files that disappeared from the folder', async () => {
     repo.setFolders(['/lib'])
     await new LibraryIndexer(deps()).runOnce()
-    await new LibraryIndexer(deps({ scan: async () => [found('/lib/broken.pdf')] })).runOnce()
+    await new LibraryIndexer(
+      deps({ scan: async () => ({ files: [found('/lib/broken.pdf')], unreadable: [] }) })
+    ).runOnce()
     expect(repo.listFiles().map((f) => f.path)).toEqual(['/lib/broken.pdf'])
     expect(repo.search('entropy', 8)).toEqual([])
+  })
+
+  it("keeps a folder's files while the folder cannot be read, and removes them once it is gone from his list", async () => {
+    repo.setFolders(['/lib'])
+    await new LibraryIndexer(deps()).runOnce()
+    const offline = deps({ scan: async () => ({ files: [], unreadable: ['/lib'] }) })
+    await new LibraryIndexer(offline).runOnce()
+    expect(
+      repo
+        .listFiles()
+        .map((f) => f.path)
+        .sort()
+    ).toEqual(['/lib/a.pdf', '/lib/broken.pdf'])
+    expect(repo.search('entropy', 8)).not.toEqual([])
   })
 
   it('waits instead of reading while on battery, and reports why', async () => {
@@ -203,7 +226,7 @@ describe('LibraryIndexer', () => {
 describe('LibraryIndexer: code files', () => {
   it('never sends a short code file to text recognition', async () => {
     repo.setFolders(['/lib'])
-    const d = deps({ scan: async () => [found('/lib/tiny.py')] })
+    const d = deps({ scan: async () => ({ files: [found('/lib/tiny.py')], unreadable: [] }) })
     d.pdf.info = async () => ({ pages: 1, outline: [] })
     d.pdf.pages = async () => [{ page: 1, text: '1 | x = 1' }]
     await new LibraryIndexer(d).runOnce()
@@ -228,7 +251,7 @@ describe('LibraryIndexer: scanned pages and chapter maps', () => {
 
   it('reads pages with no text by OCR after every file has its text, and makes them searchable', async () => {
     repo.setFolders(['/lib'])
-    const d = deps({ scan: async () => [found('/lib/a.pdf')] })
+    const d = deps({ scan: async () => ({ files: [found('/lib/a.pdf')], unreadable: [] }) })
     d.pdf.pages = async (file, from, to) => {
       d.reads.push(`${file}:${from}-${to}`)
       return scannedPages(file, from, to)
@@ -244,14 +267,14 @@ describe('LibraryIndexer: scanned pages and chapter maps', () => {
     expect(repo.stats()).toMatchObject({ scansPending: 0, scansDone: 2 })
 
     // Nothing is read again next time, OCR included.
-    const again = deps({ scan: async () => [found('/lib/a.pdf')] })
+    const again = deps({ scan: async () => ({ files: [found('/lib/a.pdf')], unreadable: [] }) })
     await new LibraryIndexer(again).runOnce()
     expect(again.reads).toEqual([])
   })
 
   it('marks scanned pages it could not read, instead of trying them forever', async () => {
     repo.setFolders(['/lib'])
-    const d = deps({ scan: async () => [found('/lib/a.pdf')] })
+    const d = deps({ scan: async () => ({ files: [found('/lib/a.pdf')], unreadable: [] }) })
     d.pdf.pages = scannedPages
     d.pdf.ocr = async () => {
       throw new PdfTextError('timeout', 'Reading this PDF took too long.')
@@ -264,7 +287,7 @@ describe('LibraryIndexer: scanned pages and chapter maps', () => {
   it('keeps the PDF bookmarks as the chapter map', async () => {
     repo.setFolders(['/lib'])
     const outline = [{ title: 'Algorithms', page: 2, depth: 0 }]
-    const d = deps({ scan: async () => [found('/lib/a.pdf')] })
+    const d = deps({ scan: async () => ({ files: [found('/lib/a.pdf')], unreadable: [] }) })
     d.pdf.info = async () => ({ pages: 3, outline })
     await new LibraryIndexer(d).runOnce()
     expect(repo.getOutline(repo.listFiles()[0].id)).toEqual({ outline, source: 'bookmarks' })
@@ -281,7 +304,7 @@ describe('LibraryIndexer: scanned pages and chapter maps', () => {
       [6, 'More about networks, protocols and the layers of the TCP/IP model.'],
       [7, '3 Databases\nA database stores data so that it can be found again.']
     ])
-    const d = deps({ scan: async () => [found('/lib/book.pdf')] })
+    const d = deps({ scan: async () => ({ files: [found('/lib/book.pdf')], unreadable: [] }) })
     d.pdf.info = async () => ({ pages: 7, outline: [] })
     d.pdf.pages = async (_f, from, to) =>
       Array.from({ length: to - from + 1 }, (_, i) => ({
@@ -318,7 +341,7 @@ describe('LibraryIndexer: stopping', () => {
     const emitted: Array<{ state: string; current?: string }> = []
     let hold = true
     const d = deps({
-      scan: async () => [found('/lib/a.pdf')],
+      scan: async () => ({ files: [found('/lib/a.pdf')], unreadable: [] }),
       emit: (s) => emitted.push({ state: s.state, current: s.current })
     })
     const pages = d.pdf.pages
@@ -349,7 +372,7 @@ describe('LibraryIndexer: stopping', () => {
   it('stops OCR of scanned pages and carries on later', async () => {
     repo.setFolders(['/lib'])
     const g = gate()
-    const d = deps({ scan: async () => [found('/lib/a.pdf')] })
+    const d = deps({ scan: async () => ({ files: [found('/lib/a.pdf')], unreadable: [] }) })
     d.pdf.pages = async (_f, from, to) =>
       Array.from({ length: to - from + 1 }, (_, i) => ({ page: from + i, text: '' }))
     let first = true
@@ -477,7 +500,7 @@ describe('LibraryIndexer: stopping', () => {
     repo.setFolders(['/lib'])
     const gA = gate()
     const gB = gate()
-    const d = deps({ scan: async () => [found('/lib/a.pdf')] })
+    const d = deps({ scan: async () => ({ files: [found('/lib/a.pdf')], unreadable: [] }) })
     const pages = d.pdf.pages
     d.pdf.pages = async (f, from, to, sig) => {
       d.reads.push(`wait:${f}`)
@@ -500,7 +523,7 @@ describe('LibraryIndexer: stopping', () => {
   it('shows the pass again when an attachment read ends while the pass goes on', async () => {
     repo.setFolders(['/lib'])
     const gA = gate()
-    const d = deps({ scan: async () => [found('/lib/a.pdf')] })
+    const d = deps({ scan: async () => ({ files: [found('/lib/a.pdf')], unreadable: [] }) })
     const pages = d.pdf.pages
     d.pdf.pages = async (f, from, to, sig) => {
       if (f.includes('a.pdf')) {

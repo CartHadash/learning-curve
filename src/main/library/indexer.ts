@@ -5,7 +5,7 @@
  */
 import { basename } from 'node:path'
 import type { LibraryRepo, LibraryStats } from '../db/library-repo'
-import { diffLibrary, type FoundFile } from '../../core/library/query'
+import { diffLibrary, type FolderScan, type FoundFile } from '../../core/library/query'
 import { looksScanned, pageChunks, type PageText } from '../../core/library/pages'
 import { findContents } from '../../core/library/contents'
 import { PdfTextError, type OcrMode, type PdfInfo } from './pdftext'
@@ -40,7 +40,7 @@ export interface IndexerDeps {
       mode?: OcrMode
     ): Promise<PageText[]>
   }
-  scan: (folder: string) => Promise<FoundFile[]>
+  scan: (folder: string) => Promise<FolderScan>
   power: { paused(): PauseReason | null | Promise<PauseReason | null> }
   emit: (s: IndexerStatus) => void
   /** Pages read per helper call. */
@@ -173,11 +173,16 @@ export class LibraryIndexer {
     // Files attached to lessons from outside his folders (folder '') are never removed by a pass.
     const known = repo.listFiles().filter((f) => f.folder !== '')
     const found: Array<FoundFile & { folder: string }> = []
-    for (const folder of folders)
-      for (const f of await this.deps.scan(folder)) found.push({ ...f, folder })
+    const unreadable: string[] = []
+    for (const folder of folders) {
+      const scan = await this.deps.scan(folder)
+      for (const f of scan.files) found.push({ ...f, folder })
+      unreadable.push(...scan.unreadable)
+    }
     if (signal.aborted) return
-    // Files in folders he removed disappear too, because they are no longer found.
-    const { toIndex, toRemove } = diffLibrary(known, found)
+    // Files in folders he removed disappear too, because they are no longer found. Files in a
+    // folder that couldn't be read this time (an unplugged drive) stay until it can be read.
+    const { toIndex, toRemove } = diffLibrary(known, found, unreadable)
     repo.removeFiles(toRemove)
     const queue = toIndex.map((f) => ({
       ...f,

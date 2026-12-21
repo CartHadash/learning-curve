@@ -1,6 +1,6 @@
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { FoundFile } from '../../core/library/query'
+import type { FolderScan, FoundFile } from '../../core/library/query'
 import { isLibraryFile, isTextFile } from '../../core/library/text-files'
 
 /**
@@ -28,13 +28,12 @@ const PYTHON_LIB = /^python\d+(\.\d+)*$/
 
 /**
  * Every PDF, Python file and notebook under `folder`, with its size and modified time. Hidden files
- * and folders are skipped, and so are installed packages and Python virtual environments.
+ * and folders are skipped, and so are installed packages and Python virtual environments. Folders
+ * that can't be read (the folder itself on an unplugged drive, say) are listed as unreadable.
  */
-export async function scanFolder(
-  folder: string,
-  limits: ScanLimits = LIMITS
-): Promise<FoundFile[]> {
+export async function scanFolder(folder: string, limits: ScanLimits = LIMITS): Promise<FolderScan> {
   const out: FoundFile[] = []
+  const unreadable: string[] = []
   let pdfs = 0
   let code = 0
   const full = (): boolean => pdfs >= limits.pdf && code >= limits.code
@@ -44,7 +43,8 @@ export async function scanFolder(
     try {
       entries = await readdir(dir, { withFileTypes: true })
     } catch {
-      return // unreadable folder: skip it
+      unreadable.push(dir) // its files are kept, not removed, until it can be read again
+      return
     }
     // A Python virtual environment (it has pyvenv.cfg) holds installed packages, not his code.
     if (entries.some((e) => e.isFile() && e.name === 'pyvenv.cfg')) return
@@ -68,5 +68,5 @@ export async function scanFolder(
     }
   }
   await walk(folder, 0)
-  return out
+  return { files: out, unreadable }
 }

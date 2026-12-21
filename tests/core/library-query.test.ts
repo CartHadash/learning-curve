@@ -46,6 +46,17 @@ describe('diffLibrary', () => {
     expect(d.toIndex.map((f) => f.path).sort()).toEqual(['/b.pdf', '/d.pdf', '/e.pdf'])
     expect(d.toRemove).toEqual(['/c.pdf'])
   })
+
+  it('keeps files under a folder that could not be read (an unplugged drive)', () => {
+    const known = [
+      { path: '/Volumes/USB/a.pdf', size: 1, mtimeMs: 1, status: 'indexed' as const },
+      { path: '/Volumes/USB2/b.pdf', size: 1, mtimeMs: 1, status: 'indexed' as const },
+      { path: '/lib/sub/c.pdf', size: 1, mtimeMs: 1, status: 'indexed' as const }
+    ]
+    const d = diffLibrary(known, [], ['/Volumes/USB', '/lib/sub/'])
+    // A folder whose name only starts the same (USB2) is not the unreadable one.
+    expect(d.toRemove).toEqual(['/Volumes/USB2/b.pdf'])
+  })
 })
 
 describe('spotlightQuery', () => {
