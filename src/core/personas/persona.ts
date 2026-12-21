@@ -37,6 +37,18 @@ export type MarkerId = (typeof MARKER_IDS)[number]
 export const PACE_IDS = ['calm', 'drill', 'exam-pace'] as const
 export type PaceId = (typeof PACE_IDS)[number]
 
+/**
+ * Who the tutor is in a project (project roles design 2026-12-21): a project is his to make, so
+ * it has roles in place of a lesson's voice and shape. Stored as `role:<id>`; one of his own
+ * files can be the role too, stored as its file id on its own.
+ */
+export const PROJECT_ROLE_IDS = ['mentor', 'supervisor', 'client', 'rubber-duck'] as const
+export type ProjectRoleId = (typeof PROJECT_ROLE_IDS)[number]
+export const DEFAULT_PROJECT_ROLE: ProjectRoleId = 'mentor'
+const ROLE_PREFIX = 'role:'
+/** A built-in role as it is stored, such as `role:client`. */
+export const roleValue = (id: ProjectRoleId): string => `${ROLE_PREFIX}${id}`
+
 export const DEFAULT_SHAPE: LessonShapeId = 'balanced'
 export const DEFAULT_PRACTICE_STYLE = 'coach|calm'
 
@@ -55,6 +67,32 @@ export function isPracticeStyle(v: unknown): boolean {
   return extra === undefined && has(MARKER_IDS, m) && p !== undefined && has(PACE_IDS, p)
 }
 
+/** A built-in role, stored as `role:<id>`. */
+function builtInRole(v: unknown): ProjectRoleId | null {
+  if (typeof v !== 'string' || !v.startsWith(ROLE_PREFIX)) return null
+  const id = v.slice(ROLE_PREFIX.length)
+  return has(PROJECT_ROLE_IDS, id) ? (id as ProjectRoleId) : null
+}
+
+/** A value a project reads as its own role: a built-in role, or one of his files on its own. */
+export function isProjectRole(v: unknown): v is string {
+  return typeof v === 'string' && (builtInRole(v) !== null || PERSONA_FILE_ID.test(v))
+}
+
+/**
+ * A project's role from any stored value: a built-in role, or one of his files. Anything else (a
+ * lesson voice, a practice pair, nothing) reads as Mentor.
+ */
+export function projectRole(v: string | null | undefined): {
+  role: ProjectRoleId | null
+  file: string | null
+} {
+  const role = builtInRole(v)
+  if (role) return { role, file: null }
+  if (v && PERSONA_FILE_ID.test(v)) return { role: null, file: v }
+  return { role: DEFAULT_PROJECT_ROLE, file: null }
+}
+
 /**
  * A lesson's voice and shape from the stored value. Values stored before the split still read:
  * an old style that was really a shape (Quick, Step by step, Big picture, Examples first) becomes
@@ -65,7 +103,7 @@ export function lessonStyle(v: string | null | undefined): {
   voice: string | null
   shape: LessonShapeId
 } {
-  if (!v || isPracticeStyle(v)) return { voice: null, shape: DEFAULT_SHAPE }
+  if (!v || isPracticeStyle(v) || builtInRole(v)) return { voice: null, shape: DEFAULT_SHAPE }
   const i = v.lastIndexOf('|')
   const tail = v.slice(i + 1)
   if (i > 0 && has(LESSON_SHAPE_IDS, tail))
@@ -98,7 +136,7 @@ export function practiceStyle(
  */
 export function isPersonaId(v: unknown): v is string {
   if (typeof v !== 'string') return false
-  if (isPracticeStyle(v)) return true
+  if (isPracticeStyle(v) || builtInRole(v)) return true
   const i = v.lastIndexOf('|')
   const head = i > 0 && has(LESSON_SHAPE_IDS, v.slice(i + 1)) ? v.slice(0, i) : v
   return (
@@ -139,6 +177,10 @@ export interface PersonaList {
   paces: StyleEntry[]
   /** New practice's style, `marker|pace`. */
   practiceDefaultId: string
+  /** The built-in project roles (project roles design 2026-12-21); his files can be roles too. */
+  roles: StyleEntry[]
+  /** New projects' role: `role:<id>`, or one of his files. */
+  projectDefaultId: string
 }
 
 export type PersonaFile = { ok: true; persona: Persona } | { ok: false; problem: string }
@@ -163,7 +205,7 @@ export function parsePersona(id: string, raw: string, t: TFunction = tEn): Perso
 }
 
 /** The kinds of Claude call a persona reaches; each takes a different part of it. */
-export type PersonaUse = 'lesson' | 'side' | 'practice'
+export type PersonaUse = 'lesson' | 'side' | 'practice' | 'project'
 
 /**
  * The system prompt with a persona added after it, fenced so its own headings never read as part
@@ -183,6 +225,18 @@ export function withPersona(base: string, p: Persona, use: PersonaUse, second?: 
       'never teach before a problem. The marking may hold back hints and the pace may shorten ' +
       'feedback; on anything else where they disagree, the practice rules win.' +
       `\n\n<marker>\n${p.body}\n</marker>${pace}`
+    )
+  }
+  if (use === 'project') {
+    // A project: p is the role (a built-in or one of his files). Never a lesson shape.
+    return (
+      `${base}\n\nProject role: ${p.name}. The learner chose how you work beside him on this ` +
+      'project, so keep to it all the way through: it decides how often you step in, how much ' +
+      'help you offer and how you review his pieces. The project rules above still hold: the ' +
+      'key step of every piece is his to make and you never make it for him, the probe and the ' +
+      'done card come first, there is at most one question or check per turn, always with a ' +
+      'tool, and you give no grades. Where the role asks for something those rules rule out, ' +
+      `the rules decide, and only on that point.\n\n<role>\n${p.body}\n</role>`
     )
   }
   const head = `Teaching persona: ${p.name}.`

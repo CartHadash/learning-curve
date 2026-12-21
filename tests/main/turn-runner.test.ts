@@ -1830,6 +1830,32 @@ describe('personas reach Claude (tutor personas 2026-12-03)', () => {
     )
   })
 
+  it('a project teaches in its role, with no lesson shape (project roles 2026-12-21)', async () => {
+    const a = repo.createSession('Goal', 'sonnet', 'high', 'lesson', [], {
+      isProject: true,
+      persona: 'role:supervisor'
+    })
+    const backend = new FakeBackend([textThenCheck('Q')])
+    await withLib(backend).start(a.id)
+    expect(backend.calls[0].systemPrompt).toBe(
+      withPersona('SYSTEM', builtInPersona('supervisor'), 'project')
+    )
+    expect(backend.calls[0].systemPrompt).toContain('Project role: Supervisor')
+    expect(backend.calls[0].systemPrompt).not.toContain('Lesson shape')
+  })
+
+  it('a project started before roles keeps its lesson voice and shape', async () => {
+    const a = repo.createSession('Goal', 'sonnet', 'high', 'lesson', [], {
+      isProject: true,
+      persona: 'socratic|detailed'
+    })
+    const backend = new FakeBackend([textThenCheck('Q')])
+    await withLib(backend).start(a.id)
+    expect(backend.calls[0].systemPrompt).toBe(
+      withPersona('SYSTEM', builtInPersona('socratic'), 'lesson', builtInPersona('detailed'))
+    )
+  })
+
   it('a Socratic lesson from before keeps the Socratic rules', async () => {
     const a = repo.createSession('Goal', 'sonnet', 'high', 'lesson', [], { persona: 'socratic' })
     const backend = new FakeBackend([textThenCheck('Q')])

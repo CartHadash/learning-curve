@@ -8,11 +8,18 @@ import {
   MARKER_IDS,
   MAX_PERSONA_CHARS,
   PACE_IDS,
-  parsePersona
+  parsePersona,
+  PROJECT_ROLE_IDS
 } from '../../src/core/personas/persona'
 
-/** Every built-in part: the voices, the lesson shapes, the markers and the paces. */
-const ALL_PARTS = [...BUILT_IN_IDS, ...LESSON_SHAPE_IDS, ...MARKER_IDS, ...PACE_IDS]
+/** Every built-in part: the voices, the lesson shapes, the markers, the paces and the roles. */
+const ALL_PARTS = [
+  ...BUILT_IN_IDS,
+  ...LESSON_SHAPE_IDS,
+  ...MARKER_IDS,
+  ...PACE_IDS,
+  ...PROJECT_ROLE_IDS
+]
 import { makeI18n } from '../../src/shared/i18n'
 import { en } from '../../src/shared/locales'
 import { setMainI18n } from '../../src/main/language/i18n'
@@ -166,6 +173,55 @@ describe('PersonaLibrary (tutor personas 2026-12-03)', () => {
 
   it('the README is not a valid persona by mistake', () => {
     expect(parsePersona('x', readFileSync(join(dir, 'README.md'), 'utf8')).ok).toBe(false)
+  })
+})
+
+describe('project roles (project roles design 2026-12-21)', () => {
+  it('lists the four roles in order, with their names, and Mentor as the first default', () => {
+    const all = lib.all()
+    expect(all.roles.map((r) => [r.id, r.name])).toEqual([
+      ['mentor', 'Mentor'],
+      ['supervisor', 'Supervisor'],
+      ['client', 'Client'],
+      ['rubber-duck', 'Rubber duck']
+    ])
+    expect(all.projectDefaultId).toBe('role:mentor')
+  })
+
+  it('resolve for a project uses its role, his own file, else the project default', () => {
+    put('mine.md', valid('Mine'))
+    expect(lib.resolve('role:supervisor', 'project')).toMatchObject({
+      persona: { id: 'supervisor', name: 'Supervisor' },
+      fellBack: false
+    })
+    expect(lib.resolve('role:supervisor', 'project').shape).toBeUndefined()
+    expect(lib.resolve('file:mine.md', 'project')).toMatchObject({ persona: { name: 'Mine' } })
+    expect(lib.resolve(null, 'project')).toMatchObject({ persona: { id: 'mentor' } })
+    expect(lib.resolve('file:gone.md', 'project')).toMatchObject({
+      persona: { id: 'mentor' },
+      fellBack: true
+    })
+  })
+
+  it('remembers the last project role apart from the lesson voice', () => {
+    put('mine.md', valid('Mine'))
+    lib.setProjectDefault('role:client')
+    expect(lib.projectDefaultId()).toBe('role:client')
+    expect(lib.defaultId()).toBe('guided|balanced')
+    lib.setProjectDefault('file:mine.md')
+    expect(lib.projectDefaultId()).toBe('file:mine.md')
+    // A lesson voice or a lost file is not a project role.
+    lib.setProjectDefault('socratic|detailed')
+    expect(lib.projectDefaultId()).toBe('file:mine.md')
+    put('mine.md', '')
+    expect(lib.projectDefaultId()).toBe('role:mentor')
+  })
+
+  it('a role never reads as a lesson voice: a side question gets the default voice', () => {
+    expect(lib.resolve('role:client', 'side')).toMatchObject({
+      persona: { id: 'guided' },
+      fellBack: false
+    })
   })
 })
 

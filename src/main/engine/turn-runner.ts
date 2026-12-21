@@ -6,6 +6,7 @@
 import type { Sitting } from '../../core/study/sitting'
 import {
   BUILT_IN_PERSONA_IDS,
+  isProjectRole,
   withPersona,
   type Persona,
   type PersonaUse
@@ -146,6 +147,8 @@ export interface TurnRunnerDeps {
    */
   personas?: {
     resolve(id: string | null, use?: PersonaUse): { persona: Persona; shape?: Persona }
+    /** New projects' role, which a lesson takes when it becomes a project (absent: kept). */
+    projectDefaultId?(): string
   }
   /** His knowledge graph: ideas from earlier lessons and files, with where each came from. */
   graph?: GraphLookup
@@ -240,6 +243,15 @@ export function gradeLocally(check: Check, answer: Answer): Verdict | null {
  */
 const NO_SECTIONS: Sections = {}
 
+/** A project taught in one of the project roles (project roles design 2026-12-21). */
+const hasRole = (s: Session): boolean => s.isProject === true && isProjectRole(s.persona)
+
+/**
+ * Whether the planning turn may suggest a better voice: a lesson he started in his own words,
+ * never a project in a role, which has no voice to swap.
+ */
+const wantsStyle = (s: Session): boolean => !!s.ownStart && !hasRole(s)
+
 /** The set_plan result that asks the tutor to offer a project, once (v0.3.0 design §1). */
 const PROJECT_OFFER =
   'This lesson teaches a programming language, which is learned best by building something. Before teaching, offer once to turn it into a small project he builds piece by piece. Call ask_question with single: true and exactly three options in his language, in this order: make it a project, keep it a lesson, don’t ask again. In its words, say in a sentence or two what the project would be like next to the plan he sees. Then end your turn: his choice reaches the app on its own, and you never decide it for him.'
@@ -304,8 +316,12 @@ export class TurnRunner {
           }
   }
 
-  /** The system prompt with the session's persona after it (unchanged while the persona is). */
-  private promptFor(base: string, s: Session, use: PersonaUse): string {
+  /**
+   * The system prompt with the session's persona after it (unchanged while the persona is). A
+   * project taught in a role gets the role; one started before roles keeps its voice and shape.
+   */
+  private promptFor(base: string, s: Session, kind: PersonaUse): string {
+    const use = kind === 'lesson' && hasRole(s) ? 'project' : kind
     const p = this.deps.personas?.resolve(s.persona ?? null, use)
     const text = p ? withPersona(base, p.persona, use, p.shape) : base
     const learner = this.deps.learner?.()?.trim()
@@ -477,7 +493,7 @@ export class TurnRunner {
     if (s.kind !== 'lesson' || s.phase !== 'planning' || s.plan)
       throw new Error(tMain('main.engine.turn.no_plan_waiting'))
     const { header } = this.headerFor(sessionId)
-    const style = s.ownStart ? `\n\n${this.styleInvite(s)}` : ''
+    const style = wantsStyle(s) ? `\n\n${this.styleInvite(s)}` : ''
     await this.run(sessionId, {
       text: `${header}\n\nHe has chosen the time for this sitting and pressed go. Plan the lesson now with set_plan.${style}`,
       header,
@@ -555,7 +571,13 @@ export class TurnRunner {
     // Nothing has been taught yet, so the plan is simply set aside, with the visuals it asked for.
     repo.setIsProject(sessionId, true)
     repo.setProjectOffer(sessionId, 'offered')
-    repo.updateSession(sessionId, { plan: null, currentNodeId: null })
+    // A project is taught in a role, not a lesson's voice and shape (project roles 2026-12-21).
+    const role = this.deps.personas?.projectDefaultId?.()
+    repo.updateSession(sessionId, {
+      plan: null,
+      currentNodeId: null,
+      ...(role ? { persona: role } : {})
+    })
     repo.deleteDemos(
       repo
         .listDemos(sessionId)
@@ -1503,7 +1525,7 @@ export class TurnRunner {
       const v = validateToolCall(name, args, {
         phase: s.phase,
         holdPlan: pause && snapshot.phase === 'probing',
-        ...(input.planNow && snapshot.ownStart ? { styleFrom: this.voiceOf(snapshot) } : {}),
+        ...(input.planNow && wantsStyle(snapshot) ? { styleFrom: this.voiceOf(snapshot) } : {}),
         pendingCheckId: posedCheckId,
         hasProbe: s.probe !== null,
         planIds: (s.plan ?? []).map((n) => n.id),
@@ -1626,7 +1648,7 @@ export class TurnRunner {
             ? SETUP_TOOLS
             : lessonTools(phase, {
                 holdPlan: pause && snapshot.phase === 'probing',
-                styleWanted: !!input.planNow && !!snapshot.ownStart,
+                styleWanted: !!input.planNow && wantsStyle(snapshot),
                 project: snapshot.isProject === true,
                 // A code project, or one whose language isn't settled before its plan.
                 codeProject:

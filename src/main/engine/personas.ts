@@ -10,15 +10,20 @@ import { join } from 'node:path'
 import {
   BUILT_IN_PERSONA_IDS,
   DEFAULT_PRACTICE_STYLE,
+  DEFAULT_PROJECT_ROLE,
   LESSON_SHAPE_IDS,
   MARKER_IDS,
   PACE_IDS,
   PERSONA_FILE_ID,
+  PROJECT_ROLE_IDS,
   isPracticeStyle,
+  isProjectRole,
   joinStyle,
   lessonStyle,
   parsePersona,
   practiceStyle,
+  projectRole,
+  roleValue,
   type BuiltInPersonaId,
   type LessonShapeId,
   type MarkerId,
@@ -27,6 +32,7 @@ import {
   type PersonaEntry,
   type PersonaList,
   type PersonaUse,
+  type ProjectRoleId,
   type StyleEntry
 } from '../../core/personas/persona'
 import guided from './prompts/personas/guided.md?raw'
@@ -46,10 +52,14 @@ import examiner from './prompts/practice-styles/examiner.md?raw'
 import calm from './prompts/practice-styles/calm.md?raw'
 import drill from './prompts/practice-styles/drill.md?raw'
 import examPace from './prompts/practice-styles/exam-pace.md?raw'
+import mentor from './prompts/project-roles/mentor.md?raw'
+import supervisor from './prompts/project-roles/supervisor.md?raw'
+import client from './prompts/project-roles/client.md?raw'
+import rubberDuck from './prompts/project-roles/rubber-duck.md?raw'
 import folderReadme from './prompts/personas/README-for-folder.md?raw'
 import { tMain } from '../language/i18n'
 
-type BuiltInPartId = BuiltInPersonaId | LessonShapeId | MarkerId | PaceId
+type BuiltInPartId = BuiltInPersonaId | LessonShapeId | MarkerId | PaceId | ProjectRoleId
 
 const BUILT_IN_TEXT: Record<BuiltInPartId, string> = {
   guided,
@@ -68,7 +78,11 @@ const BUILT_IN_TEXT: Record<BuiltInPartId, string> = {
   examiner,
   calm,
   drill,
-  'exam-pace': examPace
+  'exam-pace': examPace,
+  mentor,
+  supervisor,
+  client,
+  'rubber-duck': rubberDuck
 }
 
 /** The built-in voices, in the order they are listed. */
@@ -78,6 +92,7 @@ export const BUILT_IN_IDS = BUILT_IN_PERSONA_IDS
 export const FALLBACK_PERSONA = 'guided'
 const DEFAULT_KEY = 'persona_default'
 const PRACTICE_KEY = 'practice_style_default'
+const PROJECT_KEY = 'project_role_default'
 
 export type { PersonaEntry }
 
@@ -85,7 +100,7 @@ export function isBuiltInPersona(id: string): id is BuiltInPersonaId {
   return (BUILT_IN_PERSONA_IDS as readonly string[]).includes(id)
 }
 
-/** A built-in voice, shape, marker or pace. The texts ship with the app and are checked by the tests. */
+/** A built-in voice, shape, marker, pace or project role. The texts ship with the app and are checked by the tests. */
 export function builtInPersona(id: BuiltInPartId): Persona {
   const r = parsePersona(id, BUILT_IN_TEXT[id])
   if (!r.ok) throw new Error(`Built-in persona ${id}: ${r.problem}`)
@@ -140,7 +155,9 @@ export class PersonaLibrary {
       shapes: LESSON_SHAPE_IDS.map(entry),
       markers: MARKER_IDS.map(entry),
       paces: PACE_IDS.map(entry),
-      practiceDefaultId: this.practiceDefaultId()
+      practiceDefaultId: this.practiceDefaultId(),
+      roles: PROJECT_ROLE_IDS.map(entry),
+      projectDefaultId: this.projectDefaultId()
     }
   }
 
@@ -166,6 +183,27 @@ export class PersonaLibrary {
   }
 
   /**
+   * New projects' role (project roles design 2026-12-21): the one he last started a project in,
+   * Mentor until then, or when his file that was the role is gone or broken.
+   */
+  projectDefaultId(): string {
+    const v = this.deps.settings.get(PROJECT_KEY)
+    return v && this.projectPersona(v) ? v : roleValue(DEFAULT_PROJECT_ROLE)
+  }
+
+  /** Remembers a project's role for the next project; anything that isn't a usable role is ignored. */
+  setProjectDefault(id: string): void {
+    if (this.projectPersona(id)) this.deps.settings.set(PROJECT_KEY, id)
+  }
+
+  /** A usable project role: a built-in one, or one of his files that can be read. */
+  private projectPersona(v: string): Persona | null {
+    if (!isProjectRole(v)) return null
+    const { role, file } = projectRole(v)
+    return file ? this.get(file) : builtInPersona(role ?? DEFAULT_PROJECT_ROLE)
+  }
+
+  /**
    * Sets a default: a practice pair sets practice's; anything else sets the lessons' voice and,
    * when it names one, the shape (a voice alone keeps the current shape).
    */
@@ -181,7 +219,8 @@ export class PersonaLibrary {
   /**
    * What a session is taught in. A lesson (or side question): its voice when usable, else the
    * default voice, with its shape; `fellBack` says its chosen voice was lost (deleted or broken),
-   * so the lesson can say so once. Practice: its marker and pace, else the practice default.
+   * so the lesson can say so once. Practice: its marker and pace, else the practice default. A
+   * project: its role (no shape), else the project default.
    */
   resolve(
     id: string | null,
@@ -190,6 +229,13 @@ export class PersonaLibrary {
     if (use === 'practice') {
       const p = practiceStyle(id) ?? practiceStyle(this.practiceDefaultId())!
       return { persona: builtInPersona(p.marker), shape: builtInPersona(p.pace), fellBack: false }
+    }
+    if (use === 'project') {
+      const own = id ? this.projectPersona(id) : null
+      if (own) return { persona: own, fellBack: false }
+      const persona =
+        this.projectPersona(this.projectDefaultId()) ?? builtInPersona(DEFAULT_PROJECT_ROLE)
+      return { persona, fellBack: !!id && isProjectRole(id) }
     }
     const own = lessonStyle(id)
     const fallback = lessonStyle(this.defaultId())

@@ -229,6 +229,22 @@ describe('the programming suggestion', () => {
     expect(resultOf('set_plan')).not.toMatch(/ask_question/)
   })
 
+  it('"Make it a project" moves it into his project role, so no lesson shape is left', async () => {
+    runner = new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      personas: {
+        resolve: () => ({ persona: { id: 'guided', name: 'Guided', description: '', body: 'B' } }),
+        projectDefaultId: () => 'role:supervisor'
+      }
+    })
+    const { id, checkId } = await offered()
+    backend.push(turn([['ask_question', { words: 'Ideas.', question: 'Which one?' }]]))
+    await runner.answer(id, checkId, { text: 'Make it a project' })
+    expect(repo.getSession(id)!.persona).toBe('role:supervisor')
+  })
+
   it('"Make it a project" makes it one, sets the plan aside and sends the project section', async () => {
     const { id, checkId } = await offered()
     backend.push(turn([['ask_question', { words: 'Ideas.', question: 'Which one?' }]]))

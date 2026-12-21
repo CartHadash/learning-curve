@@ -104,3 +104,50 @@ describe('SessionsRepo project setters', () => {
     })
   })
 })
+
+describe('sessions:create picks the style for its mode (project roles 2026-12-21)', () => {
+  const remembered: string[] = []
+  const defaults = { lesson: 'guided|balanced', practice: 'coach|calm', project: 'role:mentor' }
+  beforeEach(() => {
+    handlers.clear()
+    remembered.length = 0
+    registerIpcHandlers(
+      sessions,
+      ...([{}, {}, {}, {}, {}, '/uploads'] as unknown as [
+        never,
+        never,
+        never,
+        never,
+        never,
+        never
+      ]),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (mode?: 'lesson' | 'practice' | 'project') => defaults[mode ?? 'lesson'],
+      undefined,
+      null,
+      undefined,
+      undefined,
+      (id: string) => remembered.push(id)
+    )
+  })
+
+  it('a project keeps its role and remembers it for the next project', async () => {
+    const s = await create({ goal: 'A quiz app', project: true, persona: 'role:client' })
+    expect(s.persona).toBe('role:client')
+    expect(remembered).toEqual(['role:client'])
+  })
+
+  it('a project given a lesson voice starts in the project default, never a lesson shape', async () => {
+    const s = await create({ goal: 'A quiz app', project: true, persona: 'socratic|detailed' })
+    expect(s.persona).toBe('role:mentor')
+  })
+
+  it('a lesson given a project role starts in the lesson default', async () => {
+    const s = await create({ goal: 'Tides', persona: 'role:client' })
+    expect(s.persona).toBe('guided|balanced')
+    expect(remembered).toEqual([])
+  })
+})

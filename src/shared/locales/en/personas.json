@@ -66,5 +66,21 @@
   "exam-pace": {
     "name": "Exam pace",
     "description": "Timed like the real paper, with feedback kept for the end of the set."
+  },
+  "mentor": {
+    "name": "Mentor",
+    "description": "Checks in after each piece, hints early, and explains the one idea a piece needs first."
+  },
+  "supervisor": {
+    "name": "Supervisor",
+    "description": "Hands over the piece and stays quiet. Helps only at key steps or when asked, and reviews strictly at the end of each piece."
+  },
+  "client": {
+    "name": "Client",
+    "description": "Plays the person who ordered the project. Gives the requirements, may change one partway through, and judges the result as a user would."
+  },
+  "rubber-duck": {
+    "name": "Rubber duck",
+    "description": "Says little and asks \"why this way?\" and \"what happens if…?\", so you find your own bugs."
   }
 }

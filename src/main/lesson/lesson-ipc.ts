@@ -1,7 +1,7 @@
 import type { ReviewsRepo } from '../db/reviews-repo'
 import { readFile, stat } from 'node:fs/promises'
 import { parseLessonOptions } from '../../core/lesson/lesson-options'
-import { isPracticeStyle, joinStyle, lessonStyle } from '../../core/personas/persona'
+import { isPracticeStyle, isProjectRole, joinStyle, lessonStyle } from '../../core/personas/persona'
 import { app, dialog, ipcMain, shell } from 'electron'
 import type { SessionsRepo } from '../db/sessions-repo'
 import type { GraphRepo } from '../db/graph-repo'
@@ -72,8 +72,11 @@ export function registerIpcHandlers(
   practiceRepo?: PracticeRepo,
   subjects?: SubjectsRepo,
   reviews?: ReviewsRepo,
-  /** His default style, which a new lesson (or practice) starts in unless he picked another. */
-  defaultPersona?: (practice?: boolean) => string,
+  /**
+   * His default style, which a new lesson, practice or project starts in unless he picked another
+   * (absent mode: a lesson).
+   */
+  defaultPersona?: (mode?: 'lesson' | 'practice' | 'project') => string,
   /** Counts a feature for the usage report (never throws). */
   count: (feature: FeatureName) => void = () => undefined,
   /** The Trial's own Claude login folder (null: his usual login). */
@@ -81,7 +84,9 @@ export function registerIpcHandlers(
   /** Whether a file is one of his inbox's own, which may be attached from the app's data folder. */
   inboxFile: (path: string) => boolean = () => false,
   /** Code projects' files: practice on a topic with a finished project works on a copy. */
-  projects?: ProjectRepo
+  projects?: ProjectRepo,
+  /** Remembers a project's role for the next project (project roles design 2026-12-21). */
+  rememberProjectRole: (id: string) => void = () => undefined
 ): void {
   handle('uploads:save', (p) => {
     if (!isObject(p) || typeof p.name !== 'string' || !(p.bytes instanceof Uint8Array))
@@ -236,6 +241,17 @@ export function registerIpcHandlers(
       ...remembered,
       mode: practice ? 'practice' : project ? 'project' : 'teach'
     })
+    // Each mode starts only in a style of its own: a lesson in a voice and shape, practice in a
+    // marking and pace, a project in a role (his own file alone counts as a role).
+    const kind = practice ? 'practice' : project ? 'project' : 'lesson'
+    const fits =
+      !!persona &&
+      (kind === 'practice'
+        ? isPracticeStyle(persona)
+        : kind === 'project'
+          ? isProjectRole(persona)
+          : !isPracticeStyle(persona) && !persona.startsWith('role:'))
+    const style = fits ? persona : defaultPersona?.(kind)
     const session = repo.createSession(
       goal,
       options.model,
@@ -246,11 +262,10 @@ export function registerIpcHandlers(
         ownStart: !practice && p.ownStart === true,
         // Project mode in the start box: a lesson he finishes by making something (v0.3.0).
         isProject: project,
-        // A lesson style never starts practice, nor a practice style a lesson.
-        persona:
-          persona && isPracticeStyle(persona) === practice ? persona : defaultPersona?.(practice)
+        persona: style
       }
     )
+    if (project && style) rememberProjectRole(style)
     count(practice ? 'practice-started' : 'lesson-started')
     if (files.length) {
       await sources.attach(session.id, files)
@@ -395,7 +410,7 @@ export function registerIpcHandlers(
     // Switching keeps the lesson's shape and changes only its voice, from the next turn.
     const persona =
       p.choice === 'switch' && tip
-        ? joinStyle(tip.voice, lessonStyle(s.persona ?? defaultPersona?.(false)).shape)
+        ? joinStyle(tip.voice, lessonStyle(s.persona ?? defaultPersona?.('lesson')).shape)
         : undefined
     return repo.updateSession(
       s.id,

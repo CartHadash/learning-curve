@@ -690,12 +690,18 @@ app.whenReady().then(() => {
     practiceRepo,
     subjectsRepo,
     reviewsRepo,
-    (practice) => (practice ? personas.practiceDefaultId() : personas.defaultId()),
+    (mode) =>
+      mode === 'practice'
+        ? personas.practiceDefaultId()
+        : mode === 'project'
+          ? personas.projectDefaultId()
+          : personas.defaultId(),
     usageRecord.count,
     identity.claudeConfigDir,
     // His inbox's photos and PDFs live in the app's data folder; they can still be lesson files.
     (path) => inboxRepo.hasFile(path),
-    projectRepo
+    projectRepo,
+    (id) => personas.setProjectDefault(id)
   )
   registerPersonaHandlers({ personas, dir: personasDir })
   registerVisualSkillHandlers({ dir: visualSkillsDir })

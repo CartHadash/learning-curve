@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { makeI18n } from '../../src/shared/i18n'
 import {
+  isPersonaId,
+  isProjectRole,
+  lessonStyle,
   MAX_PERSONA_CHARS,
+  projectRole,
   parsePersona,
   withPersona,
   type Persona
@@ -126,5 +130,38 @@ describe('parsePersona in Russian', () => {
       ok: false,
       problem: 'Файл длиннее 6 000 символов: сократите его, чтобы им пользоваться.'
     })
+  })
+})
+
+describe('project roles (project roles design 2026-12-21)', () => {
+  it('reads a stored role, his own file, and anything else as Mentor', () => {
+    expect(projectRole('role:client')).toEqual({ role: 'client', file: null })
+    expect(projectRole('file:mine.md')).toEqual({ role: null, file: 'file:mine.md' })
+    expect(projectRole('socratic|detailed')).toEqual({ role: 'mentor', file: null })
+    expect(projectRole('coach|calm')).toEqual({ role: 'mentor', file: null })
+    expect(projectRole(null)).toEqual({ role: 'mentor', file: null })
+  })
+
+  it('a role is a stored style; an unknown role is not', () => {
+    expect(isPersonaId('role:rubber-duck')).toBe(true)
+    expect(isPersonaId('role:nope')).toBe(false)
+    expect(isProjectRole('role:supervisor')).toBe(true)
+    expect(isProjectRole('file:mine.md')).toBe(true)
+    expect(isProjectRole('socratic|detailed')).toBe(false)
+    expect(isProjectRole('role:nope')).toBe(false)
+  })
+
+  it('a role is never read as a lesson voice', () => {
+    expect(lessonStyle('role:client')).toEqual({ voice: null, shape: 'balanced' })
+  })
+
+  it('withPersona for a project names the role, keeps the project rules and has no shape', () => {
+    const role: Persona = { id: 'supervisor', name: 'Supervisor', description: '', body: 'B' }
+    const text = withPersona('BASE', role, 'project')
+    expect(text).toMatch(/^BASE\n\nProject role: Supervisor\./)
+    expect(text).toContain('<role>\nB\n</role>')
+    expect(text).toMatch(/key step/)
+    expect(text).toMatch(/no grades/)
+    expect(text).not.toContain('Lesson shape')
   })
 })

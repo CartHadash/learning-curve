@@ -96,7 +96,14 @@ describe('LessonOptionsPicker: style', () => {
     ],
     shapes: [entry('balanced', 'Balanced'), entry('quick', 'Quick')],
     markers: [entry('coach', 'Coach'), entry('examiner', 'Examiner')],
-    paces: [entry('calm', 'Calm'), entry('drill', 'Drill')]
+    paces: [entry('calm', 'Calm'), entry('drill', 'Drill')],
+    roles: [
+      entry('mentor', 'Mentor'),
+      entry('supervisor', 'Supervisor'),
+      entry('client', 'Client'),
+      entry('rubber-duck', 'Rubber duck')
+    ],
+    projectDefaultId: 'role:mentor'
   }
   const base = { model: 'sonnet', effort: 'high' } as const
 
