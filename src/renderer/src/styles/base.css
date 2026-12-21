@@ -1352,7 +1352,7 @@ h1 {
 
 /* After a skipped setup with no subjects: one quiet link under the lines, lined up with them. */
 .start-setup-line {
-  margin: 0;
+  margin: 18px 0 0;
   font-size: 12px;
   text-align: center;
 }
