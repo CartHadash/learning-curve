@@ -275,6 +275,31 @@ export const GLYPHS = {
       {dot(6.9, 6.9, 1.4)}
     </>
   ),
+  /* ---- Project roles (project roles design 2026-12-21; Mentor uses Guided's signpost) ---- */
+  /** Supervisor: an eye that looks in now and then, at what you made. */
+  'role-supervisor': (
+    <>
+      <path d="M2 8c1.6-2.8 3.6-4.2 6-4.2s4.4 1.4 6 4.2c-1.6 2.8-3.6 4.2-6 4.2S3.6 10.8 2 8Z" />
+      {dot(8, 8, 1.5)}
+    </>
+  ),
+  /** Client: the order slip, and your work on it. */
+  'role-client': (
+    <>
+      <path d="M4 2.5h8v11l-2-1.2-2 1.2-2-1.2-2 1.2z" />
+      <path d="M6.2 5.6h3.6" />
+      {dot(8, 9, 1.3)}
+    </>
+  ),
+  /** Rubber duck: the duck that listens, and its eye on you. */
+  'role-rubber-duck': (
+    <>
+      <circle cx="9.8" cy="5.2" r="2.4" />
+      <path d="M12.2 5.6h1.6M7.6 6.6c-.9.6-1.5 1.5-1.5 2.4H2.6c0 2.6 2 4.5 5 4.5h2.8c1.9 0 3.2-1.4 3.2-3.2 0-.9-.4-1.6-1-2.1" />
+      {dot(9.8, 5.2, 0.9)}
+    </>
+  ),
+
   /** One of his own personas: a voice, with you in it. */
   'persona-own': (
     <>
@@ -289,6 +314,13 @@ export type GlyphName = keyof typeof GLYPHS
 /** The icon for a persona id: a built-in's own, or the "voice" for one of his files. */
 export function personaGlyph(id: string): GlyphName {
   const name = `persona-${id}`
+  return name in GLYPHS ? (name as GlyphName) : 'persona-own'
+}
+
+/** The icon for a project role: Mentor shares Guided's signpost, his own file gets the voice. */
+export function roleGlyph(id: string): GlyphName {
+  if (id === 'mentor') return 'persona-guided'
+  const name = `role-${id}`
   return name in GLYPHS ? (name as GlyphName) : 'persona-own'
 }
 

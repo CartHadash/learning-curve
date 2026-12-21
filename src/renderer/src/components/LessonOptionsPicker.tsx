@@ -1,7 +1,7 @@
 import { useContext, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Glyph } from './icons'
-import { personaGlyph } from './glyphShapes'
+import { personaGlyph, roleGlyph } from './glyphShapes'
 import {
   EFFORTS,
   MODELS,
@@ -12,10 +12,15 @@ import { TIER_FIELD, menuModels } from '../../../core/ai/providers'
 import { modelName as plainModelName } from '../../../core/ai/model-labels'
 import { AiContext } from '../ai/AiContext'
 import {
+  builtInRole,
   isPracticeStyle,
+  isProjectRole,
   joinStyle,
   lessonStyle,
   practiceStyle,
+  projectRole,
+  roleValue,
+  type ProjectRoleId,
   type PersonaList,
   type StyleEntry
 } from '../../../core/personas/persona'
@@ -50,8 +55,11 @@ export function LessonOptionsPicker({
   placement?: Side
   /** Show the weekly usage ring, which asks the app for the figure; off on the tour's stage. */
   usage?: boolean
-  /** A lesson offers voice and shape; practice offers marking and pace (fix round 2026-12-13). */
-  mode?: 'lesson' | 'practice'
+  /**
+   * A lesson offers voice and shape; practice offers marking and pace (fix round 2026-12-13); a
+   * project offers one role and no shape (project roles design 2026-12-21).
+   */
+  mode?: 'lesson' | 'practice' | 'project'
 }): JSX.Element {
   const { t } = useTranslation()
   // The provider's models per tier, or null while Claude teaches (or nothing is known yet).
@@ -70,22 +78,28 @@ export function LessonOptionsPicker({
   // A stored style of the other mode (the start screen keeps one value for both) shows the
   // default; a single style stored before the split reads as its nearest pair.
   const practice = mode === 'practice'
+  const project = mode === 'project'
   const v = value.persona
-  const lesson = lessonStyle(v && !isPracticeStyle(v) ? v : personas?.defaultId)
+  // A built-in project role belongs to projects only; his own file alone is a voice or a role.
+  const role = builtInRole(v) !== null
+  const lesson = lessonStyle(v && !isPracticeStyle(v) && !role ? v : personas?.defaultId)
   const drill = practiceStyle(
-    v && (isPracticeStyle(v) || !v.includes('|')) ? v : personas?.practiceDefaultId
+    v && !role && (isPracticeStyle(v) || !v.includes('|')) ? v : personas?.practiceDefaultId
   )
-  const own = usable.find((e) => e.id === lesson.voice)
+  const job = projectRole(v && isProjectRole(v) ? v : personas?.projectDefaultId)
+  // The voice (or, in a project, his file as its role) this row shows.
+  const shownFile = project ? job.file : lesson.voice
+  const own = usable.find((e) => e.id === shownFile)
   // A voice that can no longer be used (its file deleted or broken) stays shown as such, so
   // picking any usable one, the default included, replaces it.
   const lost =
-    personas && lesson.voice && !own
+    personas && shownFile && !own
       ? {
-          id: lesson.voice,
+          id: shownFile,
           name: t('app.options.lost', {
             name:
-              personas.entries.find((e) => e.id === lesson.voice)?.name ??
-              lesson.voice.replace(/^file:/, '')
+              personas.entries.find((e) => e.id === shownFile)?.name ??
+              shownFile.replace(/^file:/, '')
           })
         }
       : null
@@ -125,6 +139,33 @@ export function LessonOptionsPicker({
     if (options.length)
       voiceGroups.push({ label: builtIn ? undefined : t('app.options.groups.yours'), options })
   }
+  // A project's roles: the four built-ins, then his own files, which work as a role on their own.
+  const roleGroups: MenuGroup[] = []
+  if (lost && project)
+    roleGroups.push({ options: [{ id: lost.id, name: lost.name, disabled: true }] })
+  const jobId = lost?.id ?? (job.role ? roleValue(job.role) : (job.file ?? ''))
+  roleGroups.push({
+    options: (personas?.roles ?? []).map((r) => ({
+      id: roleValue(r.id as ProjectRoleId),
+      name: r.name,
+      note: r.description,
+      icon: <Glyph name={roleGlyph(r.id)} on={r.id === job.role} />
+    }))
+  })
+  const mine = usable
+    .filter((p) => !p.builtIn)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      note: p.description || undefined,
+      icon: <Glyph name={roleGlyph(p.id)} on={p.id === job.file} />
+    }))
+  if (mine.length) roleGroups.push({ label: t('app.options.groups.yours'), options: mine })
+  const jobTitle = lost
+    ? undefined
+    : job.role
+      ? personas?.roles.find((r) => r.id === job.role)?.description
+      : own?.description
   const choices = (list: StyleEntry[]): MenuGroup[] => [
     { options: list.map((e) => ({ id: e.id, name: e.name, note: e.description })) }
   ]
@@ -177,7 +218,18 @@ export function LessonOptionsPicker({
           )}
         </>
       )}
-      {personas && voice && !practice && (
+      {personas && project && (
+        <OptionMenu
+          label={t('app.options.role')}
+          title={jobTitle}
+          value={jobId}
+          groups={roleGroups}
+          disabled={disabled}
+          prefer={placement}
+          onChange={(id) => onChange({ ...value, persona: id })}
+        />
+      )}
+      {personas && voice && !practice && !project && (
         <>
           <OptionMenu
             label={t('app.options.voice')}

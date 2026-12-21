@@ -67,8 +67,8 @@ export function isPracticeStyle(v: unknown): boolean {
   return extra === undefined && has(MARKER_IDS, m) && p !== undefined && has(PACE_IDS, p)
 }
 
-/** A built-in role, stored as `role:<id>`. */
-function builtInRole(v: unknown): ProjectRoleId | null {
+/** The built-in role a stored value names (`role:<id>`), or null. */
+export function builtInRole(v: unknown): ProjectRoleId | null {
   if (typeof v !== 'string' || !v.startsWith(ROLE_PREFIX)) return null
   const id = v.slice(ROLE_PREFIX.length)
   return has(PROJECT_ROLE_IDS, id) ? (id as ProjectRoleId) : null

@@ -1,7 +1,13 @@
 import type { ReviewsRepo } from '../db/reviews-repo'
 import { readFile, stat } from 'node:fs/promises'
 import { parseLessonOptions } from '../../core/lesson/lesson-options'
-import { isPracticeStyle, isProjectRole, joinStyle, lessonStyle } from '../../core/personas/persona'
+import {
+  builtInRole,
+  isPracticeStyle,
+  isProjectRole,
+  joinStyle,
+  lessonStyle
+} from '../../core/personas/persona'
 import { app, dialog, ipcMain, shell } from 'electron'
 import type { SessionsRepo } from '../db/sessions-repo'
 import type { GraphRepo } from '../db/graph-repo'
@@ -250,7 +256,7 @@ export function registerIpcHandlers(
         ? isPracticeStyle(persona)
         : kind === 'project'
           ? isProjectRole(persona)
-          : !isPracticeStyle(persona) && !persona.startsWith('role:'))
+          : !isPracticeStyle(persona) && !builtInRole(persona))
     const style = fits ? persona : defaultPersona?.(kind)
     const session = repo.createSession(
       goal,

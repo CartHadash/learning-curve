@@ -420,7 +420,7 @@ export function NewSessionForm({
                 onChange={setOptions}
                 disabled={busy}
                 personas={personas}
-                mode={practice ? 'practice' : 'lesson'}
+                mode={project ? 'project' : practice ? 'practice' : 'lesson'}
               />
               {replaced && !error ? (
                 <button className="btn btn-quiet start-undo" onClick={undo}>

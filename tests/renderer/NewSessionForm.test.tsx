@@ -28,7 +28,12 @@ beforeEach(() => {
                 { id: 'coach', name: 'Coach', description: 'd' },
                 { id: 'examiner', name: 'Examiner', description: 'd' }
               ],
-              paces: [{ id: 'calm', name: 'Calm', description: 'd' }]
+              paces: [{ id: 'calm', name: 'Calm', description: 'd' }],
+              roles: [
+                { id: 'mentor', name: 'Mentor', description: 'd' },
+                { id: 'supervisor', name: 'Supervisor', description: 'd' }
+              ],
+              projectDefaultId: 'role:supervisor'
             }
           : channel === 'graph:list'
             ? {
@@ -159,6 +164,18 @@ describe('NewSessionForm', () => {
     await waitFor(() =>
       expect(onCreate).toHaveBeenCalledWith('A weather log', [], expect.anything(), undefined, true)
     )
+  })
+
+  it('project mode shows its role and no lesson shape (project roles 2026-12-21)', async () => {
+    render(<NewSessionForm onCreate={vi.fn()} />)
+    const wheel = screen.getByRole('spinbutton')
+    fireEvent.keyDown(wheel, { key: 'ArrowDown' })
+    fireEvent.keyDown(wheel, { key: 'ArrowDown' })
+    expect((await screen.findByRole('button', { name: /^role/i })).textContent).toContain(
+      'Supervisor'
+    )
+    expect(screen.queryByRole('button', { name: /^shape/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^voice/i })).toBeNull()
   })
 
   it('practice mode has its own question', () => {

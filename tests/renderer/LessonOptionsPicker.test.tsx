@@ -187,6 +187,71 @@ describe('LessonOptionsPicker: style', () => {
     expect(pill(/^voice/i).textContent).toContain('gone.md (can’t be used)')
   })
 
+  it('a project offers one role pill, Mentor by default, and no shape (project roles 2026-12-21)', () => {
+    render(
+      <LessonOptionsPicker value={base} onChange={vi.fn()} personas={personas} mode="project" />
+    )
+    expect(pill(/^role/i).textContent).toContain('Mentor')
+    expect(screen.queryByRole('button', { name: /^shape/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^voice/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^marking/i })).toBeNull()
+  })
+
+  it('the role menu lists the four roles, then his own files', () => {
+    render(
+      <LessonOptionsPicker value={base} onChange={vi.fn()} personas={personas} mode="project" />
+    )
+    fireEvent.click(pill(/^role/i))
+    expect(
+      screen.getAllByRole('option').map((o) => o.querySelector('.menu-option-name')?.textContent)
+    ).toEqual(['Mentor', 'Supervisor', 'Client', 'Rubber duck', 'Mine'])
+  })
+
+  it('picking a role stores it, and his own file is stored on its own', () => {
+    const onChange = vi.fn()
+    render(
+      <LessonOptionsPicker value={base} onChange={onChange} personas={personas} mode="project" />
+    )
+    fireEvent.click(pill(/^role/i))
+    fireEvent.click(screen.getByRole('option', { name: /Client/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...base, persona: 'role:client' })
+    fireEvent.click(pill(/^role/i))
+    fireEvent.click(screen.getByRole('option', { name: /Mine/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...base, persona: 'file:mine.md' })
+  })
+
+  it('a lesson voice brought into Project shows the project default, never a shape', () => {
+    render(
+      <LessonOptionsPicker
+        value={{ ...base, persona: 'socratic|quick' }}
+        onChange={vi.fn()}
+        personas={{ ...personas, projectDefaultId: 'role:supervisor' }}
+        mode="project"
+      />
+    )
+    expect(pill(/^role/i).textContent).toContain('Supervisor')
+    expect(screen.queryByRole('button', { name: /^shape/i })).toBeNull()
+  })
+
+  it('a role brought into a lesson or practice shows their own defaults', () => {
+    const value = { ...base, persona: 'role:client' }
+    render(<LessonOptionsPicker value={value} onChange={vi.fn()} personas={personas} />)
+    expect(pill(/^voice/i).textContent).toContain('Guided')
+    expect(pill(/^voice/i).textContent).not.toMatch(/can’t be used/)
+    expect(pill(/^shape/i).textContent).toContain('Balanced')
+    cleanup()
+    render(
+      <LessonOptionsPicker
+        value={value}
+        onChange={vi.fn()}
+        personas={{ ...personas, practiceDefaultId: 'examiner|drill' }}
+        mode="practice"
+      />
+    )
+    expect(pill(/^marking/i).textContent).toContain('Examiner')
+    expect(pill(/^pace/i).textContent).toContain('Drill')
+  })
+
   it('offers no style where none applies (writing a paper)', () => {
     render(<LessonOptionsPicker value={base} onChange={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /^voice/i })).toBeNull()

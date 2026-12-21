@@ -42,7 +42,7 @@ import { AttachPopover } from '../components/AttachPopover'
 import { LessonOptionsPicker } from '../components/LessonOptionsPicker'
 import { usePersonas } from '../components/usePersonas'
 import { parseLessonOptions } from '../../../core/lesson/lesson-options'
-import { lessonStyle } from '../../../core/personas/persona'
+import { isProjectRole, lessonStyle } from '../../../core/personas/persona'
 import { ContinueLesson } from './ContinueLesson'
 import { TurnStatus } from './TurnStatus'
 import { useSession } from './useSession'
@@ -659,7 +659,13 @@ export function LessonView({
                   })}
                   onChange={setOptions}
                   personas={personas}
-                  mode={session.kind === 'practice' ? 'practice' : 'lesson'}
+                  mode={
+                    session.kind === 'practice'
+                      ? 'practice'
+                      : session.isProject && isProjectRole(session.persona)
+                        ? 'project'
+                        : 'lesson'
+                  }
                   placement="above"
                 />
               </>

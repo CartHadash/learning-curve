@@ -108,7 +108,12 @@ beforeEach(() => {
             { id: 'quick', name: 'Quick', description: 'd' }
           ],
           markers: [{ id: 'coach', name: 'Coach', description: 'd' }],
-          paces: [{ id: 'calm', name: 'Calm', description: 'd' }]
+          paces: [{ id: 'calm', name: 'Calm', description: 'd' }],
+          roles: [
+            { id: 'mentor', name: 'Mentor', description: 'd' },
+            { id: 'client', name: 'Client', description: 'd' }
+          ],
+          projectDefaultId: 'role:mentor'
         }
       if (channel === 'sessions:set-options') return current.session
       if (channel === 'inbox:list') return { items: [], pending: [], newCount: 0, papers: [] }
@@ -636,6 +641,32 @@ describe('LessonView: persona (tutor personas 2026-12-03)', () => {
     expect(window.lc.invoke).toHaveBeenCalledWith(
       'sessions:set-options',
       expect.objectContaining({ sessionId: 's1', persona: 'guided|quick' })
+    )
+  })
+})
+
+describe('LessonView: project roles (2026-12-21)', () => {
+  it('a project in a role shows its role in the message box, and no shape', async () => {
+    current = view({ session: session({ isProject: true, persona: 'role:client' }) })
+    render(<LessonView sessionId="s1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }))
+    const pill = await screen.findByRole('button', { name: /^role/i })
+    expect(pill.textContent).toContain('Client')
+    expect(screen.queryByRole('button', { name: /^shape/i })).toBeNull()
+    fireEvent.click(pill)
+    fireEvent.click(screen.getByRole('option', { name: /Mentor/ }))
+    expect(window.lc.invoke).toHaveBeenCalledWith(
+      'sessions:set-options',
+      expect.objectContaining({ sessionId: 's1', persona: 'role:mentor' })
+    )
+  })
+
+  it('a project started before roles keeps its voice and shape', async () => {
+    current = view({ session: session({ isProject: true, persona: 'socratic|quick' }) })
+    render(<LessonView sessionId="s1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }))
+    expect((await screen.findByRole('button', { name: /^voice/i })).textContent).toContain(
+      'Socratic'
     )
   })
 })
