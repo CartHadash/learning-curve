@@ -1016,6 +1016,15 @@ h1 {
   gap: 8px 10px;
 }
 
+.start-options {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  gap: 18px;
+}
+
 .start-foot p {
   margin: 0 0 0 auto;
 }
@@ -1027,33 +1036,136 @@ h1 {
   color: var(--muted);
 }
 
-/* The settings under a message box read as a sentence (new look design 2026-12-10): each one is
-   a word with a dashed underline that opens its menu. */
+/* The settings under a box (option row 2026-12-21, "Meters"): free words with no frame, each
+   after a quiet glyph or a 3-bar meter, always on one line. When the row runs short the gaps
+   tighten (data-fit 1), then the model drops its tier word (data-fit 2); words are never cut. */
 .lesson-options {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  gap: 18px;
+}
+
+.lesson-options > * {
+  flex: none;
+}
+
+.lesson-options[data-fit='1'],
+.lesson-options[data-fit='2'] {
+  gap: 11px;
+}
+
+.lesson-options[data-fit='2'] .pill-tier {
+  display: none;
 }
 
 /* The app's own listbox (OptionMenu.tsx): the word, then the menu that grows out of it. */
 .pill-button {
+  position: relative;
   display: inline-flex;
-  align-items: baseline;
-  padding: 2px 0 1px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
   border: 0;
-  border-bottom: 1px dashed var(--muted);
   background: none;
   color: var(--text-2);
   font-family: var(--font);
   font-size: 13.5px;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    color var(--dur-1) var(--ease),
+    scale var(--dur-tap) var(--ease-strong);
 }
 
-.pill-button:hover:not(:disabled),
+/* The line that draws in from the left under the item pointed at. */
+.pill-button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-underline) var(--ease-strong);
+}
+
 .pill-button[aria-expanded='true'] {
-  border-bottom-color: var(--text);
   color: var(--text);
+}
+
+.pill-button[aria-expanded='true']::after {
+  transform: scaleX(1);
+}
+
+@media (hover: hover) {
+  .pill-button:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .pill-button:hover:not(:disabled)::after {
+    transform: scaleX(1);
+  }
+
+  .pill-button:hover:not(:disabled) .pill-button-icon {
+    color: var(--muted);
+  }
+}
+
+.pill-button:active:not(:disabled) {
+  scale: 0.96;
+}
+
+/* Glyphs stay quiet (his words: not attention-grabbing): small, faint, thin. */
+.pill-button-icon {
+  display: inline-flex;
+  color: var(--faint);
+  transition: color var(--dur-1) var(--ease);
+}
+
+.pill-button-icon .glyph {
+  stroke-width: 1.3;
+}
+
+/* The dot keeps still under the pointer here, unlike the app's other icons. */
+.pill-button:is(:hover, :focus-visible) .pill-button-icon .ic-dot {
+  scale: 1;
+}
+
+/* The meter on the model (how fast it uses the limit) and effort (how hard it thinks). */
+.meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.meter i {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--line);
+  transition: background-color var(--dur-swap) var(--ease);
+}
+
+.meter i:nth-child(1) {
+  height: 5px;
+}
+
+.meter i:nth-child(2) {
+  height: 8px;
+}
+
+.meter i:nth-child(3) {
+  height: 12px;
+}
+
+.meter i[data-on] {
+  background: var(--accent);
 }
 
 .pill-button:focus-visible {
@@ -1067,14 +1179,21 @@ h1 {
   cursor: default;
 }
 
+/* A new value crossfades in through a slight blur. */
 .pill-button-text[data-swap] {
-  animation: pill-swap var(--dur-pop-out) var(--ease-out);
+  animation: pill-swap var(--dur-swap) var(--ease);
 }
 
 @keyframes pill-swap {
   from {
-    opacity: 0;
-    transform: translateY(3px);
+    opacity: 0.4;
+    filter: blur(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-button:active:not(:disabled) {
+    scale: none;
   }
 }
 

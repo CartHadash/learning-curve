@@ -1,10 +1,12 @@
-import { useContext, type JSX } from 'react'
+import { useContext, useLayoutEffect, useRef, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Glyph } from './icons'
-import { personaGlyph, roleGlyph } from './glyphShapes'
+import { personaGlyph, roleGlyph, styleGlyph, type GlyphName } from './glyphShapes'
+import { Meter } from './Meter'
 import {
   EFFORTS,
   MODELS,
+  type EffortId,
   type LessonOptions,
   type ModelId
 } from '../../../core/lesson/lesson-options'
@@ -71,6 +73,19 @@ export function LessonOptionsPicker({
     return tiers[field]
       ? t('app.models.tier_name', { tier, model: plainModelName(tiers[field]) })
       : tier
+  }
+  // On the pill, the tier word can drop out when the row runs short, leaving the model's name.
+  const modelShown = (id: ModelId): ReactNode => {
+    const full = modelName(id)
+    const field = TIER_FIELD[id]
+    const plain = tiers?.[field] ? plainModelName(tiers[field]) : ''
+    if (!plain || !full.endsWith(plain) || full === plain) return full
+    return (
+      <>
+        <span className="pill-tier">{full.slice(0, -plain.length)}</span>
+        {plain}
+      </>
+    )
   }
   const modelNote = (id: ModelId): string =>
     tiers ? t(`app.models.tier_notes.${TIER_FIELD[id]}`) : t(`app.models.${id}.note`)
@@ -169,6 +184,7 @@ export function LessonOptionsPicker({
   const choices = (list: StyleEntry[]): MenuGroup[] => [
     { options: list.map((e) => ({ id: e.id, name: e.name, note: e.description })) }
   ]
+  const quiet = (name: GlyphName): JSX.Element => <Glyph name={name} size={13} />
   const menu = (
     label: string,
     list: StyleEntry[] | undefined,
@@ -177,6 +193,7 @@ export function LessonOptionsPicker({
   ): JSX.Element | null =>
     list?.length ? (
       <OptionMenu
+        icon={quiet(styleGlyph(id))}
         label={label}
         title={list.find((e) => e.id === id)?.description}
         value={id}
@@ -187,27 +204,29 @@ export function LessonOptionsPicker({
       />
     ) : null
   const voiceId = lost?.id ?? voice?.id ?? lesson.voice ?? ''
+  const row = useRef<HTMLDivElement>(null)
+  // One line, always (his words, 2026-12-21): when the row runs short, the gaps tighten first,
+  // then the model drops its tier word. Words are never cut.
+  const fitKey = [mode, value.model, value.effort, value.persona, personas?.entries.length, !!tiers]
+  useLayoutEffect(() => {
+    const el = row.current
+    if (!el) return
+    const fit = (): void => {
+      for (const f of ['0', '1', '2']) {
+        el.dataset.fit = f
+        if (el.scrollWidth <= el.clientWidth + 1) return
+      }
+    }
+    fit()
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
+    watch?.observe(el)
+    void document.fonts?.ready.then(fit)
+    return () => watch?.disconnect()
+    // fitKey lists what changes the row's words
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, fitKey)
   return (
-    <div className="lesson-options">
-      <OptionMenu
-        label={t('app.options.model')}
-        title={modelNote(model.id)}
-        value={model.id}
-        groups={modelGroups}
-        disabled={disabled}
-        prefer={placement}
-        onChange={(id) => onChange({ ...value, model: id as LessonOptions['model'] })}
-      />
-      {usage && <UsageRing />}
-      <OptionMenu
-        label={t('app.options.effort')}
-        title={t(`app.efforts.${effort.id}.note`)}
-        value={effort.id}
-        groups={effortGroups}
-        disabled={disabled}
-        prefer={placement}
-        onChange={(id) => onChange({ ...value, effort: id as LessonOptions['effort'] })}
-      />
+    <div className="lesson-options" ref={row}>
       {personas && drill && practice && (
         <>
           {menu(t('app.options.marker'), personas.markers, drill.marker, (m) =>
@@ -220,6 +239,7 @@ export function LessonOptionsPicker({
       )}
       {personas && project && (
         <OptionMenu
+          icon={quiet(job.role ? roleGlyph(job.role) : 'persona-own')}
           label={t('app.options.role')}
           title={jobTitle}
           value={jobId}
@@ -232,6 +252,7 @@ export function LessonOptionsPicker({
       {personas && voice && !practice && !project && (
         <>
           <OptionMenu
+            icon={quiet(personaGlyph(voiceId))}
             label={t('app.options.voice')}
             title={lost ? undefined : voice.description}
             value={voiceId}
@@ -245,6 +266,31 @@ export function LessonOptionsPicker({
           )}
         </>
       )}
+      <OptionMenu
+        icon={<Meter level={model.usage} />}
+        shown={modelShown(model.id)}
+        label={t('app.options.model')}
+        title={modelNote(model.id)}
+        value={model.id}
+        groups={modelGroups}
+        disabled={disabled}
+        prefer={placement}
+        onChange={(id) => onChange({ ...value, model: id as LessonOptions['model'] })}
+      />
+      {usage && <UsageRing />}
+      <OptionMenu
+        icon={<Meter level={EFFORT_LEVEL[effort.id]} />}
+        label={t('app.options.effort')}
+        title={t(`app.efforts.${effort.id}.note`)}
+        value={effort.id}
+        groups={effortGroups}
+        disabled={disabled}
+        prefer={placement}
+        onChange={(id) => onChange({ ...value, effort: id as LessonOptions['effort'] })}
+      />
     </div>
   )
 }
+
+/** How hard each effort thinks, as the effort pill's meter shows it. */
+const EFFORT_LEVEL: Record<EffortId, 1 | 2 | 3> = { low: 1, medium: 2, high: 3 }

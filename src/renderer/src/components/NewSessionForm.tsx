@@ -414,14 +414,17 @@ export function NewSessionForm({
                 if (pulsing && e.animationName === 'tour-pill-pulse') setPulsed(pulse)
               }}
             >
-              <ModeWheel value={mode} onChange={setMode} />
-              <LessonOptionsPicker
-                value={options}
-                onChange={setOptions}
-                disabled={busy}
-                personas={personas}
-                mode={project ? 'project' : practice ? 'practice' : 'lesson'}
-              />
+              {/* The mode and its settings: one line, always (option row 2026-12-21). */}
+              <div className="start-options">
+                <ModeWheel value={mode} onChange={setMode} />
+                <LessonOptionsPicker
+                  value={options}
+                  onChange={setOptions}
+                  disabled={busy}
+                  personas={personas}
+                  mode={project ? 'project' : practice ? 'practice' : 'lesson'}
+                />
+              </div>
               {replaced && !error ? (
                 <button className="btn btn-quiet start-undo" onClick={undo}>
                   {t('home.undo')}

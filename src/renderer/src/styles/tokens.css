@@ -121,7 +121,13 @@
   /* A slider's handle reaching a new place: between steps, and where the steps are fine. */
   --dur-glide: 200ms;
   --dur-glide-fine: 70ms;
+  /* The option row (2026-12-21): the line under a pointed item, a new value's blur, a press. */
+  --dur-underline: 200ms;
+  --dur-swap: 180ms;
+  --dur-tap: 140ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* A strong ease-out: fast at once, then a long settle. */
+  --ease-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease: var(--ease-out);
   /* springs:start */
   /* Written by `npm run springs` (scripts/motion/springs.mjs). Do not edit by hand. */
@@ -228,6 +234,9 @@
     --dur-settle: 0ms;
     --dur-note-fade: 0ms;
     --dur-pour: 0ms;
+    --dur-underline: 0ms;
+    --dur-swap: 0ms;
+    --dur-tap: 0ms;
     --dur-glide: 0ms;
     --dur-glide-fine: 0ms;
   }

@@ -27,6 +27,10 @@ interface Props {
   disabled?: boolean
   prefer?: Side
   title?: string
+  /** A quiet glyph or meter before the word on the pill (option row 2026-12-21). */
+  icon?: React.ReactNode
+  /** What the pill shows, when it differs from the option's name in the menu. */
+  shown?: React.ReactNode
 }
 
 const TYPEAHEAD_MS = 500
@@ -41,7 +45,9 @@ export function OptionMenu({
   onChange,
   disabled,
   prefer = 'below',
-  title
+  title,
+  icon,
+  shown
 }: Props): React.ReactElement {
   const { t } = useTranslation()
   const uid = useId()
@@ -177,8 +183,13 @@ export function OptionMenu({
           if (e.key === ' ') e.preventDefault()
         }}
       >
+        {icon ? (
+          <span className="pill-button-icon" aria-hidden>
+            {icon}
+          </span>
+        ) : null}
         <span key={value} className="pill-button-text" data-swap={swapped ? '' : undefined}>
-          {chosen?.name ?? ''}
+          {shown ?? chosen?.name ?? ''}
         </span>
         <span className="pill-button-chevron" data-open={open ? '' : undefined} aria-hidden />
       </button>

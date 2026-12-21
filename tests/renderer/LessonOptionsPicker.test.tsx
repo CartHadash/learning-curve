@@ -73,6 +73,45 @@ describe('LessonOptionsPicker', () => {
   })
 })
 
+describe('LessonOptionsPicker: the frameless row (2026-12-21)', () => {
+  const level = (label: RegExp): string | null =>
+    pill(label).querySelector('.meter')?.getAttribute('data-level') ?? null
+
+  it('the model shows how fast it uses the limit as a meter', () => {
+    render(<LessonOptionsPicker value={{ model: 'sonnet', effort: 'high' }} onChange={vi.fn()} />)
+    expect(level(/^model/i)).toBe('2')
+    cleanup()
+    render(<LessonOptionsPicker value={{ model: 'opus', effort: 'high' }} onChange={vi.fn()} />)
+    expect(level(/^model/i)).toBe('3')
+    cleanup()
+    render(<LessonOptionsPicker value={{ model: 'haiku', effort: 'high' }} onChange={vi.fn()} />)
+    expect(level(/^model/i)).toBe('1')
+  })
+
+  it('effort shows how hard it thinks as a meter', () => {
+    render(<LessonOptionsPicker value={{ model: 'sonnet', effort: 'low' }} onChange={vi.fn()} />)
+    expect(level(/^effort/i)).toBe('1')
+    cleanup()
+    render(<LessonOptionsPicker value={{ model: 'sonnet', effort: 'medium' }} onChange={vi.fn()} />)
+    expect(level(/^effort/i)).toBe('2')
+  })
+
+  it('the accessible name stays the words, without the meter', () => {
+    render(<LessonOptionsPicker value={{ model: 'opus', effort: 'low' }} onChange={vi.fn()} />)
+    expect(pill(/^model/i).getAttribute('aria-label')).toBe('Model: Opus')
+  })
+
+  it('nothing in the row is cut with an ellipsis', () => {
+    const { container } = render(
+      <LessonOptionsPicker value={{ model: 'opus', effort: 'low' }} onChange={vi.fn()} />
+    )
+    for (const el of container.querySelectorAll<HTMLElement>('*')) {
+      expect(el.style.textOverflow).not.toBe('ellipsis')
+      expect(getComputedStyle(el).textOverflow).not.toBe('ellipsis')
+    }
+  })
+})
+
 describe('LessonOptionsPicker: style', () => {
   const entry = (id: string, name: string): { id: string; name: string; description: string } => ({
     id,
@@ -250,6 +289,17 @@ describe('LessonOptionsPicker: style', () => {
     )
     expect(pill(/^marking/i).textContent).toContain('Examiner')
     expect(pill(/^pace/i).textContent).toContain('Drill')
+  })
+
+  it('voice, shape and role carry their quiet glyph', () => {
+    render(<LessonOptionsPicker value={base} onChange={vi.fn()} personas={personas} />)
+    expect(pill(/^voice/i).querySelector('.pill-button-icon .glyph')).toBeTruthy()
+    expect(pill(/^shape/i).querySelector('.pill-button-icon .glyph')).toBeTruthy()
+    cleanup()
+    render(
+      <LessonOptionsPicker value={base} onChange={vi.fn()} personas={personas} mode="project" />
+    )
+    expect(pill(/^role/i).querySelector('.pill-button-icon .glyph')).toBeTruthy()
   })
 
   it('offers no style where none applies (writing a paper)', () => {

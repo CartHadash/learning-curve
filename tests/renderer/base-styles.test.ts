@@ -106,9 +106,10 @@ describe('the shared parts (new look, batch 2)', () => {
     expect(block('.start-box:focus-within {')).toMatch(/border-color:\s*var\(--dot\)/)
   })
 
-  it('a setting under a message box is a word on a dashed line, not a pill', () => {
+  it('a setting under a message box is a free word, not a pill (option row 2026-12-21)', () => {
     const word = block('.pill-button {')
-    expect(word).toMatch(/border-bottom:\s*1px dashed var\(--muted\)/)
+    expect(word).toMatch(/border:\s*0/)
+    expect(word).toMatch(/background:\s*none/)
     expect(word).not.toMatch(/border-radius/)
     expect(block('.pill-button:focus-visible {')).toMatch(/outline:\s*2px solid var\(--accent\)/)
   })
@@ -430,5 +431,21 @@ describe('glass on what floats (new look, batch 7)', () => {
     )
     expect(read('tour/tour.css')).toMatch(/--tour-veil: var\(--veil\);/)
     expect(sheets.lesson).toMatch(/\.page-viewer \{[^}]*background: var\(--veil\);/)
+  })
+})
+
+describe('the option row (2026-12-21)', () => {
+  it('stays on one line and never cuts a word', () => {
+    expect(block('.lesson-options {')).toMatch(/flex-wrap:\s*nowrap/)
+    const row = css.slice(css.indexOf('.lesson-options {'), css.indexOf('.menu-options {'))
+    expect(row).not.toMatch(/ellipsis/)
+    expect(block('.pill-button {')).not.toMatch(/border-bottom:\s*1px dashed/)
+  })
+
+  it('a line draws in from the left under the item pointed at', () => {
+    const after = block('.pill-button::after')
+    expect(after).toMatch(/transform:\s*scaleX\(0\)/)
+    expect(after).toMatch(/transform-origin:\s*left/)
+    expect(css).toMatch(/@media \(hover: hover\)[\s\S]*?\.pill-button:hover[^{]*::after/)
   })
 })

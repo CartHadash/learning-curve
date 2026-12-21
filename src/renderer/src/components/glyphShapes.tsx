@@ -300,6 +300,50 @@ export const GLYPHS = {
     </>
   ),
 
+  /* ---- Lesson shapes and practice's marking and pace without a voice's icon (2026-12-21) ---- */
+  /** Balanced: a level beam, and you above its middle. */
+  'style-balanced': (
+    <>
+      <path d="M2.6 6.4h10.8M8 6.4v6.4M5.6 12.8h4.8" />
+      {dot(8, 3.4, 1.3)}
+    </>
+  ),
+  /** Detailed: a page full of lines, and you at the end of the last. */
+  'style-detailed': (
+    <>
+      <path d="M2.6 3.6h10.8M2.6 6.5h10.8M2.6 9.4h10.8M2.6 12.3h5.4" />
+      {dot(11, 12.3, 1.3)}
+    </>
+  ),
+  /** Coach: a ladder of hints, and you on its lowest rung. */
+  'style-coach': (
+    <>
+      <path d="M5 2.5v11M11 2.5v11M5 5.4h6M5 8.4h6" />
+      {dot(8, 11.4, 1.3)}
+    </>
+  ),
+  /** Examiner: the mark, and your answer under it. */
+  'style-examiner': (
+    <>
+      <path d="m2.8 7.8 3 3 7.4-7.4" />
+      {dot(12, 12, 1.3)}
+    </>
+  ),
+  /** Calm: a still sea, and the sun over it. */
+  'style-calm': (
+    <>
+      <path d="M2.5 10.6c1.8-1.5 3.7-1.5 5.5 0s3.7 1.5 5.5 0" />
+      {dot(8, 5, 1.5)}
+    </>
+  ),
+  /** Drill: short questions one after another, and you on the next. */
+  'style-drill': (
+    <>
+      <path d="M2.5 4.6h3M2.5 8h3M2.5 11.4h3M8 4.6h3M8 8h3" />
+      {dot(9.5, 11.4, 1.3)}
+    </>
+  ),
+
   /** One of his own personas: a voice, with you in it. */
   'persona-own': (
     <>
@@ -322,6 +366,16 @@ export function roleGlyph(id: string): GlyphName {
   if (id === 'mentor') return 'persona-guided'
   const name = `role-${id}`
   return name in GLYPHS ? (name as GlyphName) : 'persona-own'
+}
+
+/**
+ * The icon for a lesson shape, a marking or a pace: a voice's own where one fits (Quick, Step by
+ * step), else its own; Exam pace shares Exam coach's stopwatch.
+ */
+export function styleGlyph(id: string): GlyphName {
+  if (id === 'exam-pace') return 'persona-exam-coach'
+  for (const name of [`persona-${id}`, `style-${id}`]) if (name in GLYPHS) return name as GlyphName
+  return 'persona-own'
 }
 
 /** Every icon's name, for the review sheet and tests. */
