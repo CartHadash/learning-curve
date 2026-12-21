@@ -96,6 +96,12 @@ describe('composeBrief', () => {
     }
   })
 
+  it('with exam tools on but no exam date, the greeting counts down to nothing', () => {
+    const b = composeBrief(view({ examDate: null, daysLeft: null }), learning({ examTools: true }))
+    expect(b.text).not.toMatch(/days? to your exams/)
+    expect(b.text).not.toMatch(/null|undefined|NaN/)
+  })
+
   it('names what he learned yesterday, three at most', () => {
     const five = composeBrief(
       view(),

@@ -10,6 +10,7 @@ import { CATALOG } from '../../src/core/subjects/catalog'
 import { TodayService } from '../../src/main/today/today-service'
 import { DeadlinesRepo } from '../../src/main/db/deadlines-repo'
 import { addTrackerRows } from '../fixtures/tracker-rows'
+import { emptyProfile, type StoredProfile } from '../../src/core/profile/profile'
 
 let db: Db
 let today: TodayService
@@ -18,6 +19,7 @@ let subjects: SubjectsRepo
 let marks: MarksRepo
 let sessions: SessionsRepo
 let url: string | null
+let stored: StoredProfile | null
 
 const FEED = (title: string, date: string): string =>
   [
@@ -40,6 +42,7 @@ beforeEach(() => {
   sessions = new SessionsRepo(db)
   settings = new Map()
   url = null
+  stored = { origin: 'existing', profile: emptyProfile(), updatedAt: '' }
   today = new TodayService({
     subjects,
     marks,
@@ -49,7 +52,8 @@ beforeEach(() => {
       set: (k, v) => (v === null ? settings.delete(k) : settings.set(k, v))
     },
     toddleUrl: () => url,
-    deadlines: new DeadlinesRepo(db)
+    deadlines: new DeadlinesRepo(db),
+    profile: () => stored
   })
 })
 
@@ -93,6 +97,7 @@ describe('TodayService', () => {
     url = 'https://example.invalid/cal.ics'
     await today.refreshToddle(async () => FEED('Business IA draft', '20261120'))
     const r = today.get('2026-11-19')
+    // An install from before the setup (no exam date ever asked): the May 2027 session.
     expect(r.daysLeft).toBe(163)
     expect('budget' in r).toBe(false)
     expect(r.deadlines.map((d) => [d.title, d.subject?.name ?? null])).toEqual([
@@ -319,5 +324,57 @@ describe('TodayService in Russian', () => {
     expect(() =>
       today.addDeadline({ title: '', due: '2026-11-20', subjectId: null }, '2026-11-19')
     ).toThrow('Напишите, что нужно сдать.')
+  })
+})
+
+describe('TodayService: the exam countdown', () => {
+  const subject = (
+    name: string,
+    examDate: string | null
+  ): StoredProfile['profile']['subjects'][0] => ({
+    name,
+    level: null,
+    subjectId: null,
+    examDate,
+    goal: null,
+    topic: null,
+    deadlineId: null
+  })
+
+  it('a new learner who gave no exam date gets no countdown, not a made-up one', () => {
+    stored = {
+      origin: 'setup',
+      profile: { ...emptyProfile(), programmeKind: 'a-level' },
+      updatedAt: ''
+    }
+    expect(today.get('2026-12-21')).toMatchObject({ examDate: null, daysLeft: null })
+    stored = null
+    expect(today.get('2026-12-21')).toMatchObject({ examDate: null, daysLeft: null })
+  })
+
+  it('counts to the soonest exam still to come from setup, past ones left out', () => {
+    stored = {
+      origin: 'setup',
+      profile: {
+        ...emptyProfile(),
+        subjects: [
+          subject('History', '2027-06-10'),
+          subject('Maths', '2026-11-01'),
+          subject('Art', '2027-05-20')
+        ]
+      },
+      updatedAt: ''
+    }
+    expect(today.get('2026-12-21')).toMatchObject({ examDate: '2027-05-20', daysLeft: 150 })
+  })
+
+  it('the date he sets in Settings wins over everything', () => {
+    stored = {
+      origin: 'setup',
+      profile: { ...emptyProfile(), subjects: [subject('Art', '2027-05-20')] },
+      updatedAt: ''
+    }
+    today.set({ examDate: '2027-04-01' })
+    expect(today.get('2026-12-21')).toMatchObject({ examDate: '2027-04-01', examDateSet: true })
   })
 })

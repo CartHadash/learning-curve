@@ -4,10 +4,11 @@ import type { Rec } from './recommend'
 /** What the Today panel shows. */
 export interface TodayView {
   date: string
-  examDate: string
-  /** He set the exam date himself (otherwise it is the built-in default). */
+  /** The exam the countdown counts to, or null when there is none to count to (exam-date.ts). */
+  examDate: string | null
+  /** He set the exam date himself in Settings. */
   examDateSet?: boolean
-  daysLeft: number
+  daysLeft: number | null
   /** Due within the next two weeks (holidays and hidden ones left out). */
   deadlines: DeadlineRow[]
   /** At most three suggestions. */

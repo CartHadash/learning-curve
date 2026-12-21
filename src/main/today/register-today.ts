@@ -2,6 +2,7 @@
 import { powerMonitor, safeStorage } from 'electron'
 import type { Db } from '../db/connection'
 import { DeadlinesRepo } from '../db/deadlines-repo'
+import { ProfileRepo } from '../db/profile-repo'
 import type { MarksRepo } from '../db/marks-repo'
 import type { SessionsRepo } from '../db/sessions-repo'
 import type { SubjectsRepo } from '../db/subjects-repo'
@@ -35,7 +36,8 @@ export function registerToday(deps: {
     sessions: deps.sessions,
     settings: settingsStore,
     toddleUrl,
-    deadlines: new DeadlinesRepo(db)
+    deadlines: new DeadlinesRepo(db),
+    profile: () => new ProfileRepo(db).get()
   })
   registerTodayHandlers({
     today: todayService,

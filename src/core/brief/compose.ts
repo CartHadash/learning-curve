@@ -84,9 +84,10 @@ export function composeBrief(
   const dateText = upperFirst(
     date(v.date, locale, { weekday: 'long', day: 'numeric', month: 'long' })
   )
-  const greeting = l.examTools
-    ? phrase('greeting_exam', { date: dateText, count: v.daysLeft })
-    : phrase('greeting', { date: dateText })
+  const greeting =
+    l.examTools && v.daysLeft !== null
+      ? phrase('greeting_exam', { date: dateText, count: v.daysLeft })
+      : phrase('greeting', { date: dateText })
 
   const learnedLine = (): string | null => {
     if (!l.learned) return null

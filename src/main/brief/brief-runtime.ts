@@ -84,7 +84,8 @@ export function makeBrief(
       sessions: new SessionsRepo(db),
       settings: store,
       toddleUrl: () => readSecret(store, 'toddle_url'),
-      deadlines: new DeadlinesRepo(db)
+      deadlines: new DeadlinesRepo(db),
+      profile: () => new ProfileRepo(db).get()
     })
   const graph = new GraphRepo(db)
   const reviews = new ReviewsRepo(db)

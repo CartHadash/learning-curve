@@ -12,13 +12,14 @@ import { deadlineRows, type DeadlineRow } from '../../core/today/deadlines'
 import { isRealDate } from '../../core/common/dates'
 import { parseIcal, type Deadline } from '../../core/today/ical'
 import type { TodayView } from '../../core/today/view'
+import { examDateFor } from '../../core/today/exam-date'
+import type { StoredProfile } from '../../core/profile/profile'
 export type { TodayView }
 import { recommend, type RecommendInput } from '../../core/today/recommend'
 import { daysBefore, recurring } from '../../core/marks/topic-stats'
 import { patternLabel } from '../../core/marks/mistakes'
 import { mainLocale, tMain } from '../language/i18n'
 
-export const DEFAULT_EXAM_DATE = '2027-05-01'
 const DUE_SOON_DAYS = 14
 const TRACK_DAYS = 14
 
@@ -37,6 +38,8 @@ export class TodayService {
       /** His Toddle calendar link, decrypted, or null when not connected. */
       toddleUrl: () => string | null
       deadlines: DeadlinesRepo
+      /** His setup profile, for the exam dates it noted. */
+      profile?: () => StoredProfile | null
     }
   ) {}
 
@@ -165,7 +168,7 @@ export class TodayService {
 
   get(today: string): TodayView {
     const { subjects, marks, settings } = this.deps
-    const examDate = settings.get('exam_date') ?? DEFAULT_EXAM_DATE
+    const examDate = examDateFor(settings.get('exam_date'), this.deps.profile?.() ?? null, today)
     const last = new Date(`${today}T00:00:00Z`)
     last.setUTCDate(last.getUTCDate() + DUE_SOON_DAYS)
     const until = last.toISOString().slice(0, 10)
@@ -268,7 +271,7 @@ export class TodayService {
       date: today,
       examDate,
       examDateSet: settings.get('exam_date') != null,
-      daysLeft: Math.max(0, daysBetween(today, examDate)),
+      daysLeft: examDate ? Math.max(0, daysBetween(today, examDate)) : null,
       deadlines,
       plan,
       mistakes,

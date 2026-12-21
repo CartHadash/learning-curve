@@ -20,7 +20,7 @@ export function ToddleSettings(): JSX.Element | null {
   const show = useCallback((next: TodayView | null | undefined): void => {
     if (!next) return
     setV(next)
-    setExamDate(next.examDate)
+    setExamDate(next.examDate ?? '')
   }, [])
   useEffect(() => {
     void window.lc.invoke('today:get', undefined).then(show, () => undefined)
@@ -106,7 +106,7 @@ export function ToddleSettings(): JSX.Element | null {
               <button
                 className="btn btn-small"
                 aria-label={t('library.toddle.save_exam_date')}
-                disabled={busy || examDate === v.examDate}
+                disabled={busy || !examDate || examDate === v.examDate}
                 onClick={() => run(window.lc.invoke('today:set', { examDate }))}
               >
                 {t('common.save')}
