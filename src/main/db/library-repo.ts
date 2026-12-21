@@ -107,23 +107,16 @@ export class LibraryRepo {
       .id as number
   }
 
+  /**
+   * Files a pass no longer finds (deleted from disk, or in a folder he removed). Each goes the way
+   * `removeDocument` takes it, so its job, past paper, sections and ideas go too: ids are reused,
+   * and anything left behind would attach itself to the next file imported.
+   */
   removeFiles(paths: string[]): void {
     const find = this.db.prepare('SELECT id FROM library_files WHERE path = ?')
-    const attached = this.db.prepare('SELECT 1 FROM session_sources WHERE file_id = ? LIMIT 1')
     for (const p of paths) {
       const r = find.get(p) as Row | undefined
-      if (!r) continue
-      // A file a lesson uses stays, as a file outside his folders, when its folder is removed.
-      if (attached.get(r.id as number)) {
-        this.db.prepare("UPDATE library_files SET folder = '' WHERE id = ?").run(r.id as number)
-        continue
-      }
-      this.clearPages(r.id as number)
-      // Ids are reused: a run marked done would stop the next file with this id being read.
-      this.db
-        .prepare("DELETE FROM graph_runs WHERE kind = 'file' AND source_id = ?")
-        .run(String(r.id))
-      this.db.prepare('DELETE FROM library_files WHERE id = ?').run(r.id as number)
+      if (r) this.removeDocument(r.id as number)
     }
   }
 

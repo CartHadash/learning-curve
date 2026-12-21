@@ -201,6 +201,16 @@ describe('LibraryRepo.removeFiles', () => {
     expect(lib.getFile(id)).toBeNull()
     expect(graph.getRun('file', String(id))).toBeNull()
   })
+
+  it('takes everything an imported file brought with it, as removing it by hand does', () => {
+    const id = fullFile('/files/notes.pdf')
+    lib.removeFiles(['/files/notes.pdf'])
+    expect(count('SELECT COUNT(*) AS n FROM file_jobs WHERE file_id = ?', id)).toBe(0)
+    expect(count('SELECT COUNT(*) AS n FROM past_papers')).toBe(0)
+    expect(count('SELECT COUNT(*) AS n FROM past_questions')).toBe(0)
+    expect(count('SELECT COUNT(*) AS n FROM file_sections WHERE file_id = ?', id)).toBe(0)
+    expect(count("SELECT COUNT(*) AS n FROM provenance WHERE kind = 'file'")).toBe(0)
+  })
 })
 
 describe('PapersRepo.addPastQuestions', () => {
