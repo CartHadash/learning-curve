@@ -1754,8 +1754,17 @@ export class TurnRunner {
       if (doneCard) repo.setDoneCard(sessionId, doneCard)
       if (scope || doneCard) this.emit(sessionId, 'project', projectView(this.session(sessionId)))
       if (givenFiles.size) {
-        for (const [path, content] of givenFiles)
-          this.deps.projects?.writeFile(owner, path, content, true)
+        const projects = this.deps.projects
+        for (const [path, content] of givenFiles) {
+          // He may have edited the file while the turn ran: his edit wins over the tutor's.
+          if (projects?.file(owner, path)?.given === false) continue
+          try {
+            projects?.writeFile(owner, path, content, true)
+          } catch {
+            // A clash or a limit that came up during the turn (a file he added meanwhile): this
+            // file is skipped, and the turn is still saved whole.
+          }
+        }
         this.emit(sessionId, 'project-files', null)
       }
       repo.setTurnState({ sessionId, status: 'idle', pendingCheckId: posedCheckId })

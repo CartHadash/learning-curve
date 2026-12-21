@@ -131,6 +131,41 @@ describe('project_files', () => {
     expect(projects.file(owner(id), 'data.csv')).toMatchObject({ content: 'new', given: true })
   })
 
+  it("an edit he makes while the turn runs wins over the tutor's file, and a clash then is skipped", async () => {
+    const id = project()
+    projects.writeFile(owner(id), 'data.csv', 'old', true)
+    const results: Array<{ text: string; isError?: boolean }> = []
+    const backend = new FakeBackend([
+      async (req) => {
+        results.push(
+          await req.onToolCall('project_files', {
+            files: [
+              { path: 'data.csv', content: 'tutor' },
+              { path: 'Notes.md', content: 'tutor notes' }
+            ]
+          })
+        )
+        // Meanwhile, in the panel: he edits data.csv and adds his own notes.md.
+        projects.editFile(owner(id), 'data.csv', 'mine')
+        projects.writeFile(owner(id), 'notes.md', 'my notes', false)
+        req.onText('Here are the files.')
+        return { sessionId: 'sdk' }
+      }
+    ])
+    const runner = new TurnRunner({
+      repo,
+      backend,
+      emit: (u) => updates.push(u),
+      systemPrompt: 'SYSTEM',
+      projects
+    })
+    await runner.message(id, 'Go on.')
+    expect(results[0].isError).toBeFalsy()
+    expect(projects.file(owner(id), 'data.csv')).toMatchObject({ content: 'mine', given: false })
+    expect(projects.file(owner(id), 'notes.md')).toMatchObject({ content: 'my notes' })
+    expect(repo.getTurnState(id).status).toBe('idle')
+  })
+
   it('a path outside the project is refused', () => {
     const ctx = {
       phase: 'teaching' as const,
