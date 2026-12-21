@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,6 +40,56 @@ describe('scanFolder: unreadable folders', () => {
   it('lists a folder that is not there as unreadable instead of as empty', async () => {
     const dir = join(mkdtempSync(join(tmpdir(), 'lc-scan-')), 'unplugged')
     expect(await scanFolder(dir)).toEqual({ files: [], unreadable: [dir] })
+  })
+
+  it('a subfolder macOS refuses is listed as unreadable, and the rest is still found', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lc-scan-'))
+    mkdirSync(join(dir, 'locked'))
+    writeFileSync(join(dir, 'locked', 'hidden.pdf'), 'x')
+    writeFileSync(join(dir, 'open.pdf'), 'x')
+    chmodSync(join(dir, 'locked'), 0o000)
+    try {
+      const scan = await scanFolder(dir)
+      expect(scan.files.map((f) => f.path)).toEqual([join(dir, 'open.pdf')])
+      expect(scan.unreadable).toEqual([join(dir, 'locked')])
+    } finally {
+      chmodSync(join(dir, 'locked'), 0o755)
+    }
+  })
+
+  it('with the real scan: an unplugged folder keeps its files; removing it from his list drops them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lc-drive-'))
+    writeFileSync(join(dir, 'a.pdf'), 'x')
+    mkdirSync(join(dir, 'Unit 1'))
+    writeFileSync(join(dir, 'Unit 1', 'b.pdf'), 'x')
+    repo.setFolders([dir])
+    const pass = (): Promise<void> => new LibraryIndexer(deps({ scan: scanFolder })).runOnce()
+    await pass()
+    const paths = [join(dir, 'Unit 1', 'b.pdf'), join(dir, 'a.pdf')].sort()
+    expect(
+      repo
+        .listFiles()
+        .map((f) => f.path)
+        .sort()
+    ).toEqual(paths)
+
+    renameSync(dir, dir + '-unplugged') // the drive goes away
+    await pass()
+    expect(
+      repo
+        .listFiles()
+        .map((f) => f.path)
+        .sort()
+    ).toEqual(paths)
+
+    renameSync(dir + '-unplugged', dir) // back again: nothing is read twice
+    const back = deps({ scan: scanFolder })
+    await new LibraryIndexer(back).runOnce()
+    expect(back.reads).toEqual([])
+
+    repo.setFolders([])
+    await pass()
+    expect(repo.listFiles()).toEqual([])
   })
 })
 

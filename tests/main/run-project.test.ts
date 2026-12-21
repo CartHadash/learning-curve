@@ -110,6 +110,29 @@ withPython('runProject: Python', () => {
     expect(r.tests).toEqual([{ name: 'doubles', ok: true }])
   })
 
+  it('stderr never counts as the answer: the right number printed only to stderr fails', async () => {
+    const r = await runner.runProject({
+      language: 'python',
+      files: [{ path: 'main.py', content: 'import sys\nprint(42, file=sys.stderr)\n' }],
+      tests: [{ name: 'prints 42', input: '', expected: '42', match: 'exact' }]
+    })
+    expect(r.tests![0]).toMatchObject({ ok: false })
+  })
+
+  it('a crash still names the error from stderr, and plain Run still shows both streams', async () => {
+    const crash = [{ path: 'main.py', content: 'print("start")\nraise ValueError("bad row")\n' }]
+    const tested = await runner.runProject({
+      language: 'python',
+      files: crash,
+      tests: [{ name: 'runs', input: '', expected: 'start', match: 'exact' }]
+    })
+    expect(tested.tests![0].ok).toBe(false)
+    expect(tested.tests![0].message).toContain('ValueError: bad row')
+    const run = await runner.runProject({ language: 'python', files: crash })
+    expect(run.output).toContain('start')
+    expect(run.output).toContain('ValueError: bad row')
+  })
+
   it('contains match', async () => {
     const r = await runner.runProject({
       language: 'python',

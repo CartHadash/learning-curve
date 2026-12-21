@@ -211,6 +211,21 @@ describe('LibraryRepo.removeFiles', () => {
     expect(count('SELECT COUNT(*) AS n FROM file_sections WHERE file_id = ?', id)).toBe(0)
     expect(count("SELECT COUNT(*) AS n FROM provenance WHERE kind = 'file'")).toBe(0)
   })
+
+  it('a file a lesson uses stays as a row outside his folders, with its text, so the lesson still reads it', () => {
+    const id = fullFile('/files/notes.pdf')
+    const sessions = new SessionsRepo(db)
+    const lesson = sessions.createSession('Stars', 'sonnet')
+    sessions.addSource(lesson.id, id)
+    lib.removeFiles(['/files/notes.pdf'])
+    expect(lib.getFile(id)?.folder).toBe('')
+    expect(lib.readPages(id, [1]).map((p) => p.text)).toEqual(['Stars are born in clouds of gas'])
+    expect(count('SELECT COUNT(*) AS n FROM past_papers')).toBe(0)
+  })
+
+  it('a path that was never in the library is ignored', () => {
+    expect(() => lib.removeFiles(['/nowhere.pdf'])).not.toThrow()
+  })
 })
 
 describe('PapersRepo.addPastQuestions', () => {
