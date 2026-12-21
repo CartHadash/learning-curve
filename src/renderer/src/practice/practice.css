@@ -115,7 +115,6 @@
    vertically on a spring, in and out of one grid cell so the two overlap while it moves. */
 .mode-wheel {
   align-items: center;
-  cursor: ns-resize;
   user-select: none;
   border-radius: 4px;
 }
