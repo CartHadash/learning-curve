@@ -1,6 +1,6 @@
 {
   "name": "learning-curve",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Learning Curve: a personal learning app that teaches anything and tracks IB work.",
   "main": "./out/main/index.js",
   "author": "Learning Curve contributors",

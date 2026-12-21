@@ -20,7 +20,8 @@ From version 0.2.1 on, the app tells you when a new version is out and installs 
 ## Connect an AI
 
 - **Claude.** Lessons on a Claude plan run through Claude Code, which must be installed on your Mac. If it isn't, Settings › AI model shows the command to install it in Terminal; after that, press Check again. The first launch walks you through signing in.
-- **ChatGPT.** In Settings › AI model, find ChatGPT under Subscriptions and press Connect. It opens Codex's own ChatGPT sign-in in your browser, so the app never sees your password.
+- **ChatGPT.** In Settings › AI model, find ChatGPT under Main choices and press Connect. It opens Codex's own ChatGPT sign-in in your browser, so the app never sees your password.
+- **Gemini.** In Settings › AI model, press Set up Gemini under Main choices and paste a free key from Google AI Studio. A Gemini or school subscription doesn't include a key. The free key covers a few lessons a day; Gemini Helium is the one to choose.
 - **An API key.** In Settings › AI model, press Add a provider, pick one and paste its key. The key is stored encrypted, and the app never shows it again in full.
 - **A model on your Mac.** Start Ollama or LM Studio, then choose it in Settings › AI model.
 

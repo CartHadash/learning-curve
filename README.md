@@ -18,7 +18,7 @@
 
 Learning Curve is an agentic harness that teaches you anything, step by step. It finds out what you already know by testing you and plans a lesson from there. It also checks that you understood each step before moving on, and keeps a map of everything you have learned so it can bring ideas back before you forget them.
 
-It works with the AI models you already have: your Claude or ChatGPT subscription, an API key, or a model running on your own Mac. The difference is the harness around them, built specifically for tutoring.
+It works with the AI models you already have: your Claude or ChatGPT subscription, a free Gemini key, an API key, or a model running on your own Mac. The difference is the harness around them, built specifically for tutoring.
 
 ## My inspiration
 
@@ -66,6 +66,7 @@ Everyone learns differently, so the teacher isn't one fixed character. Each less
 - **Voice:** your personal tutor style. Guided, Socratic (inspired by [Jane Street's tutoring skill](https://github.com/janestreet/agent_skills)), Exam coach, Hands-on, Feynman technique (you explain each idea to a classmate who missed the lesson) and Spot the mistake (find the error planted in a worked solution).
 - **Lesson shape:** the size of each step and how much detail. Balanced, Big picture, Step by step, Detailed, Quick and Examples first.
 - **Practice:** how answers are marked (Coach or Examiner) and the pace (Calm, Drill or Exam pace).
+- **Project:** the role your tutor plays while you build something. Mentor checks in often, Supervisor helps only at key steps, Client sets the requirements and may change one, and Rubber duck mostly asks why.
 
 Set your defaults in Settings › Personas and change them from any lesson's menu. You can also write your own: one Markdown file in your personas folder that describes how you want to be taught. Whatever persona you pick, the method stays the same: find your level, plan, and check every step.
 
