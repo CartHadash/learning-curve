@@ -47,16 +47,26 @@ export function checkProjectPath(path: string): string {
   return path
 }
 
+/** A path as the Mac's disk compares it: capitals don't count, nor how an é is put together. */
+export const foldPath = (path: string): string => path.normalize('NFC').toLowerCase()
+
+/** The path among `others` that is the same file as `path` on the Mac's disk, or null. */
+export function samePath(path: string, others: Iterable<string>): string | null {
+  const a = foldPath(path)
+  for (const other of others) if (foldPath(other) === a) return other
+  return null
+}
+
 /**
  * The path among `others` that `path` can't sit beside in a real folder: one that differs only by
  * case (the Mac's disk treats them as one file), or one that needs `path` as a folder (or back:
  * `a` and `a/b`). Null when there is none.
  */
 export function pathClash(path: string, others: Iterable<string>): string | null {
-  const a = path.toLowerCase()
+  const a = foldPath(path)
   for (const other of others) {
     if (other === path) continue
-    const b = other.toLowerCase()
+    const b = foldPath(other)
     if (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)) return other
   }
   return null

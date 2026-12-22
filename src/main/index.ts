@@ -351,13 +351,15 @@ app.whenReady().then(() => {
     if (jobs.length) console.log(`[claude] stopped ${jobs.length} left from last time`)
   })
   let quitting = false
+  // Set once the turn runner is made, below.
+  let turns: Pick<TurnRunner, 'busy' | 'stopAll'> | null = null
   app.on('before-quit', (e) => {
-    if (quitting || !registry.list().length) return
+    if (quitting || (!registry.list().length && !turns?.busy)) return
     e.preventDefault()
     quitting = true
-    void Promise.race([registry.stopAll(), new Promise((r) => setTimeout(r, 3500))]).finally(() =>
-      app.quit()
-    )
+    // A turn on any service undoes itself before the database closes, not only Claude Code's.
+    const stopped = Promise.all([turns?.stopAll(), registry.stopAll()])
+    void Promise.race([stopped, new Promise((r) => setTimeout(r, 3500))]).finally(() => app.quit())
   })
   // Numbers about every Claude run, kept on this Mac (first-run setup design §7).
   const usageRepo = new UsageRepo(db)
@@ -573,6 +575,7 @@ app.whenReady().then(() => {
       fileName: (id) => libraryRepo.getFile(id)?.name ?? null
     })
   })
+  turns = runner
   runner.recoverInterrupted() // undo any turn cut off when the app last closed
   repo.failPendingExchanges() // side answers cut off when the app last closed
   repo.failPendingDemos() // demos cut off when the app last closed

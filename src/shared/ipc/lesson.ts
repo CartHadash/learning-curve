@@ -97,6 +97,8 @@ export interface LessonChannels {
       language: string
       tests?: boolean
       open?: { path: string; content: string }
+      /** With Run: what is typed in while the program runs. */
+      input?: string
     }
     res: {
       output: string

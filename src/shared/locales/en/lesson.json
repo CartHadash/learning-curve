@@ -361,6 +361,8 @@
     "changed": "Changed since the last run",
     "building": "Building and running…",
     "stop": "Stop",
+    "run_input": "Input for Run",
+    "run_input_note": "Typed into the program when you press Run, one line for each time it asks. Tests use their own input.",
     "your_tests": "Your tests",
     "add_test": "Add a test",
     "test_name": "What it checks",

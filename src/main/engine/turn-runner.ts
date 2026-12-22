@@ -91,7 +91,7 @@ import {
   type DoneCard,
   type Scope
 } from '../../core/project/project'
-import type { Owner, ProjectRepo } from '../db/project-repo'
+import { pathClash, samePath, type Owner, type ProjectRepo } from '../db/project-repo'
 import type { ProjectRunRequest, RunResult } from '../code/code-runner'
 import { projectAnswerLines, projectOutline } from '../../core/project/submit'
 import { LIBRARY_TOOLS, libraryAnswerer, type LibraryLookup } from './tools/library'
@@ -419,7 +419,7 @@ export class TurnRunner {
    */
   async message(sessionId: string, text: string, photoPaths: string[] = []): Promise<void> {
     const { repo } = this.deps
-    const t = text.trim()
+    let t = text.trim()
     if (!t && !photoPaths.length) throw new Error(tMain('main.engine.turn.write_something'))
     // Photos ride with this turn only; a queued message is words alone (fix round 3).
     if (photoPaths.length && this.running.has(sessionId))
@@ -428,6 +428,13 @@ export class TurnRunner {
       this.queue.enqueue(sessionId, t)
       this.emit(sessionId, 'queued', this.queue.list(sessionId))
       return
+    }
+    // Words still waiting from a turn that failed go first, in one message with these; left in the
+    // queue they would go out on their own after the reply to this one.
+    const waiting = this.queue.drain(sessionId)
+    if (waiting) {
+      t = [waiting, t].filter(Boolean).join('\n\n')
+      this.emit(sessionId, 'queued', [])
     }
     const pending = repo.pendingCheck(sessionId)
     const photos = photoPaths.length ? photoPaths : undefined
@@ -628,6 +635,13 @@ export class TurnRunner {
     let results: TestResult[] | null = null
     let testsFailed: string | null = null
     if (tests.length && this.deps.runProject) {
+      // The tests are part of the turn: Stop ends them (his answer still goes to the tutor, with
+      // the ones that finished), and what he types meanwhile waits in the queue. Only the window
+      // is told; nothing is undone if the app closes here, so nothing is saved as running.
+      const abort = new AbortController()
+      this.running.add(sessionId)
+      this.aborts.set(sessionId, abort)
+      this.emit(sessionId, 'state', { sessionId, status: 'running', pendingCheckId: null })
       // A run that can't start (a file the disk can't hold beside another, say) still sends his
       // answer: the tutor is told the tests could not run.
       try {
@@ -638,11 +652,15 @@ export class TurnRunner {
               ? { path: f.path, content: answer.code! }
               : { path: f.path, content: f.content }
           ),
-          tests
+          tests,
+          signal: abort.signal
         })
         results = run.tests ?? null
       } catch (e) {
         testsFailed = e instanceof Error ? e.message : String(e)
+      } finally {
+        this.running.delete(sessionId)
+        this.aborts.delete(sessionId)
       }
     }
     // The outline goes again only when it differs from the one this conversation last had.
@@ -883,6 +901,18 @@ export class TurnRunner {
   /** Cancels the running turn, if any. It is undone like a failed turn. */
   stop(sessionId: string): void {
     this.aborts.get(sessionId)?.abort()
+  }
+
+  /** Whether any lesson has a turn going. */
+  get busy(): boolean {
+    return this.running.size > 0
+  }
+
+  /** The app is quitting: every turn is stopped and undone while the database is still open. */
+  async stopAll(timeoutMs = 3000): Promise<void> {
+    await Promise.all(
+      [...this.running].map((id) => this.stopAndWait(id, timeoutMs).catch(() => undefined))
+    )
   }
 
   isRunning(sessionId: string): boolean {
@@ -1564,6 +1594,23 @@ export class TurnRunner {
         // Words streamed in for a refused check leave the screen with it.
         if (teacher && WORDS_TOOLS.has(name) && !posedCheckId) showTeacher(teacherText)
         return { text: v.error, isError: true }
+      }
+      const posed =
+        v.value.name === 'ask_check' || v.value.name === 'pose_problem' ? v.value.args.code : null
+      if (posed?.file && this.deps.projects) {
+        const paths = [
+          ...this.deps.projects.files(practiceCopy ?? owner).map((f) => f.path),
+          ...givenFiles.keys()
+        ]
+        // "Utils.py" is his utils.py on the Mac's disk: the check works on the file he has.
+        const same = samePath(posed.file, paths)
+        const clash = same === null ? pathClash(posed.file, paths) : null
+        if (clash !== null)
+          return {
+            text: `code.file "${posed.file}" can't sit beside ${clash}: a file can't share a name with a folder. Give another name.`,
+            isError: true
+          }
+        if (same !== null) posed.file = same
       }
       replied = true
       // After a learner-facing tool the turn is over: the backend stops without another call.

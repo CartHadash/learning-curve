@@ -703,6 +703,48 @@ describe('free messages', () => {
   })
 })
 
+describe('words left waiting by a failed turn (0.3.1)', () => {
+  it('go out with his next message, in order, and never on their own later', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    let fail!: () => void
+    let began!: () => void
+    const started = new Promise<void>((r) => (began = r))
+    const backend = new FakeBackend([
+      () =>
+        new Promise((_, no) => {
+          fail = () => no(new Error('network down'))
+          began()
+        }),
+      textThenCheck('Both.'),
+      textThenCheck('Extra.')
+    ])
+    const runner = makeRunner(backend)
+    const first = runner.start(s.id)
+    await started
+    await runner.message(s.id, 'typed meanwhile')
+    fail()
+    await first
+    expect(repo.getTurnState(s.id).status).toBe('error')
+    await runner.message(s.id, 'typed after')
+    expect(backend.calls).toHaveLength(2)
+    expect(backend.calls[1].text).toContain('typed meanwhile\n\ntyped after')
+    expect(updates.filter((u) => u.kind === 'queued').at(-1)?.data).toEqual([])
+  })
+
+  it('quitting stops every turn and waits until it is undone', async () => {
+    const s = repo.createSession('Goal', 'sonnet')
+    const held = heldStep()
+    const runner = makeRunner(new FakeBackend([held.step]))
+    const first = runner.start(s.id)
+    await held.started
+    expect(runner.busy).toBe(true)
+    await runner.stopAll()
+    expect(runner.busy).toBe(false)
+    await first
+    expect(repo.getTurnState(s.id).status).toBe('error')
+  })
+})
+
 describe('stop', () => {
   it('cancels the running turn, undoes it, and offers Retry', async () => {
     const s = repo.createSession('Goal', 'sonnet')

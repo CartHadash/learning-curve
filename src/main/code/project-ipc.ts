@@ -121,7 +121,7 @@ export function projectHandlers(deps: ProjectDeps): ProjectHandlers {
         const r = await deps.runner.runProject({
           language: p.language,
           files,
-          ...(tests ? { tests } : {}),
+          ...(tests ? { tests } : p.input ? { stdin: text(p.input, FILE_LIMIT) } : {}),
           signal: abort.signal
         })
         return {
@@ -168,7 +168,16 @@ export function projectHandlers(deps: ProjectDeps): ProjectHandlers {
       if (!folder) return { status: 'cancelled' }
       asked.delete(p.sessionId)
       const files = deps.projects.files(owner).map((f) => ({ path: f.path, content: f.content }))
-      writeProjectFolder(folder, files, language!, displayTitle(s))
+      try {
+        writeProjectFolder(folder, files, language!, displayTitle(s))
+      } catch (e) {
+        console.error('[project] save as folder', e instanceof Error ? e.message : e)
+        const full = (e as { code?: unknown }).code === 'ENOSPC'
+        throw new Error(
+          tMain(`main.data.project.${full ? 'save_no_room' : 'cant_save'}`, { folder }),
+          { cause: e }
+        )
+      }
       return { status: 'saved', folder }
     }
   }

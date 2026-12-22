@@ -212,3 +212,74 @@ describe('submitting a project check', () => {
     )
   })
 })
+
+describe('tests that take long (0.3.1)', () => {
+  it('Stop ends them, words typed meanwhile wait, and the answer still reaches the tutor', async () => {
+    const id = await project()
+    const states: string[] = []
+    let began!: () => void
+    const started = new Promise<void>((r) => (began = r))
+    const slow = new TurnRunner({
+      repo,
+      backend: new Backend(),
+      emit: (u) => {
+        if (u.kind === 'state') states.push((u.data as { status: string }).status)
+      },
+      systemPrompt: 'SYSTEM',
+      projects,
+      runProject: (r) =>
+        new Promise((done) => {
+          r.signal!.addEventListener('abort', () =>
+            done({
+              output: '',
+              ok: false,
+              timedOut: false,
+              ms: 1,
+              tests: r.tests!.map((t) => ({ name: t.name, ok: false, message: 'Not finished' }))
+            })
+          )
+          began()
+        })
+    })
+    const n = texts.length
+    const answer = slow.answer(id, repo.pendingCheck(id)!.id, {
+      code: 'while True: pass',
+      language: 'python'
+    })
+    await started
+    expect(slow.isRunning(id)).toBe(true)
+    expect(states).toEqual(['running'])
+    await slow.message(id, 'It hangs')
+    slow.stop(id)
+    await answer
+    expect(texts[n]).toContain('while True: pass')
+    expect(texts[n]).toContain('Not finished')
+    expect(texts[n + 1]).toContain('It hangs')
+    expect(slow.isRunning(id)).toBe(false)
+  })
+
+  it('a check on Report.py works on the report.py he has', async () => {
+    const id = await project()
+    const text = await submit(id, 'def total(rows):\n    return 6\n')
+    expect(text).toContain('report.py')
+    class Capital extends Backend {
+      async runTurn(req: TurnRequest): Promise<TurnResult> {
+        await req.onToolCall('ask_check', {
+          words: 'Again.',
+          kind: 'code',
+          prompt: 'Fix it.',
+          code: { language: 'python', file: 'Report.py' }
+        })
+        return { sessionId: 'sdk-2' }
+      }
+    }
+    await new TurnRunner({
+      repo,
+      backend: new Capital(),
+      emit: () => undefined,
+      systemPrompt: 'SYSTEM',
+      projects
+    }).message(id, 'Go on.')
+    expect(repo.pendingCheck(id)!.code!.file).toBe('report.py')
+  })
+})

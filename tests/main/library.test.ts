@@ -36,6 +36,15 @@ describe('scanFolder', () => {
   })
 })
 
+describe('scanFolder: a folder past the limit', () => {
+  it('keeps the same files every time, in the order of their names', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lc-scan-'))
+    for (const n of ['d', 'b', 'e', 'a', 'c']) writeFileSync(join(dir, `${n}.pdf`), 'x')
+    const { files } = await scanFolder(dir, { pdf: 3, code: 0 })
+    expect(files.map((f) => f.path)).toEqual(['a', 'b', 'c'].map((n) => join(dir, `${n}.pdf`)))
+  })
+})
+
 describe('scanFolder: unreadable folders', () => {
   it('lists a folder that is not there as unreadable instead of as empty', async () => {
     const dir = join(mkdtempSync(join(tmpdir(), 'lc-scan-')), 'unplugged')

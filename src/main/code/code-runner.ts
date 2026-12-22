@@ -30,7 +30,8 @@ import {
   type KitId,
   type TestResult
 } from '../../core/code/languages'
-import { planProject, planRun, type Step, type Tools } from './commands'
+import { samePath } from '../db/project-repo'
+import { ENTRY_POINTS, planProject, planRun, type Step, type Tools } from './commands'
 import { outputDifference, type IoTest } from '../../core/project/io-test'
 import { execProgram, type Exec } from './toolchains'
 import type { TraceTable } from '../../core/code/trace'
@@ -127,10 +128,15 @@ export interface RunRequest {
 }
 
 /** A whole code project to run: its files, and the io tests to run it against (none: Run). */
+/** After this many tests that ran out of time, the rest are not run. */
+const MAX_SLOW_TESTS = 2
+
 export interface ProjectRunRequest {
   language: string
   files: Array<{ path: string; content: string }>
   tests?: IoTest[]
+  /** With no tests: what is typed in while the program runs (none when left out). */
+  stdin?: string
   /** Stops the run (his Stop button). */
   signal?: AbortSignal
 }
@@ -519,8 +525,17 @@ export class CodeRunner {
    */
   async runProject(req: ProjectRunRequest): Promise<RunResult> {
     const dir = mkdtempSync(join(this.opts.tmp ?? tmpdir(), 'lc-run-'))
+    // "Main.py" is main.py on the Mac's disk, so it is where the program starts here too.
+    const entry = ENTRY_POINTS[req.language]
+    const start = entry
+      ? samePath(
+          entry,
+          req.files.map((f) => f.path)
+        )
+      : null
+    const files = req.files.map((f) => (f.path === start ? { ...f, path: entry } : f))
     try {
-      for (const f of req.files) {
+      for (const f of files) {
         mkdirSync(dirname(join(dir, f.path)), { recursive: true })
         writeFileSync(join(dir, f.path), f.content)
       }
@@ -530,7 +545,7 @@ export class CodeRunner {
       }
       const plan = planProject(
         req.language,
-        req.files.map((f) => f.path),
+        files.map((f) => f.path),
         dir,
         tools
       )
@@ -589,20 +604,23 @@ export class CodeRunner {
       if (!req.tests?.length) {
         const r = await this.exec(
           dir,
-          plan.run,
+          req.stdin === undefined ? plan.run : { ...plan.run, stdin: req.stdin },
           this.maxBytes - Buffer.byteLength(output),
           req.signal
         )
         return { ...r, output: clean(output + r.output), ms: ms + r.ms }
       }
       const tests: TestResult[] = []
+      let slow = 0
       for (const t of req.tests) {
-        if (req.signal?.aborted) {
+        // A program that never ends would take the full time on every test: two are enough to know.
+        if (req.signal?.aborted || slow >= MAX_SLOW_TESTS) {
           tests.push({ name: t.name, ok: false, message: tMain('main.data.code.not_finished') })
           continue
         }
         const r = await this.exec(dir, { ...plan.run, stdin: t.input }, this.maxBytes, req.signal)
         ms += r.ms
+        if (r.timedOut) slow++
         tests.push(this.ioResult(t, r, clean))
       }
       return { output: clean(output), ok: tests.every((t) => t.ok), timedOut: false, ms, tests }

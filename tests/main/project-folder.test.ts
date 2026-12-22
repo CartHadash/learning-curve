@@ -111,3 +111,40 @@ describe('Save as folder', () => {
     expect(folderIsEmpty(root)).toBe(true)
   })
 })
+
+describe('Save as folder: the awkward cases (0.3.1)', () => {
+  it('names each source once some are in folders, quoted for the shell', () => {
+    const c = projectReadme('c', 'T', ['main.c', 'src/my util.c', 'src/util.h'])
+    expect(c).toContain("cc -std=c17 -Wall -I. main.c './src/my util.c' -o program -lm")
+    expect(projectReadme('java', 'T', ['Main.java', 'shop/Cart.java'])).toContain(
+      'javac -d classes Main.java shop/Cart.java'
+    )
+    expect(projectReadme('c', 'T', ['main.c', 'util.c'])).toContain('*.c -o program')
+  })
+
+  it("never writes over a learner's own README or HOW-TO-RUN", async () => {
+    const id = project()
+    const owner = { kind: 'lesson', id } as const
+    projects.writeFile(owner, 'readme.md', 'mine', false)
+    projects.writeFile(owner, 'HOW-TO-RUN.md', 'mine too', false)
+    picked = join(root, 'report')
+    await handlers().saveFolder({ sessionId: id })
+    expect(readFileSync(join(picked, 'readme.md'), 'utf8')).toBe('mine')
+    expect(readFileSync(join(picked, 'HOW-TO-RUN.md'), 'utf8')).toBe('mine too')
+    expect(readFileSync(join(picked, 'HOW-TO-RUN-2.md'), 'utf8')).toContain('python3 main.py')
+  })
+
+  it('a folder that cannot be written says so plainly, without a system code', async () => {
+    const id = project()
+    writeFileSync(join(root, 'file'), 'x')
+    picked = join(root, 'file', 'report')
+    const e = await handlers()
+      .saveFolder({ sessionId: id })
+      .then(
+        () => null,
+        (x: Error) => x
+      )
+    expect(e?.message).toMatch(/couldn't be saved in/)
+    expect(e?.message).not.toMatch(/ENOTDIR|EACCES/)
+  })
+})

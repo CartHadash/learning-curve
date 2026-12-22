@@ -45,6 +45,8 @@ export function ProjectPanel({
   /** Save as folder: a folder that holds something waits for his yes; then where it went. */
   const [notEmpty, setNotEmpty] = useState<string | null>(null)
   const [savedTo, setSavedTo] = useState<string | null>(null)
+  /** What Run types into the program. */
+  const [input, setInput] = useState('')
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<{ path: string; content: string } | null>(null)
   /** His edits, per file, as they stand in the editor (saved a moment later). */
@@ -87,6 +89,8 @@ export function ProjectPanel({
       const saved = await window.lc.invoke('project:save-file', { sessionId, ...p })
       setFiles((fs) => fs.map((f) => (f.path === saved.path ? saved : f)))
     } catch (e) {
+      // Kept for the next save (a keystroke, a run, another file), unless he has typed since.
+      pending.current ??= p
       setError(errorText(e))
     }
   }, [sessionId])
@@ -112,6 +116,7 @@ export function ProjectPanel({
         sessionId,
         language,
         tests: withTests,
+        ...(!withTests && input ? { input } : {}),
         ...(openPath ? { open: { path: openPath, content: draft } } : {})
       })
       setLast({
@@ -241,6 +246,17 @@ export function ProjectPanel({
           </>
         )}
       </div>
+
+      <details className="project-input">
+        <summary>{t('lesson.project.run_input')}</summary>
+        <textarea
+          aria-label={t('lesson.project.run_input')}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          rows={3}
+        />
+        <p className="muted small">{t('lesson.project.run_input_note')}</p>
+      </details>
 
       {error && <div className="error-text">{error}</div>}
       {last && (

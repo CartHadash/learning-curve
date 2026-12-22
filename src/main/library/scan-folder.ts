@@ -42,6 +42,9 @@ export async function scanFolder(folder: string, limits: ScanLimits = LIMITS): P
     let entries
     try {
       entries = await readdir(dir, { withFileTypes: true })
+      // The disk gives names in no fixed order: sorted, a folder past the limit keeps the same
+      // files from one pass to the next instead of dropping some and reading others again.
+      entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     } catch {
       unreadable.push(dir) // its files are kept, not removed, until it can be read again
       return

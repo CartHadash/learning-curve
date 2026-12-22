@@ -7,7 +7,9 @@ import {
   ProjectLimitError,
   FILE_LIMIT,
   PROJECT_LIMIT,
-  type Owner
+  type Owner,
+  pathClash,
+  samePath
 } from '../../src/main/db/project-repo'
 
 let db: Db
@@ -165,5 +167,14 @@ describe('ProjectRepo', () => {
     expect(() => repo.writeFile(lesson, 'f0.txt', chunk, true)).not.toThrow()
     expect(FILE_LIMIT).toBe(64 * 1024)
     expect(PROJECT_LIMIT).toBe(512 * 1024)
+  })
+})
+
+describe('names the Mac treats as one file (0.3.1)', () => {
+  it('capitals and an é put together differently are the same name', () => {
+    expect(samePath('Utils.py', ['utils.py'])).toBe('utils.py')
+    expect(samePath('caf\u00e9.py', ['cafe\u0301.py'])).toBe('cafe\u0301.py')
+    expect(pathClash('caf\u00e9.py', ['cafe\u0301.py'])).toBe('cafe\u0301.py')
+    expect(samePath('util.py', ['utils.py'])).toBeNull()
   })
 })

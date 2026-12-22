@@ -138,6 +138,21 @@ describe('ProjectPanel', () => {
     })
   })
 
+  it('Run sends what he typed as input, and Run tests does not (0.3.1)', async () => {
+    render(<ProjectPanel sessionId="s1" language="python" onClose={() => undefined} />)
+    await screen.findByText('data.csv')
+    fireEvent.change(screen.getByLabelText('Input for Run'), { target: { value: 'Ada' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+    await waitFor(() => expect(finishRun).not.toBeNull())
+    finishRun!({ output: 'Hi', ok: true, timedOut: false, ms: 1 })
+    await screen.findByText('Hi')
+    fireEvent.click(screen.getByRole('button', { name: 'Run tests' }))
+    await waitFor(() => expect(calls.filter(([c]) => c === 'project:run')).toHaveLength(2))
+    const [run, tests] = calls.filter(([c]) => c === 'project:run').map(([, r]) => r)
+    expect(run).toMatchObject({ input: 'Ada' })
+    expect(tests).not.toHaveProperty('input')
+  })
+
   it('the close button closes it', async () => {
     const onClose = vi.fn()
     render(<ProjectPanel sessionId="s1" language="python" onClose={onClose} />)

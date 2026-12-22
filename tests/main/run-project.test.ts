@@ -316,3 +316,50 @@ withJava('runProject: Java', () => {
     expect(r.output.trim().split('\n').at(-1)).toBe('Hello, Ada')
   }, 90_000)
 })
+
+withPython('runProject: awkward programs (0.3.1)', () => {
+  const quick = new CodeRunner({
+    python: () => PY,
+    kits,
+    typescript: createRequire(import.meta.url).resolve('typescript'),
+    node: process.execPath,
+    tmp: root,
+    timeoutMs: 700
+  })
+
+  it('Run types in the input it is given', async () => {
+    const r = await runner.runProject({
+      language: 'python',
+      files: [{ path: 'main.py', content: 'print("Hi " + input())\n' }],
+      stdin: 'Ada\n'
+    })
+    expect(r).toMatchObject({ ok: true, output: 'Hi Ada\n' })
+  })
+
+  it('starts at Main.py as at main.py', async () => {
+    const r = await runner.runProject({
+      language: 'python',
+      files: [{ path: 'Main.py', content: 'print(7)\n' }]
+    })
+    expect(r).toMatchObject({ ok: true, output: '7\n' })
+  })
+
+  it('gives up after two tests that never end, instead of waiting for all', async () => {
+    const test = (
+      name: string
+    ): { name: string; input: string; expected: string; match: 'exact' } => ({
+      name,
+      input: '',
+      expected: '1',
+      match: 'exact'
+    })
+    const r = await quick.runProject({
+      language: 'python',
+      files: [{ path: 'main.py', content: 'while True:\n    pass\n' }],
+      tests: ['a', 'b', 'c', 'd'].map(test)
+    })
+    expect(r.tests!.map((t) => t.ok)).toEqual([false, false, false, false])
+    expect(r.tests![2].message).toMatch(/Not finished/)
+    expect(r.tests![1].message).not.toMatch(/Not finished/)
+  }, 60_000)
+})

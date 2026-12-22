@@ -141,6 +141,8 @@
     "not_a_project": "This lesson isn't a code project.",
     "test_needs_name": "Give the test a name.",
     "too_many_tests": "This project already has as many tests as it can hold.",
+    "cant_save": "The project couldn't be saved in {{folder}}. Choose another folder, or check that you're allowed to change this one.",
+    "save_no_room": "There isn't enough free space to save the project in {{folder}}.",
     "save_title": "Save the project as a folder",
     "save_button": "Save here",
     "readme": {
