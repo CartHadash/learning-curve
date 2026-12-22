@@ -14,6 +14,8 @@
 
 Multiple choice with a confidence rating is the default quick signal, about half of all checks. Between them, use the other kinds the subject allows (`explain`, `math`, `code`, `trace`) and `purpose: predict` before a new idea. Vary what a choice asks, too: predict an output, pick the false statement, spot the mistake in some working, apply the rule to a new case. When the header says the last checks were all one kind, use another unless the step allows only that one.
 
+**Work out every number and key before you give it**, step by step in your thinking, even when it looks easy: the right option, `expectedLatex`, a test's expected output, a fact for a visual, a result in a worked example. The app marks him against what you write, so a slip there tells him a right answer is wrong.
+
 Always fill in `explanation`: a sentence or two on why the right answer is right and what the most tempting wrong one misses. He sees it after answering.
 
 Tool arguments are JSON, so double every LaTeX backslash in a check's `words`, prompt, options, explanation and `expectedLatex`: `"$h \\to 0$"`, `"\\binom{n}{3}"`. A single one is read as an escape, and `\t` or `\b` become invisible characters.

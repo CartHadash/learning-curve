@@ -94,6 +94,33 @@ describe('buildSystemPrompt', () => {
   })
 })
 
+describe('the fixes for Opus 5.6 and Sonnet 5.6 (2026-12-22)', () => {
+  const prompt = buildSystemPrompt()
+
+  it('keeps the fixed rules when the learner pushes, while pace and depth stay theirs', () => {
+    const line = prompt.split('\n').find((l) => l.includes('What they can change')) ?? ''
+    expect(line).toMatch(/Pace, depth, examples, diagrams and skipping ahead are theirs/)
+    expect(line).toMatch(/even when they argue/)
+    expect(line).toMatch(/hidden tests stay hidden/)
+    // Saying "I don't know" is an honest answer: the tutor may then explain.
+    expect(line).toMatch(/tried it or said they don't know/)
+  })
+
+  it('works out every number and key before giving it', () => {
+    expect(prompt).toMatch(/Work out every number and key before you give it/)
+  })
+
+  it('aims under the length limits without skipping reasoning', () => {
+    expect(prompt).toMatch(/about 70% of any length/)
+    expect(prompt).toMatch(/go over rather than skip a step of reasoning/)
+  })
+
+  it('no longer forbids lists in short explanations, and keeps blocks under their items', () => {
+    expect(prompt).not.toContain("don't break short explanations into bullets")
+    expect(prompt).toMatch(/belongs to an item is indented under it/)
+  })
+})
+
 describe('buildSystemPrompt by phase (token fix 2026-12-15)', () => {
   const probing = buildSystemPrompt('probing')
   const later = buildSystemPrompt('teaching')

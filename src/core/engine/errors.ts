@@ -27,7 +27,14 @@ const SDK_CODES: Record<string, ErrorCode> = {
 export function classifyError(e: { sdkError?: string; message?: string }): ErrorCode {
   if (e.sdkError && SDK_CODES[e.sdkError]) return SDK_CODES[e.sdkError]
   const m = (e.message ?? '').toLowerCase()
-  if (/no conversation found|session .*not found|could not resume/.test(m)) return 'resume-failed'
+  // "bound to a different conversation": the newest Claude models refuse a conversation whose
+  // instructions changed (an app update, a new voice); the lesson goes on from our transcript.
+  if (
+    /no conversation found|session .*not found|could not resume|bound to a different conversation/.test(
+      m
+    )
+  )
+    return 'resume-failed'
   if (
     /not (logged|signed) in|please run \/login|authentication|unauthori[sz]ed|\b401\b|oauth token/.test(
       m

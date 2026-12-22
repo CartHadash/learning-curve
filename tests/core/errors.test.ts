@@ -12,6 +12,15 @@ describe('classifyError', () => {
     expect(classifyError({ sdkError: 'unknown' })).toBe('other')
   })
 
+  it('a conversation refused because its instructions changed goes on from the transcript', () => {
+    expect(
+      classifyError({
+        message:
+          'API Error: 400 messages.1.content.0: thinking block is bound to a different conversation'
+      })
+    ).toBe('resume-failed')
+  })
+
   it('falls back to the message text', () => {
     expect(classifyError({ message: 'Error: not logged in. Please run /login' })).toBe('signed-out')
     expect(classifyError({ message: 'Claude AI usage limit reached|1794920000' })).toBe('quota')
