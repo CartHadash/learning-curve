@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { strayFiles } from '../../scripts/after-pack.cjs'
 
 describe('electron-builder config', () => {
   const text = readFileSync('electron-builder.yml', 'utf8')
@@ -18,13 +19,24 @@ describe('electron-builder config', () => {
       expect(text).toContain(`'!node_modules/@openai/codex-${other}/**'`)
   })
 
-  it('never packs a log file (a log still being written shifts every file after it)', () => {
-    expect(text).toContain("  - '!**/*.log'")
+  it('names what goes in the app, so working files in the repo never ship', () => {
+    const files = text.slice(text.indexOf('files:\n'), text.indexOf('asarUnpack:'))
+    const packed = [...files.matchAll(/^ {2}- (.+)$/gm)].map((m) => m[1])
+    expect(packed.filter((p) => !p.startsWith("'!"))).toEqual([
+      'out/**',
+      'resources/**',
+      'LICENSE',
+      'NOTICE'
+    ])
   })
 
-  it('never packs an earlier build (dist, dist-trial…), which made a 5 GB app', () => {
-    expect(text).toContain("  - '!dist/**'")
-    expect(text).toContain("  - '!dist-*/**'")
+  it('stops a build that holds anything else', () => {
+    const own = ['/LICENSE', '/node_modules/x/index.js', '/out/main/index.js', '/package.json']
+    expect(strayFiles(own)).toEqual([])
+    expect(strayFiles([...own, '/scripts/a.mjs', '/scripts/b.mjs', '/.claude/x'])).toEqual([
+      '.claude',
+      'scripts'
+    ])
   })
 
   it("brings TypeScript's own lib.*.d.ts files, which the default filter leaves out", () => {

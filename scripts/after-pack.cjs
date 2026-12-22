@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- a CommonJS hook electron-builder loads */
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/explicit-function-return-type -- a CommonJS hook electron-builder loads */
 /**
  * electron-builder's afterPack hook: sets Electron's fuses (switches compiled into the Electron
  * binary) in the packed app, before it is signed. They close ways to run other code through the
@@ -14,11 +14,22 @@
  * waits for a build that is opened and tried by hand.
  *
  * It also stops a build that lacks the Node.js JavaScript and TypeScript lessons run in
- * (scripts/fetch-node.mjs): without it those languages would never run in that copy.
+ * (scripts/fetch-node.mjs): without it those languages would never run in that copy. And it stops
+ * a build whose app.asar holds anything but the app's own files, so no working file is shipped.
  */
 const { accessSync, constants } = require('node:fs')
 const { join } = require('node:path')
+const { listPackage } = require('@electron/asar')
 const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses')
+
+const APP_FILES = ['LICENSE', 'NOTICE', 'node_modules', 'out', 'package.json', 'resources']
+
+/** The top-level names in app.asar (paths like `/out/main/index.js`) that don't belong there. */
+function strayFiles(paths) {
+  const names = new Set(paths.map((p) => p.split(/[\\/]/).filter(Boolean)[0]))
+  return [...names].filter((name) => name && !APP_FILES.includes(name)).sort()
+}
+exports.strayFiles = strayFiles
 
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return
@@ -29,6 +40,8 @@ exports.default = async function afterPack(context) {
   } catch {
     throw new Error(`${node} is missing or not executable: run \`npm run fetch:node\` first.`)
   }
+  const stray = strayFiles(listPackage(join(app, 'Contents/Resources/app.asar')))
+  if (stray.length) throw new Error(`app.asar holds files that must not ship: ${stray.join(', ')}.`)
   await flipFuses(app, {
     version: FuseVersion.V1,
     // electron-builder signs the app after this hook; this keeps an unsigned arm64 build runnable.
