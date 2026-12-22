@@ -37,19 +37,25 @@ export function DeadlinesScreen(props: {
 
   useEffect(() => {
     let live = true
-    const load = (): void =>
+    let day = localDate()
+    const load = (): void => {
+      day = localDate()
       void window.lc
         .invoke('deadlines:list', undefined)
         .then((r) => live && setRows(r ?? []))
         .catch((e: unknown) => live && setError(clean(e)))
+      void window.lc
+        .invoke('countdown:fading', undefined)
+        .then((f) => live && setFading(f ?? {}))
+        .catch(() => undefined)
+    }
     load()
+    window.addEventListener('focus', load)
+    // Left open past midnight: "today" moves on without him coming back to the window.
+    const midnight = setInterval(() => localDate() !== day && load(), 60_000)
     void window.lc
       .invoke('subjects:list', undefined)
       .then((s) => live && setSubjects(s ?? []))
-      .catch(() => undefined)
-    void window.lc
-      .invoke('countdown:fading', undefined)
-      .then((f) => live && setFading(f ?? {}))
       .catch(() => undefined)
     const off = window.lc.on('turn:update', (u) => {
       if (u.kind === 'today') load()
@@ -57,6 +63,8 @@ export function DeadlinesScreen(props: {
     return () => {
       live = false
       off()
+      window.removeEventListener('focus', load)
+      clearInterval(midnight)
     }
   }, [])
 

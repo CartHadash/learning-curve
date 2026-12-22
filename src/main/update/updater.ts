@@ -64,6 +64,11 @@ export interface UpdaterDeps {
   send: (state: UpdateState) => void
 }
 
+/** "Later" keeps an offer away for three days. */
+const SNOOZE = 3 * 24 * 60 * 60 * 1000
+/** The swap script waits a minute for the app to quit, then opens the dmg; a little after that. */
+const QUIT_LIMIT = 65_000
+
 class UpdateError extends Error {
   constructor(readonly reason: 'network' | 'unsigned' | 'manual' | 'disk') {
     super(reason)
@@ -136,10 +141,21 @@ export class Updater {
     const update = readRelease(await res.json(), this.d.arch, this.d.feed !== undefined)
     if (!update || !isNewer(this.d.version, update.version) || this.busy) return
     this.offer = update
+    // A failure he hasn't dismissed stays: it may be telling him to drag the app across by hand.
+    if (this.state.step === 'failed' || this.state.step === 'installing') return
+    if (this.snoozed(update.version)) return
     this.set({ step: 'available', version: update.version, page: update.page })
   }
 
+  /** He pressed Later on this version less than SNOOZE ago. A newer version is offered at once. */
+  private snoozed(version: string): boolean {
+    const [what, until] = (this.d.settings.get('update_later') ?? '').split('|')
+    return what === version && Date.now() < Number(until)
+  }
+
   dismiss(): void {
+    if (this.state.step === 'available')
+      this.d.settings.set('update_later', `${this.state.version}|${Date.now() + SNOOZE}`)
     if (this.state.step !== 'downloading' && this.state.step !== 'installing')
       this.set({ step: 'none' })
   }
@@ -190,6 +206,8 @@ export class Updater {
         '/usr/bin/open'
       ])
       this.d.quit()
+      // Still here after the script gave up waiting: say so instead of "installing" for ever.
+      setTimeout(() => void this.stillHere(update.version), QUIT_LIMIT).unref()
     } catch (e) {
       const reason = e instanceof UpdateError ? e.reason : diskFull(e) ? 'disk' : 'network'
       // The dmg is kept only when it was opened for a drag by hand; otherwise it would sit there
@@ -199,6 +217,12 @@ export class Updater {
     } finally {
       this.busy = false
     }
+  }
+
+  private async stillHere(version: string): Promise<void> {
+    if (this.state.step !== 'installing') return
+    await this.readLastSwap()
+    if (this.state.step === 'installing') this.set({ step: 'failed', version, reason: 'manual' })
   }
 
   private get logPath(): string {

@@ -220,3 +220,30 @@ describe('choosing a subject on the list (2026-12-07)', () => {
     )
   })
 })
+
+describe('DeadlinesScreen: a day later (0.3.1)', () => {
+  it('loads again on coming back to the window, and when midnight passes', async () => {
+    const invoke = mount()
+    render(<DeadlinesScreen onStartLesson={vi.fn()} onOpenSettings={vi.fn()} />)
+    await screen.findByText('Maths IA draft')
+    const loads = (): number => invoke.mock.calls.filter(([c]) => c === 'deadlines:list').length
+    const n = loads()
+    fireEvent(window, new Event('focus'))
+    expect(loads()).toBe(n + 1)
+    cleanup()
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(2026, 11, 22, 23, 59, 30))
+      const later = mount()
+      render(<DeadlinesScreen onStartLesson={vi.fn()} onOpenSettings={vi.fn()} />)
+      const count = (): number => later.mock.calls.filter(([c]) => c === 'deadlines:list').length
+      expect(count()).toBe(1)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(count()).toBe(2)
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(count()).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

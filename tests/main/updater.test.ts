@@ -231,4 +231,48 @@ describe('Updater', () => {
     expect(readdirSync(d.dir)).toEqual([])
     expect(d.settings.get('update_installing')).toBeNull()
   })
+
+  it('a check never takes away a failure he has not dismissed (0.3.1)', async () => {
+    const { updater } = setUp({ bundle: null })
+    await updater.check()
+    await updater.install()
+    await updater.check()
+    expect(updater.current).toMatchObject({ step: 'failed', reason: 'manual' })
+    updater.dismiss()
+    await updater.check()
+    expect(updater.current).toMatchObject({ step: 'available' })
+  })
+
+  it('Later keeps that version away for three days, and no longer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const { updater } = setUp()
+      await updater.check()
+      updater.dismiss()
+      await updater.check()
+      expect(updater.current).toEqual({ step: 'none' })
+      vi.setSystemTime(Date.now() + 3 * 24 * 3600_000 + 1)
+      await updater.check()
+      expect(updater.current).toMatchObject({ step: 'available', version: '0.2.2' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('an app that never quits stops saying "installing"', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const { updater } = setUp()
+      await updater.check()
+      await updater.install()
+      expect(updater.current).toMatchObject({ step: 'installing' })
+      await vi.advanceTimersByTimeAsync(70_000)
+      vi.useRealTimers()
+      await vi.waitFor(() =>
+        expect(updater.current).toMatchObject({ step: 'failed', reason: 'manual' })
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
