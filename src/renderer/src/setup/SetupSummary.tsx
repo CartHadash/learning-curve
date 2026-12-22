@@ -1,6 +1,7 @@
 import type { CSSProperties, JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProfileView } from '../../../shared/ipc'
+import { fullName } from '../subjects/errors'
 
 /** "May 2027" from "2027-05-04", in the app's language. */
 function examMonth(date: string, language: string): string {
@@ -42,7 +43,7 @@ export function SetupSummary({
       <ul className="setup-subjects" aria-label={t('setup.summary.subjects')}>
         {profile.subjects.map((s, i) => (
           <li key={`${s.name}-${i}`} className="setup-subject">
-            <span>{s.level ? `${s.name} ${s.level}` : s.name}</span>
+            <span>{fullName(s)}</span>
             <span
               className="setup-subject-dot"
               aria-hidden="true"

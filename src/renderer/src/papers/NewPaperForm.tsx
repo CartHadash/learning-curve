@@ -79,7 +79,10 @@ export function NewPaperForm({
           initial.subjectName)
       : (subjects[0] ?? '')
   )
-  const [paper, setPaper] = useState('Paper 1')
+  /** Null until he types: "Paper 1" is an IB name, so other learners start from a plain one. */
+  const [typedPaper, setPaper] = useState<string | null>(null)
+  const [ib, setIb] = useState(true)
+  const paper = typedPaper ?? (ib ? 'Paper 1' : t('papers.new_paper.default_name'))
   const [minutes, setMinutes] = useState('60')
   const [calculator, setCalculator] = useState(false)
   const [mix, setMix] = useState<NewPaperRequest['mix']>(subjects.length ? 'mixed' : 'new')
@@ -96,6 +99,10 @@ export function NewPaperForm({
     void window.lc
       .invoke('lesson-options:defaults', undefined)
       .then((o) => o && setOptions(o))
+      .catch(() => undefined)
+    void window.lc
+      .invoke('profile:get', undefined)
+      .then((p) => p && setIb(p.ib))
       .catch(() => undefined)
     void window.lc
       .invoke('subjects:list', undefined)

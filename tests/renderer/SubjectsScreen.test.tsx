@@ -197,3 +197,31 @@ describe('SubjectsScreen', () => {
     expect(invoke).toHaveBeenCalledWith('marks:delete-result', { id: 2 })
   })
 })
+
+describe('SubjectsScreen: a topic list that never came (0.3.1)', () => {
+  it('says so, asks the tutor again, and lets him add the first topic himself', async () => {
+    const lost = { ...subjectsList()[0], id: 'film', name: 'Film', draft: true, topics: [] }
+    const before = invoke.getMockImplementation()! as (c: string, r: unknown) => Promise<unknown>
+    invoke.mockImplementation(async (channel: string, req: unknown) =>
+      channel === 'subjects:list'
+        ? [lost]
+        : channel === 'subjects:redraft'
+          ? { ok: false }
+          : before(channel, req)
+    )
+    render(<SubjectsScreen />)
+    fireEvent.click(await screen.findByRole('button', { name: /Film/ }))
+    expect(await screen.findByText(/no topics yet/)).toBeTruthy()
+    expect(screen.queryByText(/The tutor wrote this topic list/)).toBeNull()
+    fireEvent.click(screen.getByText('Ask the tutor again'))
+    expect(await screen.findByText(/couldn't draft the list/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Add a topic'))
+    fireEvent.change(screen.getByLabelText('Topic name'), { target: { value: 'Editing' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add topic' }))
+    expect(invoke).toHaveBeenCalledWith('subjects:add-topic', {
+      subjectId: 'film',
+      area: 'Film',
+      name: 'Editing'
+    })
+  })
+})

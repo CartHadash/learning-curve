@@ -132,6 +132,9 @@ export function registerSubjectListHandlers(deps: SubjectListDeps): void {
     id: addSubject(deps, text(p?.name, 'name'), typeof p?.level === 'string' ? p.level : null)
   }))
   handle('subjects:remove', (p) => removeSubject(deps, text(p?.id, 'subject')))
+  handle('subjects:redraft', async (p) => ({
+    ok: (await deps.redraft?.(text(p?.id, 'subject'))) === 'drafted'
+  }))
 }
 
 /** The lessons a practice session's ideas came from, so it can start with their tags. */

@@ -2,7 +2,8 @@
  * Drafts the topic list of a new subject that no catalogue template covers (first-run setup design
  * 2026-12-04, §5): one short Haiku run per subject, one at a time. It works from Claude's own
  * knowledge or, when the person gave a syllabus file, from that file alone. A run that does not
- * end in save_topics changes nothing; Settings › Subjects still lets him add topics by hand.
+ * end in save_topics changes nothing: the subject's page offers Try again, the next launch tries
+ * once more (register-setup.ts), and he can always add topics by hand.
  */
 import type { SubjectsRepo } from '../db/subjects-repo'
 import type { ModelBackend, ToolResult, TurnImage } from '../engine/model-backend'
@@ -46,6 +47,8 @@ const saveTopicsSchema = z.object(saveTopicsShape)
 
 export class SubjectDrafter {
   private chain: Promise<unknown> = Promise.resolve()
+  /** Drafts waiting or running, by subject: asking twice for one waits for the same run. */
+  private readonly going = new Map<string, Promise<'drafted' | 'failed'>>()
 
   constructor(
     private readonly deps: {
@@ -53,12 +56,26 @@ export class SubjectDrafter {
       library?: DraftLibrary
       subjects: SubjectsRepo
       programme: () => { programme: string | null; stage: string | null }
+      /** A list was saved: screens showing the subject load again. */
+      onDrafted?: () => void
     }
   ) {}
 
   /** Adds jobs to the line; they run one after another in the background. */
   queue(jobs: DraftJob[]): void {
-    for (const job of jobs) this.chain = this.chain.then(() => this.draft(job))
+    for (const job of jobs) void this.request(job)
+  }
+
+  /** Adds one job to the line and says how it went, for the page's Try again. */
+  request(job: DraftJob): Promise<'drafted' | 'failed'> {
+    const already = this.going.get(job.subjectId)
+    if (already) return already
+    const run = this.chain
+      .then(() => this.draft(job))
+      .finally(() => this.going.delete(job.subjectId))
+    this.going.set(job.subjectId, run)
+    this.chain = run.catch(() => undefined)
+    return run
   }
 
   /** Resolves when everything queued so far has finished. */
@@ -152,6 +169,7 @@ export class SubjectDrafter {
       // Quiet by design: the subject stays as it is.
       return 'failed'
     }
+    if (saved) this.deps.onDrafted?.()
     return saved ? 'drafted' : 'failed'
   }
 }

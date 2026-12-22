@@ -238,3 +238,34 @@ describe('SubjectDrafter', () => {
     expect(subjects.topics('chem').length).toBe(3)
   })
 })
+
+describe('a topic list that never came (0.3.1)', () => {
+  it('is found again, asked for once however often he presses, and tells the screens', async () => {
+    let told = 0
+    const backend = new Fake([
+      async () => {
+        throw new Error('no key')
+      },
+      async (req) => {
+        await req.onToolCall('save_topics', AREAS)
+        return { sessionId: 's' }
+      }
+    ])
+    const d = new SubjectDrafter({
+      backend,
+      subjects,
+      programme: () => ({ programme: null, stage: null }),
+      onDrafted: () => told++
+    })
+    const job = { subjectId: 'physics', fileId: null }
+    expect(await d.request(job)).toBe('failed')
+    expect(subjects.undrafted().map((s) => s.id)).toEqual(['physics'])
+    expect(await Promise.all([d.request(job), d.request(job)])).toEqual(['drafted', 'drafted'])
+    expect(backend.calls).toHaveLength(2)
+    expect(told).toBe(1)
+    expect(subjects.undrafted()).toEqual([])
+    // A list he emptied himself is his choice.
+    for (const t of subjects.topics('physics')) subjects.removeTopic(t.id)
+    expect(subjects.undrafted()).toEqual([])
+  })
+})

@@ -48,6 +48,7 @@ export function SubjectView({
   const [adding, setAdding] = useState<{ area: string; name: string } | null>(null)
   const [editing, setEditing] = useState<{ component: string; lower: string[] } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [drafting, setDrafting] = useState(false)
 
   const load = useCallback(() => {
     void window.lc.invoke('boundaries:get', { subjectId: subject.id }).then(setBoundaries)
@@ -85,6 +86,20 @@ export function SubjectView({
     return p ? [{ topic, p }] : []
   })
   const grades = subject.grading === 'letter' ? LETTERS : subject.grading === 'none' ? [] : NUMERIC
+
+  const redraft = async (): Promise<void> => {
+    setMessage(null)
+    setDrafting(true)
+    try {
+      const r = await window.lc.invoke('subjects:redraft', { id: subject.id })
+      if (r?.ok) onChanged()
+      else setMessage(t('library.subject.redraft_failed'))
+    } catch (e) {
+      setMessage(clean(e))
+    } finally {
+      setDrafting(false)
+    }
+  }
 
   const remove = async (topic: Topic): Promise<void> => {
     setRemoving(null)
@@ -154,113 +169,140 @@ export function SubjectView({
             <span className="fold-n">{subject.topics.length}</span>
           </summary>
           <div className="fold-body">
-            {subject.draft && <p className="muted small">{t('library.subject.draft_note')}</p>}
-            <table className="chains-table topics-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t('library.subject.col_code')}</th>
-                  <th scope="col">{t('library.subject.col_topic')}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {areas.map(([area, areaName]) => [
-                  <tr key={`area-${area}`} className="area-row">
-                    <th colSpan={3} scope="colgroup">
-                      {areaName}
-                    </th>
-                  </tr>,
-                  ...subject.topics
-                    .filter((topic) => topic.area === area)
-                    .map((topic) => (
-                      <tr key={topic.id}>
-                        <td className="topic-code muted">{topic.code}</td>
-                        <td>
-                          {renaming?.id === topic.id ? (
-                            <input
-                              aria-label={t('library.subject.new_name_for', { name: topic.name })}
-                              value={renaming.name}
-                              autoFocus
-                              onChange={(e) => setRenaming({ id: topic.id, name: e.target.value })}
-                            />
-                          ) : (
-                            <span>{topic.name}</span>
-                          )}
-                          {notes.get(topic.id)?.note && (
-                            <p className="muted small topic-note">{notes.get(topic.id)!.note}</p>
-                          )}
-                        </td>
-                        <td className="topic-actions">
-                          {renaming?.id === topic.id ? (
-                            <>
-                              <button
-                                className="btn btn-small"
-                                onClick={() =>
-                                  act(window.lc.invoke('subjects:rename-topic', renaming), () =>
-                                    setRenaming(null)
-                                  )
+            {subject.draft && subject.topics.length > 0 && (
+              <p className="muted small">{t('library.subject.draft_note')}</p>
+            )}
+            {subject.draft && subject.topics.length === 0 && (
+              <>
+                <p className="muted small">{t('library.subject.no_draft_note')}</p>
+                <button
+                  className="btn btn-small topic-redraft"
+                  disabled={drafting}
+                  onClick={() => void redraft()}
+                >
+                  {t(drafting ? 'library.subject.redrafting' : 'library.subject.redraft')}
+                </button>
+              </>
+            )}
+            {subject.topics.length > 0 && (
+              <table className="chains-table topics-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('library.subject.col_code')}</th>
+                    <th scope="col">{t('library.subject.col_topic')}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {areas.map(([area, areaName]) => [
+                    <tr key={`area-${area}`} className="area-row">
+                      <th colSpan={3} scope="colgroup">
+                        {areaName}
+                      </th>
+                    </tr>,
+                    ...subject.topics
+                      .filter((topic) => topic.area === area)
+                      .map((topic) => (
+                        <tr key={topic.id}>
+                          <td className="topic-code muted">{topic.code}</td>
+                          <td>
+                            {renaming?.id === topic.id ? (
+                              <input
+                                aria-label={t('library.subject.new_name_for', { name: topic.name })}
+                                value={renaming.name}
+                                autoFocus
+                                onChange={(e) =>
+                                  setRenaming({ id: topic.id, name: e.target.value })
                                 }
-                              >
-                                {t('common.save')}
-                              </button>
-                              <button
-                                className="btn btn-quiet btn-small"
-                                onClick={() => setRenaming(null)}
-                              >
-                                {t('common.cancel')}
-                              </button>
-                            </>
-                          ) : removing?.id === topic.id ? (
-                            <>
-                              <button className="btn btn-small" onClick={() => void remove(topic)}>
-                                {t('library.subject.yes_remove')}
-                              </button>
-                              <button
-                                className="btn btn-quiet btn-small"
-                                onClick={() => setRemoving(null)}
-                              >
-                                {t('library.subject.keep_it')}
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                className="btn btn-quiet btn-small"
-                                aria-label={t('library.subject.rename_name', { name: topic.name })}
-                                onClick={() => setRenaming({ id: topic.id, name: topic.name })}
-                              >
-                                {t('library.subject.rename')}
-                              </button>
-                              <button
-                                className="btn btn-quiet btn-small"
-                                aria-label={t('library.subject.remove_name', { name: topic.name })}
-                                onClick={() => setRemoving(topic)}
-                              >
-                                {t('library.subject.remove')}
-                              </button>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                ])}
-              </tbody>
-            </table>
+                              />
+                            ) : (
+                              <span>{topic.name}</span>
+                            )}
+                            {notes.get(topic.id)?.note && (
+                              <p className="muted small topic-note">{notes.get(topic.id)!.note}</p>
+                            )}
+                          </td>
+                          <td className="topic-actions">
+                            {renaming?.id === topic.id ? (
+                              <>
+                                <button
+                                  className="btn btn-small"
+                                  onClick={() =>
+                                    act(window.lc.invoke('subjects:rename-topic', renaming), () =>
+                                      setRenaming(null)
+                                    )
+                                  }
+                                >
+                                  {t('common.save')}
+                                </button>
+                                <button
+                                  className="btn btn-quiet btn-small"
+                                  onClick={() => setRenaming(null)}
+                                >
+                                  {t('common.cancel')}
+                                </button>
+                              </>
+                            ) : removing?.id === topic.id ? (
+                              <>
+                                <button
+                                  className="btn btn-small"
+                                  onClick={() => void remove(topic)}
+                                >
+                                  {t('library.subject.yes_remove')}
+                                </button>
+                                <button
+                                  className="btn btn-quiet btn-small"
+                                  onClick={() => setRemoving(null)}
+                                >
+                                  {t('library.subject.keep_it')}
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  className="btn btn-quiet btn-small"
+                                  aria-label={t('library.subject.rename_name', {
+                                    name: topic.name
+                                  })}
+                                  onClick={() => setRenaming({ id: topic.id, name: topic.name })}
+                                >
+                                  {t('library.subject.rename')}
+                                </button>
+                                <button
+                                  className="btn btn-quiet btn-small"
+                                  aria-label={t('library.subject.remove_name', {
+                                    name: topic.name
+                                  })}
+                                  onClick={() => setRemoving(topic)}
+                                >
+                                  {t('library.subject.remove')}
+                                </button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                  ])}
+                </tbody>
+              </table>
+            )}
             {adding ? (
               <div className="topic-add">
-                <label className="field">
-                  <span>{t('library.subject.area')}</span>
-                  <select
-                    value={adding.area}
-                    onChange={(e) => setAdding({ ...adding, area: e.target.value })}
-                  >
-                    {areas.map(([id, n]) => (
-                      <option key={id} value={id}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {areas.length > 0 && (
+                  <label className="field">
+                    <span>{t('library.subject.area')}</span>
+                    <select
+                      value={adding.area}
+                      onChange={(e) => setAdding({ ...adding, area: e.target.value })}
+                    >
+                      {areas.map(([id, n]) => (
+                        <option key={id} value={id}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="field">
                   <span>{t('library.subject.topic_name')}</span>
                   <input
@@ -285,14 +327,13 @@ export function SubjectView({
                 </button>
               </div>
             ) : (
-              areas.length > 0 && (
-                <button
-                  className="btn btn-quiet"
-                  onClick={() => setAdding({ area: areas[0][0], name: '' })}
-                >
-                  {t('library.subject.add_a_topic')}
-                </button>
-              )
+              <button
+                className="btn btn-quiet"
+                // A first topic opens an area named after the subject.
+                onClick={() => setAdding({ area: areas[0]?.[0] ?? subject.name, name: '' })}
+              >
+                {t('library.subject.add_a_topic')}
+              </button>
             )}
           </div>
         </details>

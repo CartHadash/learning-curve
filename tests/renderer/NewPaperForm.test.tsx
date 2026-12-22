@@ -154,3 +154,20 @@ describe('NewPaperForm', () => {
     }
   })
 })
+
+describe('NewPaperForm: the paper name (0.3.1)', () => {
+  const name = (): string => (screen.getByLabelText(/^paper$/i) as HTMLInputElement).value
+  it('is Paper 1 on the IB and a plain name elsewhere, and what he typed stays', async () => {
+    render(<NewPaperForm subjects={[]} onCreate={vi.fn()} onCancel={vi.fn()} />)
+    expect(name()).toBe('Paper 1')
+    cleanup()
+    const lc = (window as unknown as { lc: { invoke: ReturnType<typeof vi.fn> } }).lc
+    lc.invoke.mockImplementation(async (c: string) =>
+      c === 'profile:get' ? { ib: false } : (replies[c] ?? null)
+    )
+    render(<NewPaperForm subjects={[]} onCreate={vi.fn()} onCancel={vi.fn()} />)
+    await waitFor(() => expect(name()).toBe('Practice paper'))
+    fireEvent.change(screen.getByLabelText(/^paper$/i), { target: { value: '' } })
+    expect(name()).toBe('')
+  })
+})

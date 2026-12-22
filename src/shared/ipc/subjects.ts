@@ -16,6 +16,8 @@ export interface SubjectsChannels {
   'subjects:add': { req: { name: string; level?: string | null }; res: { id: string } }
   /** Hides a subject; its lessons and marks stay. */
   'subjects:remove': { req: { id: string }; res: void }
+  /** Asks the tutor again for a topic list that never came; ok when it is there now. */
+  'subjects:redraft': { req: { id: string }; res: { ok: boolean } }
   /** How well each studied topic of a subject is known (paper marks weigh most). */
   'subjects:proficiency': { req: { subjectId: string }; res: TopicProficiency[] }
   'tags:get': { req: { sessionId: string }; res: SessionTag[] }

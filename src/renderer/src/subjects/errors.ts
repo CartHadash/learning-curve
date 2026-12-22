@@ -8,8 +8,14 @@ export const clean = (e: unknown): string =>
   )
 
 /** The level after the name ("HL", "A2"); core subjects and learning tracks have none. */
-export const fullName = (s: { name: string; level: string }): string =>
-  s.level && s.level !== 'core' && s.level !== 'track' ? `${s.name} ${s.level}` : s.name
+export const fullName = (s: { name: string; level: string | null }): string =>
+  s.level &&
+  s.level !== 'core' &&
+  s.level !== 'track' &&
+  // A name given with its level ("Maths AA HL") doesn't get it twice.
+  !s.name.trim().toLowerCase().endsWith(` ${s.level.trim().toLowerCase()}`)
+    ? `${s.name} ${s.level}`
+    : s.name
 
 /** "a, b and c", with "and" in `t`'s language. */
 export const listing = (xs: string[], t: TFunction): string =>

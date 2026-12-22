@@ -23,7 +23,10 @@ import { registerSubjectListHandlers } from '../subjects/subjects-ipc'
 import { applyProfile } from './apply-profile'
 import { registerSetupHandlers, type SetupService } from './setup-ipc'
 import { registerSignInHandlers } from './sign-in-ipc'
-import { SubjectDrafter } from './subject-drafter'
+import { SubjectDrafter, type DraftJob } from './subject-drafter'
+
+/** Unfinished topic lists wait this long after launch, so opening the app stays quick. */
+const RETRY_AFTER = 20_000
 
 export function registerSetup(deps: {
   db: Db
@@ -52,8 +55,21 @@ export function registerSetup(deps: {
     programme: () => {
       const p = profileRepo.get()?.profile
       return { programme: p?.programme ?? null, stage: p?.stage ?? null }
-    }
+    },
+    onDrafted: () => emit({ sessionId: '', kind: 'today', data: null })
   })
+  /** A draft for one subject, from the syllabus he gave for it when there is one. */
+  const draftJob = (s: { id: string; name: string }): DraftJob => ({
+    subjectId: s.id,
+    fileId:
+      profileRepo
+        .get()
+        ?.profile.files.find((f) => f.subject?.trim().toLowerCase() === s.name.trim().toLowerCase())
+        ?.fileId ?? null
+  })
+  // A list that never came (the AI failed, or the app closed half-way) is tried once per launch.
+  const retry = setTimeout(() => drafter.queue(subjectsRepo.undrafted().map(draftJob)), RETRY_AFTER)
+  app.on('before-quit', () => clearTimeout(retry))
   const deadlinesRepo = new DeadlinesRepo(deps.db)
   const applyProfileNow = (): void => {
     try {
@@ -79,6 +95,10 @@ export function registerSetup(deps: {
     draft: (subjectId) => {
       drafter.queue([{ subjectId, fileId: null }])
       emit({ sessionId: '', kind: 'today', data: null })
+    },
+    redraft: (subjectId) => {
+      const s = subjectsRepo.undrafted().find((x) => x.id === subjectId)
+      return s ? drafter.request(draftJob(s)) : Promise.resolve('drafted')
     }
   })
   return registerSetupHandlers({

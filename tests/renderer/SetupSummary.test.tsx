@@ -74,3 +74,11 @@ describe('SetupSummary', () => {
     expect(screen.getByText(/май 2027/)).toBeTruthy()
   })
 })
+
+describe('SetupSummary: a level already in the name (0.3.1)', () => {
+  it('is not said twice', () => {
+    const subjects = [{ name: 'Maths AA HL', level: 'HL', subjectId: null, colour: null }]
+    render(<SetupSummary profile={profile({ subjects })} personaName={null} onStart={() => {}} />)
+    expect(document.querySelector('.setup-subject')!.textContent).toBe('Maths AA HL')
+  })
+})

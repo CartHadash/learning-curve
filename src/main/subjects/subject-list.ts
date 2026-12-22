@@ -17,6 +17,8 @@ export interface SubjectListDeps {
   apply: () => void
   /** Queues a background topic-list draft for a subject no template covers. */
   draft: (subjectId: string) => void
+  /** Drafts a list that never came again, and says whether it came this time. */
+  redraft?: (subjectId: string) => Promise<'drafted' | 'failed'>
 }
 
 const same = (a: string | null, b: string | null): boolean =>

@@ -61,6 +61,7 @@
     "more_title": "School papers and the tracker"
   },
   "new_paper": {
+    "default_name": "Practice paper",
     "title": "A new paper",
     "questions": "Questions",
     "mix": {

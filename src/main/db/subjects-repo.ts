@@ -262,6 +262,22 @@ export class SubjectsRepo {
   }
 
   /** Whether he created this subject himself (the catalogue's subjects are not custom). */
+  /** Subjects he added whose topic list never came: no topic was ever saved, not even one since
+   * removed (an emptied list is his choice). */
+  undrafted(): Subject[] {
+    const ids = new Set(
+      (
+        this.db
+          .prepare(
+            `SELECT id FROM subjects WHERE custom = 1 AND draft = 1 AND removed = 0 AND track = 0
+               AND NOT EXISTS (SELECT 1 FROM topics WHERE topics.subject_id = subjects.id)`
+          )
+          .all() as Array<{ id: string }>
+      ).map((r) => r.id)
+    )
+    return this.subjects().filter((s) => ids.has(s.id))
+  }
+
   isCustom(id: string): boolean {
     const r = this.db.prepare('SELECT custom FROM subjects WHERE id = ?').get(id) as
       { custom: number } | undefined

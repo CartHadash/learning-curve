@@ -67,6 +67,7 @@
     "more_title": "Школьные работы и трекер"
   },
   "new_paper": {
+    "default_name": "Пробная работа",
     "title": "Новая работа",
     "questions": "Вопросы",
     "mix": {

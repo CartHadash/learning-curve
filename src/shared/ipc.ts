@@ -363,6 +363,7 @@ const ALLOWED: Record<Channel, true> = {
   'subjects:remove-topic': true,
   'subjects:add': true,
   'subjects:remove': true,
+  'subjects:redraft': true,
   'subjects:proficiency': true,
   'boundaries:get': true,
   'boundaries:set': true,

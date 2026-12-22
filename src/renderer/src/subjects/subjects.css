@@ -398,3 +398,8 @@
 .recurring-name {
   font-weight: 600;
 }
+
+.topic-redraft {
+  align-self: flex-start;
+  justify-self: start;
+}

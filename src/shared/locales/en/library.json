@@ -180,6 +180,10 @@
   "subject": {
     "back": "← Your subjects",
     "draft_note": "The tutor wrote this topic list from the course outline, and you haven't checked it yet. Compare it with your course, and rename, add or remove topics as you need.",
+    "no_draft_note": "This subject has no topics yet. The tutor drafts the list in the background, which can take a minute. If it doesn't appear, ask again or add the topics yourself.",
+    "redraft": "Ask the tutor again",
+    "redrafting": "Drafting the list…",
+    "redraft_failed": "The tutor couldn't draft the list this time. Check that your AI is connected, then ask again, or add the topics yourself.",
     "cant_remove": "You can't remove {{name}}: it's used in {{list}}.",
     "topics": "All topics",
     "col_code": "Code",
