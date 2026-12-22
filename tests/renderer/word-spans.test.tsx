@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
+// Loaded up front: a file that ends while this is still loading in the background fails the run.
+import '../../src/renderer/src/lesson/codeColours'
 import { MarkdownMath } from '../../src/renderer/src/lesson/MarkdownMath'
 import { StreamedAnswer, TeacherText } from '../../src/renderer/src/lesson/TeacherText'
 
