@@ -89,8 +89,8 @@ describe('lesson options', () => {
     expect(repo.getSession(s.id)).toMatchObject({ model: 'haiku', effort: 'medium' })
   })
 
-  it('remembers the choice for new lessons, starting from Sonnet at high effort', () => {
-    expect(repo.lessonDefaults()).toEqual({ model: 'sonnet', effort: 'high' })
+  it('remembers the choice for new lessons, starting from Sonnet at medium effort', () => {
+    expect(repo.lessonDefaults()).toEqual({ model: 'sonnet', effort: 'medium' })
     repo.setLessonDefaults({ model: 'opus', effort: 'medium' })
     expect(repo.lessonDefaults()).toEqual({ model: 'opus', effort: 'medium' })
   })

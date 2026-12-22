@@ -13,8 +13,8 @@ describe('lesson options', () => {
     expect(EFFORTS.map((e) => e.id)).toEqual(['low', 'medium', 'high'])
   })
 
-  it('defaults to Sonnet at high effort', () => {
-    expect(DEFAULT_LESSON_OPTIONS).toEqual({ model: 'sonnet', effort: 'high' })
+  it('defaults to Sonnet at medium effort', () => {
+    expect(DEFAULT_LESSON_OPTIONS).toEqual({ model: 'sonnet', effort: 'medium' })
   })
 
   it('keeps valid choices and fills anything missing or unknown from the fallback', () => {

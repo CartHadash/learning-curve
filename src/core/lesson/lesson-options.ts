@@ -49,8 +49,11 @@ export const EFFORTS: ReadonlyArray<{ id: EffortId; label: string; note: string 
   { id: 'high', label: 'High effort', note: 'Thinks carefully; slower, uses more' }
 ]
 
-/** High effort keeps lessons as they were before effort could be chosen. */
-export const DEFAULT_LESSON_OPTIONS: LessonOptions = { model: 'sonnet', effort: 'high' }
+/**
+ * What a learner who has not chosen yet gets. Medium effort since 2026-12-22 (it was high): on
+ * Sonnet 5.6 it wrote 40% less and answered 30% sooner (docs/bench/2026-12-22-effort.md).
+ */
+export const DEFAULT_LESSON_OPTIONS: LessonOptions = { model: 'sonnet', effort: 'medium' }
 
 export const isModel = (v: unknown): v is ModelId => MODELS.some((m) => m.id === v)
 export const isEffort = (v: unknown): v is EffortId => EFFORTS.some((e) => e.id === v)
